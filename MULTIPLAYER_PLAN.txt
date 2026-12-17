@@ -1,0 +1,163 @@
+================================================================================
+HUG A HOUSEMATE — MULTIPLAYER ARCHITECTURE & IMPLEMENTATION PLAN
+================================================================================
+Status: PLANNING ONLY (Not yet implemented)
+Stack Target: React (Vite) + Node.js + Express + Socket.IO + Firebase Auth/DB
+Recommended Hosting: Reverhost (Docker), Railway, Fly.io, or Render (Singapore region for PH low ping)
+
+--------------------------------------------------------------------------------
+1. AUTHENTICATION & DATABASE (FIREBASE)
+--------------------------------------------------------------------------------
+- Firebase Authentication:
+  * Prompt login/signup (Google Sign-In + Email/Password or Guest-to-Account) when clicking "Multiplayer".
+  * Store user profile in Firestore (`users/{uid}`):
+    - `uid`, `displayName`, `photoURL` (or chosen Housemate avatar), `favoriteCharacter`, `equippedSkins`, `coins`
+    - Career Multiplayer Stats: `totalHugs`, `gehleeHugs`, `wins`, `matchesPlayed`, `bonksLanded`, `createdAt`, `updatedAt`
+  * Verify Firebase ID Token (`firebase-admin` on Node.js Express/Socket.IO server) on socket handshake (`io.use(...)`) and REST profile routes so player identity, skins, coins, and leaderboard stats cannot be spoofed.
+
+--------------------------------------------------------------------------------
+2. MULTIPLAYER MENU FLOW (CLIENT UI)
+--------------------------------------------------------------------------------
+Clicking "Multiplayer" on the Main Menu opens the Multiplayer Hub:
+  A. CREATE SERVER
+     - Room Name (text input)
+     - Visibility:
+       * Public (shows up in Join Server active browser)
+       * Private / Room Lock (hidden or locked; requires 6-char Room Code to join)
+     - Mode Selection:
+       * "Tambay / Lobby Mode" (No time limit, free hangout/social mode)
+       * "Classic Housemate Chase" (Same map & rules as Single Player, timed match)
+     - Host Match Timer Setting (for Classic Mode):
+       * Host can toggle round duration (e.g., 5 mins / 10 mins, or custom preset)
+     - Max Players: Up to 20 Housemates per room
+
+  B. JOIN SERVER (Active Room Browser)
+     - Fetches & listens via Socket.IO to active public/listed rooms with players inside:
+       * Displays: Room Name, Mode Badge, Lock Icon (if code-locked), Player Count (e.g. "8 / 20"), Host Name, Status ("In Lobby" / "In Game")
+     - Click a public room to join directly (or enter code if locked).
+
+  C. JOIN VIA CODE
+     - Input 6-character Room Code (e.g. "K4P8M2") to enter Private / Room-Locked servers directly.
+
+  D. MY PROFILE
+     - View & edit your own player profile (Display Name, Favorite Housemate + Equipped Skin preview, Rank Title, Total Hugs, Total Gehlee Hugs, Wins, Matches Played).
+     - Click any player's name in a Lobby or Leaderboard to inspect their public profile card!
+
+  E. GLOBAL LEADERBOARD
+     - View Top Players ranked live across two tabs:
+       1. "Most Hugs" (Paramihan ng Total Hugs)
+       2. "Most Gehlee Hugs" (Paramihan ng Gehlee Hugs)
+
+--------------------------------------------------------------------------------
+3. LOBBY, CHARACTER PICK & ROLE DEPLOYMENT (UP TO 20 PLAYERS)
+--------------------------------------------------------------------------------
+- Cast / Housemate Selection in Lobby:
+  * Players pick who they want to look/play as from the Housemate & Cast roster (Ronnie, Jeo, Gehlee, Mikee, Lorelaine, Daniela, Lexi, Bela, Lans, Winwyn, Victoria, Yza, Nathan, Primo, Race, Eugene, Allen, Anthony — plus 2 extra slots or bonus cast/guest housemates so all 20 players in a full 20-player room have unique picks!).
+  * Exclusive Pick Lock: Once a player selects a housemate in the lobby, that character becomes locked/unavailable for everyone else in the same room until they switch or leave.
+  * Equipped Skins Sync: Players spawn wearing their purchased & equipped skins from the Shop (e.g., Gehlee Ball Night, Christmas Yoga, Mang Kanor, Papa Geng Geng, Jeo Ball Night, etc.).
+
+- Two Room Modes:
+  1) TAMBAY / LOBBY MODE (No Time Limit):
+     * Players enter the PBB House map immediately as their chosen housemate.
+     * No countdown timer, no match end — pure hangout, room exploration, sauna/bed/sofa interactions, emotes, chat bubbles, and punch/push banter.
+  2) CLASSIC MULTIPLAYER MODE (Timed Match — 5 or 10 mins):
+     * Players gather in the Pre-Game Lobby first.
+     * Host can modify round duration (e.g. 5:00 or 10:00) and press "Start Match" (requires at least 3 players).
+     * RANDOM ROLE DEPLOYMENT ON START:
+       - Server randomly assigns roles among connected players, ALWAYS guaranteeing the Core 3 Roles exist in every match:
+         1. THE HUGGER (Ronnie) — tries to hug all other housemates before time expires.
+         2. THE GUARD (Jeo) — protects Gehlee & housemates, mops/chases, and bonks Ronnie.
+         3. THE GOLD TARGET (Gehlee) — high-value special target guarded by Jeo.
+       - Remaining players spawn as the other Housemates trying to survive, dodge Ronnie, help allies, and run out the clock!
+
+--------------------------------------------------------------------------------
+4. MULTIPLAYER GAMEPLAY MECHANICS
+--------------------------------------------------------------------------------
+- Server-Authoritative Simulation (Express + Socket.IO):
+  * Room state runs in memory on Node.js (`rooms: Map<string, RoomState>`), ticking at 20–30 Hz and broadcasting state snapshots (`x, y, vx, vy, direction, state, cooldowns, hugged, timer`).
+  * Client uses smooth linear interpolation + local input prediction for crisp movement.
+  * Shared House World Sync:
+    - Doors (open/close state synced across all players)
+    - Coffee Power-up spawns & pickups
+    - CR 1 / CR 2 occupancy, Bed naps, Kitchen/Sauna/Gym interactions
+- PUNCH & PUSH ABILITY (With Cooldown):
+  * All Housemates (including Ronnie!) have a Punch / Push action button (e.g., Space / F / mobile action button).
+  * Hitting another nearby player applies knockback velocity + brief stun/reaction bubble (e.g., "Aray!" / "Ouch!").
+  * Enforced server-side cooldown per player (e.g., 3.5s – 5s cooldown) to prevent spam and keep chases fair.
+- Hugs & Bonks:
+  * Ronnie hugs unhugged housemates -> marks them hugged & awards coins/score.
+  * Jeo bonks Ronnie -> knockback + point/coin penalty + brief stun.
+
+--------------------------------------------------------------------------------
+5. LIVE IN-MEMORY CHAT ROOM (NO DATABASE — SOCKET.IO SERVER ONLY)
+--------------------------------------------------------------------------------
+- 100% In-Memory (Zero Database Cost / Zero Firestore Writes for Chat):
+  * Chat lives purely in Node.js server RAM inside each room (`room.chatHistory: ChatMessage[]`).
+  * Keep a small rolling buffer per room (e.g., last 50–100 messages max) so RAM usage stays tiny even with 20 players.
+  * Auto-Expire / Auto-Clear Policy:
+    - Each message has a **1-minute (60-second) TTL**: server periodically prunes expired messages older than 60s (and clients auto-hide/fade messages older than 1 minute).
+    - **Match-End Wipe**: When a Classic Mode game finishes (or when a room closes/empties), `room.chatHistory` is immediately cleared (`[]`) and a `chat:clear` event is emitted.
+  * When a player sends a message (`chat:send`), the server validates length/rate-limit, attaches sender name + character + timestamp + `expiresAt = now + 60_000`, pushes it to `room.chatHistory`, and broadcasts `chat:message` to everyone in that room via `io.to(roomId).emit(...)`.
+  * When a new player joins an active room, the server filters out any expired messages and sends only active messages within the last 1 minute (`chat:history`).
+  * Also triggers overhead speech bubbles above the player's character in the PBB House map!
+
+--------------------------------------------------------------------------------
+6. PLAYER PROFILES & GLOBAL LEADERBOARDS (SERVER-AUTHORITATIVE)
+--------------------------------------------------------------------------------
+- Player Profiles (`users/{uid}` in Firestore):
+  * Every registered player has their own persistent profile synced across sessions & devices.
+  * Profile Card displays:
+    - Player Display Name & Title/Rank Badge (e.g., "Mr. Hugger", "Gehlee Hunter", "PBB Legend")
+    - Chosen Avatar / Favorite Housemate wearing their Equipped Skin
+    - Career Counters: **Total Hugs**, **Total Gehlee Hugs**, **Match Wins**, **Matches Played**, and **Coins**
+  * Players can customize their Display Name & Favorite Housemate from "My Profile", and inspect other players' profiles from the Lobby or Leaderboard.
+
+- Global Leaderboards (Paramihan ng Hugs & Gehlee Hugs):
+  * Two Dedicated Ranked Boards (Top 50 / Top 100 players + current player's own rank pinned at bottom):
+    1. **Most Hugs Leaderboard** — Ranked by `totalHugs` (descending)
+    2. **Most Gehlee Hugs Leaderboard** — Ranked by `gehleeHugs` (descending)
+  * Cheat-Proof Server Writes:
+    - Clients NEVER write `totalHugs` or `gehleeHugs` directly to Firestore (enforced via `firestore.rules` denying client stat edits).
+    - Only the Node.js Express/Socket.IO server (`firebase-admin` SDK) increments `totalHugs` and `gehleeHugs` via atomic `FieldValue.increment(...)` when Ronnie lands verified hugs in Classic Multiplayer matches (or flushes match totals on `game:end`).
+  * Fast Reads / Caching:
+    - Express server caches top leaderboard results in memory for ~30–60s (or queries Firestore indexed fields `totalHugs desc` / `gehleeHugs desc`) so opening the Leaderboard tab stays fast and avoids excess Firestore read costs.
+
+--------------------------------------------------------------------------------
+7. TECHNICAL SERVER STRUCTURE (NODE.JS + EXPRESS + SOCKET.IO)
+--------------------------------------------------------------------------------
+- server.ts (Unified or Dedicated Server):
+  * Express REST Routes:
+    - `GET /api/health` (server healthcheck)
+    - `GET /api/profile/:uid` (fetch public player profile & stats)
+    - `PATCH /api/profile` (authenticated via Firebase ID token -> update displayName / favoriteCharacter / equippedSkins)
+    - `GET /api/leaderboard?type=hugs|gehlee` (cached Top 50/100 + caller rank)
+  * Socket.IO Events:
+    - `room:list` / `room:list:update` (active public rooms)
+    - `room:create` ({ name, isLocked, mode, durationSec, maxPlayers: 20 })
+    - `room:join` ({ roomId, code? })
+    - `lobby:pick_character` ({ characterId })
+    - `lobby:update_settings` ({ durationSec, mode, isLocked }) // host only
+    - `game:start` // host only -> random role deployment + spawn
+    - `player:input` ({ moveX, moveY, action })
+    - `player:punch` () // server checks range + cooldown -> knockback
+    - `player:hug` / `jeo:bonk` // server verifies hug, increments totalHugs & gehleeHugs
+    - `chat:send` ({ text }) / `chat:message` / `chat:history` / `chat:clear` (in-memory only, 60s TTL)
+    - `game:state` (20-30Hz snapshot) & `game:end` (victory/timeout summary + rewards + stat flush)
+- Security & Anti-Cheat:
+  * Validate Firebase ID token on connection and REST mutations.
+  * Validate movement speed, punch cooldown, hug range, and host permissions strictly on the server.
+  * Lock stat/coin increments to server-side `firebase-admin` only (Firestore rules block client tampering on leaderboard fields).
+  * Rate-limit room creation, chat spam (e.g., max 1 message per 0.8s, max 160 chars), and sanitize text.
+
+--------------------------------------------------------------------------------
+8. HOSTING GUIDE & WHY NOT SERVERLESS
+--------------------------------------------------------------------------------
+- DO NOT use Vercel/Netlify Serverless Functions for Socket.IO (serverless functions cannot hold persistent WebSocket connections).
+- RECOMMENDED HOSTS (All support persistent Node.js + Express + Socket.IO + WebSockets):
+  1. REVERHOST (via Dockerfile):
+     - Good choice! Supports containerized Node.js + Socket.IO with HTTPS.
+     - Must include a `Dockerfile` (`FROM node:20-alpine`), bind `process.env.PORT`, and run on a single instance (unless adding `@socket.io/redis-adapter`).
+  2. RAILWAY / FLY.IO / RENDER (Top alternatives for PH players):
+     - Pick **Singapore (`sin` / `asia-southeast1`)** region so Philippines players get ~35–60ms ping.
+     - Single Node.js container with 512MB–1GB RAM easily handles dozens of concurrent 20-player rooms without needing Redis yet.
+================================================================================

@@ -1,0 +1,6 @@
+{
+  "name": "Hug a Housemate",
+  "description": "Help Ronnie chase and hug all 5 housemates around the house before the timer runs out.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
