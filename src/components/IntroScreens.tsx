@@ -36,6 +36,7 @@ import {
   JeoPortrait,
   RonnieFigure,
 } from './CharacterAvatar';
+import { GamepadSettingsPanel } from './GamepadSettings';
 
 function isIOSBrowser(): boolean {
   if (typeof window === 'undefined') return false;
@@ -78,9 +79,9 @@ export function isFullscreenActive(): boolean {
   const doc = document as FullscreenDoc;
   return Boolean(
     doc.fullscreenElement ||
-      doc.webkitFullscreenElement ||
-      doc.mozFullScreenElement ||
-      doc.msFullscreenElement,
+    doc.webkitFullscreenElement ||
+    doc.mozFullScreenElement ||
+    doc.msFullscreenElement,
   );
 }
 
@@ -684,9 +685,8 @@ export function SettingsModal({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`px-3.5 py-1 lg:px-4 lg:py-1.5 rounded-xl font-extrabold text-xs border-2 border-[#2B1B12] cursor-pointer ui-btn ${
-                muted ? 'bg-[#EFE0C3] text-[#5A3F2D]' : 'bg-[#059669] text-white'
-              }`}
+              className={`px-3.5 py-1 lg:px-4 lg:py-1.5 rounded-xl font-extrabold text-xs border-2 border-[#2B1B12] cursor-pointer ui-btn ${muted ? 'bg-[#EFE0C3] text-[#5A3F2D]' : 'bg-[#059669] text-white'
+                }`}
             >
               {muted ? 'Muted' : 'On'}
             </button>
@@ -710,11 +710,10 @@ export function SettingsModal({
                       sound.playClick();
                       onChangeTouchControlsMode(mode);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] lg:text-xs font-extrabold capitalize cursor-pointer transition-colors duration-200 ${
-                      active
-                        ? 'bg-[#2B1B12] text-[#FFF9EE]'
-                        : 'text-[#5A3F2D] hover:text-[#2B1B12]'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] lg:text-xs font-extrabold capitalize cursor-pointer transition-colors duration-200 ${active
+                      ? 'bg-[#2B1B12] text-[#FFF9EE]'
+                      : 'text-[#5A3F2D] hover:text-[#2B1B12]'
+                      }`}
                   >
                     {mode}
                   </button>
@@ -722,6 +721,8 @@ export function SettingsModal({
               })}
             </div>
           </div>
+
+          <GamepadSettingsPanel />
 
           <button
             type="button"
@@ -907,11 +908,10 @@ export function ShopModal({
                   sound.playClick();
                   setActiveTab(tab.id);
                 }}
-                className={`px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer ui-btn ${
-                  active
-                    ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_2px_0_#D92654] scale-[1.03]'
-                    : 'bg-[#F6E8CC] hover:bg-[#EFE0C3] text-[#5A3F2D] border-[#DEC498]'
-                }`}
+                className={`px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer ui-btn ${active
+                  ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_2px_0_#D92654] scale-[1.03]'
+                  : 'bg-[#F6E8CC] hover:bg-[#EFE0C3] text-[#5A3F2D] border-[#DEC498]'
+                  }`}
               >
                 {tab.label} ({count})
               </button>
@@ -927,11 +927,10 @@ export function ShopModal({
             {/* Classic Default Card when viewing a specific character tab */}
             {activeTab !== 'all' && classicMeta && (
               <div
-                className={`rounded-2xl border-[2.5px] p-2 sm:p-2.5 lg:p-3 flex flex-col items-center justify-between text-center ui-card ${
-                  classicEquipped
-                    ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#059669] lg:shadow-[0_4px_0_#059669]'
-                    : 'bg-[#FBF2E1] border-[#DEC498]'
-                }`}
+                className={`rounded-2xl border-[2.5px] p-2 sm:p-2.5 lg:p-3 flex flex-col items-center justify-between text-center ui-card ${classicEquipped
+                  ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#059669] lg:shadow-[0_4px_0_#059669]'
+                  : 'bg-[#FBF2E1] border-[#DEC498]'
+                  }`}
               >
                 <div className="w-full flex flex-col items-center">
                   <span className="text-[9px] lg:text-[10px] font-extrabold uppercase tracking-wider text-[#9A4B16]">
@@ -956,11 +955,10 @@ export function ShopModal({
                   type="button"
                   disabled={classicEquipped}
                   onClick={() => onEquipSkin(activeTab, null)}
-                  className={`mt-1.5 lg:mt-2 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 lg:py-2 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 border-[#2B1B12] ${
-                    classicEquipped
-                      ? 'bg-[#059669] text-white cursor-default'
-                      : 'bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer ui-btn'
-                  }`}
+                  className={`mt-1.5 lg:mt-2 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 lg:py-2 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 border-[#2B1B12] ${classicEquipped
+                    ? 'bg-[#059669] text-white cursor-default'
+                    : 'bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer ui-btn'
+                    }`}
                 >
                   {classicEquipped ? (
                     <>
@@ -984,13 +982,12 @@ export function ShopModal({
               return (
                 <div
                   key={skin.id}
-                  className={`rounded-2xl border-[2.5px] p-2 sm:p-2.5 lg:p-3 flex flex-col items-center justify-between text-center ui-card ${
-                    isEquipped
-                      ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#059669] lg:shadow-[0_4px_0_#059669]'
-                      : owned
-                        ? 'bg-[#FFFBEB] border-[#D97706]'
-                        : 'bg-[#FFFDF8] border-[#DEC498]'
-                  }`}
+                  className={`rounded-2xl border-[2.5px] p-2 sm:p-2.5 lg:p-3 flex flex-col items-center justify-between text-center ui-card ${isEquipped
+                    ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#059669] lg:shadow-[0_4px_0_#059669]'
+                    : owned
+                      ? 'bg-[#FFFBEB] border-[#D97706]'
+                      : 'bg-[#FFFDF8] border-[#DEC498]'
+                    }`}
                 >
                   <div className="w-full flex flex-col items-center">
                     <span
@@ -1044,11 +1041,10 @@ export function ShopModal({
                       type="button"
                       disabled={!canAfford}
                       onClick={() => onBuySkin(skin)}
-                      className={`mt-1.5 lg:mt-2 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 lg:py-2 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 border-[#2B1B12] tabular-nums ${
-                        canAfford
-                          ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer ui-btn'
-                          : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
-                      }`}
+                      className={`mt-1.5 lg:mt-2 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 lg:py-2 rounded-xl text-[11px] lg:text-xs font-extrabold border-2 border-[#2B1B12] tabular-nums ${canAfford
+                        ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer ui-btn'
+                        : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
+                        }`}
                     >
                       <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{skin.price}</span>
@@ -1296,13 +1292,12 @@ export function HousematesInfoModal({
           {/* LEFT: Full-Body Chibi Showcase + Detailed Info (glides smoothly on switch) */}
           <div
             key={selectedId}
-            className={`rounded-2xl border-2 px-3 py-2.5 lg:p-4 flex flex-col justify-between transition-colors duration-200 animate-tab-switch ${
-              isGehlee
-                ? 'bg-[#FFFBEB] border-[#D97706]'
-                : isJeo
-                  ? 'bg-[#FEF2F2] border-[#DC2626]'
-                  : 'bg-[#F6E8CC] border-[#DEC498]'
-            }`}
+            className={`rounded-2xl border-2 px-3 py-2.5 lg:p-4 flex flex-col justify-between transition-colors duration-200 animate-tab-switch ${isGehlee
+              ? 'bg-[#FFFBEB] border-[#D97706]'
+              : isJeo
+                ? 'bg-[#FEF2F2] border-[#DC2626]'
+                : 'bg-[#F6E8CC] border-[#DEC498]'
+              }`}
           >
             <div className="flex items-center gap-2.5 lg:gap-3.5">
               {/* Full-Body Chibi Pedestal */}
@@ -1326,9 +1321,8 @@ export function HousematesInfoModal({
 
               <div className="min-w-0 flex-1 text-left">
                 <p
-                  className={`text-[10px] lg:text-[11px] font-extrabold uppercase tracking-wide truncate ${
-                    isGehlee ? 'text-[#B45309]' : isJeo ? 'text-[#B91C1C]' : 'text-[#9A4B16]'
-                  }`}
+                  className={`text-[10px] lg:text-[11px] font-extrabold uppercase tracking-wide truncate ${isGehlee ? 'text-[#B45309]' : isJeo ? 'text-[#B91C1C]' : 'text-[#9A4B16]'
+                    }`}
                 >
                   {info.role}
                 </p>
@@ -1377,13 +1371,12 @@ export function HousematesInfoModal({
                         sound.playClick();
                         setSelectedId(hm.id);
                       }}
-                      className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${
-                        active
-                          ? gold
-                            ? 'bg-[#FEF3C7] border-[#D97706] shadow-[0_2px_0_#D97706] lg:shadow-[0_3px_0_#D97706] scale-[1.04]'
-                            : 'bg-[#FFE4EC] border-[#D92654] shadow-[0_2px_0_#D92654] lg:shadow-[0_3px_0_#D92654] scale-[1.04]'
-                          : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
-                      }`}
+                      className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${active
+                        ? gold
+                          ? 'bg-[#FEF3C7] border-[#D97706] shadow-[0_2px_0_#D97706] lg:shadow-[0_3px_0_#D97706] scale-[1.04]'
+                          : 'bg-[#FFE4EC] border-[#D92654] shadow-[0_2px_0_#D92654] lg:shadow-[0_3px_0_#D92654] scale-[1.04]'
+                        : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
+                        }`}
                     >
                       <HousematePortrait
                         profile={hm}
@@ -1391,9 +1384,8 @@ export function HousematesInfoModal({
                         className="w-6 h-6 sm:w-7 sm:h-7 lg:w-9 lg:h-9"
                       />
                       <span
-                        className={`mt-0.5 text-[9px] lg:text-[10px] font-extrabold truncate max-w-full ${
-                          gold ? 'text-[#B45309]' : 'text-[#2B1B12]'
-                        }`}
+                        className={`mt-0.5 text-[9px] lg:text-[10px] font-extrabold truncate max-w-full ${gold ? 'text-[#B45309]' : 'text-[#2B1B12]'
+                          }`}
                       >
                         {hm.name}
                       </span>
@@ -1414,11 +1406,10 @@ export function HousematesInfoModal({
                     sound.playClick();
                     setSelectedId('jeo');
                   }}
-                  className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${
-                    selectedId === 'jeo'
-                      ? 'bg-[#FEE2E2] border-[#DC2626] shadow-[0_2px_0_#DC2626] lg:shadow-[0_3px_0_#DC2626] scale-[1.04]'
-                      : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
-                  }`}
+                  className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${selectedId === 'jeo'
+                    ? 'bg-[#FEE2E2] border-[#DC2626] shadow-[0_2px_0_#DC2626] lg:shadow-[0_3px_0_#DC2626] scale-[1.04]'
+                    : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
+                    }`}
                 >
                   <JeoPortrait alert skinId={equippedSkins?.jeo} className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8" />
                   <span className="mt-0.5 text-[9px] lg:text-[10px] font-extrabold text-[#7C2332]">Jeo</span>
@@ -1434,11 +1425,10 @@ export function HousematesInfoModal({
                         sound.playClick();
                         setSelectedId(npc.id);
                       }}
-                      className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${
-                        active
-                          ? 'bg-[#DBEAFE] border-[#244EC2] shadow-[0_2px_0_#244EC2] lg:shadow-[0_3px_0_#244EC2] scale-[1.04]'
-                          : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
-                      }`}
+                      className={`flex flex-col items-center p-1 lg:p-1.5 rounded-xl border-2 cursor-pointer ui-btn ${active
+                        ? 'bg-[#DBEAFE] border-[#244EC2] shadow-[0_2px_0_#244EC2] lg:shadow-[0_3px_0_#244EC2] scale-[1.04]'
+                        : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
+                        }`}
                     >
                       <HousematePortrait profile={npc} className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8" />
                       <span className="mt-0.5 text-[9px] lg:text-[10px] font-extrabold text-[#2B1B12] truncate max-w-full">

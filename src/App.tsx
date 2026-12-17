@@ -30,6 +30,7 @@ import {
   STORAGE_KEY,
 } from './game/config';
 import { GameEngine } from './game/engine';
+import { GAMEPAD_BINDINGS_CHANGED_EVENT, GamepadManager } from './game/gamepad';
 import { sound } from './game/sound';
 import type {
   AchievementTier,
@@ -279,6 +280,7 @@ export function App() {
   const touchControlsModeRef = useRef<TouchControlsMode>(touchControlsMode);
   const touchActivityRef = useRef<boolean>(false);
   const [showTouchPad, setShowTouchPad] = useState<boolean>(false);
+  const [gamepadConnected, setGamepadConnected] = useState<boolean>(false);
   const [confessionRewards, setConfessionRewards] = useState<AchievementTier[]>([]);
 
   useEffect(() => {
@@ -690,6 +692,36 @@ export function App() {
     };
   }, []);
 
+  // Gamepad (PS/Xbox/etc.) polling loop
+  useEffect(() => {
+    const manager = new GamepadManager({
+      onMove: (x, y) => engineRef.current?.setJoystick(x, y),
+      onSprint: (held) => engineRef.current?.setSprintTouch(held),
+      onHug: () => engineRef.current?.triggerHug(),
+      onPause: () => {
+        const engine = engineRef.current;
+        if (!engine) return;
+        const phase = engine.getPhase();
+        if (phase === 'PLAYING') engine.pause();
+        else if (phase === 'PAUSED') engine.resume();
+      },
+      onConnectedChange: (connected) => setGamepadConnected(connected),
+    });
+    manager.start();
+
+    const reloadBindings = () => manager.reloadBindings();
+    window.addEventListener(GAMEPAD_BINDINGS_CHANGED_EVENT, reloadBindings);
+    window.addEventListener('storage', reloadBindings);
+
+    return () => {
+      window.removeEventListener(GAMEPAD_BINDINGS_CHANGED_EVENT, reloadBindings);
+      window.removeEventListener('storage', reloadBindings);
+      manager.stop();
+      engineRef.current?.setJoystick(0, 0);
+      engineRef.current?.setSprintTouch(false);
+    };
+  }, []);
+
   const handleSelectDifficulty = useCallback((id: DifficultyId) => {
     sound.playClick();
     setDifficulty(id);
@@ -783,6 +815,7 @@ export function App() {
             hud={hud}
             muted={muted}
             equippedSkins={skinInventory.equippedByHousemate}
+            gamepadConnected={gamepadConnected}
             onToggleMute={handleToggleMute}
             onPause={handlePause}
           />

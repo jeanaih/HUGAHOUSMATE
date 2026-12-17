@@ -2,6 +2,7 @@ import {
   Check,
   Clock,
   Coins,
+  Gamepad2,
   Pause,
   ShieldAlert,
   Snowflake,
@@ -18,11 +19,12 @@ interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
   equippedSkins?: Record<string, string>;
+  gamepadConnected?: boolean;
   onToggleMute: () => void;
   onPause: () => void;
 }
 
-export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: GameHudProps) {
+export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleMute, onPause }: GameHudProps) {
   const isUrgent = hud.timeLeft <= 10 && hud.phase === 'PLAYING';
   const isFrozen = hud.timeFreezeTimer > 0;
   const huggedSet = new Set(hud.huggedIds);
@@ -54,15 +56,14 @@ export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: Ga
             <div
               key={profile.id}
               title={isHugged ? `${profile.name} — hugged` : profile.name}
-              className={`relative transition-transform duration-200 ${
-                isHugged
-                  ? isGehlee
-                    ? 'scale-110 opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.95)]'
-                    : 'scale-105 opacity-100'
-                  : isGehlee
-                    ? 'opacity-95'
-                    : 'opacity-70'
-              }`}
+              className={`relative transition-transform duration-200 ${isHugged
+                ? isGehlee
+                  ? 'scale-110 opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.95)]'
+                  : 'scale-105 opacity-100'
+                : isGehlee
+                  ? 'opacity-95'
+                  : 'opacity-70'
+                }`}
             >
               <HousematePortrait
                 profile={profile}
@@ -72,11 +73,10 @@ export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: Ga
               />
               {isHugged && (
                 <span
-                  className={`animate-pop-in absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                    isGehlee
-                      ? 'bg-[#D97706] border-[#FEF08A]'
-                      : 'bg-[#E83663] border-[#2B1B12]'
-                  }`}
+                  className={`animate-pop-in absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isGehlee
+                    ? 'bg-[#D97706] border-[#FEF08A]'
+                    : 'bg-[#E83663] border-[#2B1B12]'
+                    }`}
                   aria-hidden="true"
                 >
                   <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
@@ -101,21 +101,19 @@ export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: Ga
 
           {/* Compact Corner Timer */}
           <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl backdrop-blur-[4px] border shadow-sm whitespace-nowrap ${
-              isFrozen
-                ? 'bg-[#0C4A6E]/80 border-[#38BDF8] text-[#E0F2FE]'
-                : isUrgent
-                  ? 'bg-[#881337]/82 border-[#FDA4AF] text-[#FFE4E6]'
-                  : 'bg-[#221710]/68 border-[#FFF8EA]/20 text-[#FFF8EA]'
-            }`}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl backdrop-blur-[4px] border shadow-sm whitespace-nowrap ${isFrozen
+              ? 'bg-[#0C4A6E]/80 border-[#38BDF8] text-[#E0F2FE]'
+              : isUrgent
+                ? 'bg-[#881337]/82 border-[#FDA4AF] text-[#FFE4E6]'
+                : 'bg-[#221710]/68 border-[#FFF8EA]/20 text-[#FFF8EA]'
+              }`}
           >
             {isFrozen ? (
               <Snowflake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#7DD3FC] shrink-0" aria-hidden="true" />
             ) : (
               <Clock
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                  isUrgent ? 'text-[#FDA4AF]' : hud.turboActive ? 'text-[#FBBF24]' : 'text-[#93C5FD]'
-                }`}
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isUrgent ? 'text-[#FDA4AF]' : hud.turboActive ? 'text-[#FBBF24]' : 'text-[#93C5FD]'
+                  }`}
                 aria-hidden="true"
               />
             )}
@@ -130,13 +128,12 @@ export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: Ga
             aria-label={`Sprint energy ${Math.round(hud.stamina)} percent`}
           >
             <Zap
-              className={`w-3.5 h-3.5 shrink-0 ${
-                hud.turboActive
-                  ? 'text-[#FBBF24] fill-[#FBBF24]'
-                  : hud.staminaExhausted
-                    ? 'text-[#F87171]'
-                    : 'text-[#6EE7B7]'
-              }`}
+              className={`w-3.5 h-3.5 shrink-0 ${hud.turboActive
+                ? 'text-[#FBBF24] fill-[#FBBF24]'
+                : hud.staminaExhausted
+                  ? 'text-[#F87171]'
+                  : 'text-[#6EE7B7]'
+                }`}
               aria-hidden="true"
             />
             <svg width="60" height="9" viewBox="0 0 60 9" aria-hidden="true">
@@ -144,6 +141,16 @@ export function GameHud({ hud, muted, equippedSkins, onToggleMute, onPause }: Ga
               <rect x="1" y="1.5" width={staminaWidth} height="6" rx="3" fill={staminaColor} />
             </svg>
           </div>
+
+          {gamepadConnected && (
+            <div
+              className="w-10 h-10 rounded-xl bg-[#221710]/72 backdrop-blur-[4px] border border-[#34D399]/50 flex items-center justify-center text-[#6EE7B7]"
+              aria-label="Controller connected"
+              title="Controller connected"
+            >
+              <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+            </div>
+          )}
 
           {/* Mute & Pause */}
           <button
