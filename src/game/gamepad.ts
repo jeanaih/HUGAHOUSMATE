@@ -119,6 +119,7 @@ export class GamepadManager {
   private cb: GamepadCallbacks;
   private wasConnected = false;
   private connectedName = '';
+  private hadPad = false;
 
   constructor(cb: GamepadCallbacks, bindings?: GamepadBindings) {
     this.cb = cb;
@@ -162,12 +163,18 @@ export class GamepadManager {
     }
 
     if (!pad) {
+      // No controller: release any held gamepad input once so it doesn't
+      // keep overriding keyboard/touch input every frame.
+      if (this.hadPad) {
+        this.hadPad = false;
+        this.cb.onMove(0, 0);
+        this.cb.onSprint(false);
+      }
       this.prevButtons = [];
-      this.cb.onMove(0, 0);
-      this.cb.onSprint(false);
       this.updateConnection(false, '');
       return;
     }
+    this.hadPad = true;
 
     this.updateConnection(true, pad.id || 'Controller');
 
