@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(uid) {
+      return isAuthenticated()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    function isNonNegInt(val) {
+      return val is int && val >= 0;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'favoriteCharacter',
+          'equippedSkinsJson',
+          'coins',
+          'totalHugs',
+          'gehleeHugs',
+          'wins',
+          'matchesPlayed',
+          'bonksLanded',
+          'tagsMade',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'favoriteCharacter',
+          'equippedSkinsJson',
+          'coins',
+          'totalHugs',
+          'gehleeHugs',
+          'wins',
+          'matchesPlayed',
+          'bonksLanded',
+          'tagsMade',
+          'createdAt',
+          'updatedAt',
+          'customCharactersJson'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24
+        && isValidId(data.favoriteCharacter) && data.favoriteCharacter.size() <= 32
+        && data.equippedSkinsJson is string && data.equippedSkinsJson.size() <= 1500
+        && (!('customCharactersJson' in data) || (data.customCharactersJson is string && data.customCharactersJson.size() <= 40000))
+        && isNonNegInt(data.coins)
+        && isNonNegInt(data.totalHugs)
+        && isNonNegInt(data.gehleeHugs)
+        && isNonNegInt(data.wins)
+        && isNonNegInt(data.matchesPlayed)
+        && isNonNegInt(data.bonksLanded)
+        && isNonNegInt(data.tagsMade)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict private user document (contains email PII) — owner-only access
+    match /users/{uid} {
+      allow get: if isVerifiedOwner(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidUserPrivate(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidUserPrivate(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Public non-PII gameplay profiles & Global Leaderboards (Most Hugs / Most Gehlee Hugs)
+    match /playerProfiles/{uid} {
+      allow get: if isAuthenticated() && isValidId(uid);
+      allow list: if isAuthenticated() && request.query.limit <= 50;
+      allow create: if isVerifiedOwner(uid)
+        && isValidPlayerProfile(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidPlayerProfile(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'favoriteCharacter',
+          'equippedSkinsJson',
+          'coins',
+          'totalHugs',
+          'gehleeHugs',
+          'wins',
+          'matchesPlayed',
+          'bonksLanded',
+          'tagsMade',
+          'customCharactersJson',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Explicit catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

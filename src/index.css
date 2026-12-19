@@ -1,0 +1,503 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", ui-rounded, "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    font-family: var(--font-sans);
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+    touch-action: auto;
+  }
+
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+.title-stroke {
+  text-shadow:
+    0 3px 0 #ffffff,
+    3px 0 0 #ffffff,
+    0 -3px 0 #ffffff,
+    -3px 0 0 #ffffff,
+    2px 2px 0 #ffffff,
+    -2px 2px 0 #ffffff,
+    2px -2px 0 #ffffff,
+    -2px -2px 0 #ffffff,
+    0 7px 0 #2b1b12,
+    0 12px 22px rgba(43, 27, 18, 0.28);
+}
+
+@keyframes gentle-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.93) translateY(10px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes backdrop-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes tab-swap {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes card-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-18deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.16) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes soft-pulse-ring {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.72;
+  }
+}
+
+@keyframes loading-ronnie-chase {
+  0%, 8% {
+    transform: translateX(-140px) scale(1);
+  }
+  36% {
+    transform: translateX(-34px) scale(1.04);
+  }
+  47% {
+    transform: translateX(-24px) scale(0.96);
+  }
+  58% {
+    transform: translateX(-114px) rotate(-14deg);
+  }
+  80%, 100% {
+    transform: translateX(-140px) rotate(0deg);
+  }
+}
+
+@keyframes loading-jeo-mop {
+  0%, 22% {
+    transform: translateX(18px) translateY(0px);
+  }
+  32% {
+    transform: translateX(10px) translateY(-2px);
+  }
+  46% {
+    transform: translateX(-2px) translateY(0px);
+  }
+  52% {
+    transform: translateX(-14px) rotate(-7deg);
+  }
+  72% {
+    transform: translateX(14px) translateY(0px);
+  }
+  100% {
+    transform: translateX(18px) translateY(0px);
+  }
+}
+
+@keyframes loading-bonk-burst {
+  0%, 44% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  49%, 62% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  74%, 100% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes loading-gehlee-walk {
+  0%, 100% {
+    transform: translateX(116px) translateY(0px);
+  }
+  25% {
+    transform: translateX(92px) translateY(-2px);
+  }
+  50% {
+    transform: translateX(124px) translateY(0px);
+  }
+  75% {
+    transform: translateX(104px) translateY(-2px);
+  }
+}
+
+@keyframes chibi-walk-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes chibi-leg-left {
+  0%, 100% {
+    transform: rotate(15deg);
+  }
+  50% {
+    transform: rotate(-15deg);
+  }
+}
+
+@keyframes chibi-leg-right {
+  0%, 100% {
+    transform: rotate(-15deg);
+  }
+  50% {
+    transform: rotate(15deg);
+  }
+}
+
+@keyframes jeo-mop-sway {
+  0%, 100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes confession-zoom {
+  0% {
+    transform: scale(1.09);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes kuya-eye-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55), 0 0 32px rgba(59, 130, 246, 0.45);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 12px rgba(251, 191, 36, 0), 0 0 46px rgba(232, 54, 99, 0.65);
+  }
+}
+
+@keyframes kuya-spotlight-drift {
+  0%, 100% {
+    opacity: 0.42;
+    transform: translateX(-3%) scale(1);
+  }
+  50% {
+    opacity: 0.68;
+    transform: translateX(3%) scale(1.04);
+  }
+}
+
+@keyframes confession-ambient-pulse {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+@keyframes confession-chibi-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.8px);
+  }
+}
+
+@keyframes confession-chibi-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes confession-chibi-blink {
+  0%, 92%, 96%, 100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+
+.animate-gentle-bob {
+  animation: gentle-bob 2.2s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: pop-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-backdrop-in {
+  animation: backdrop-fade 0.2s ease-out both;
+}
+
+.animate-tab-switch {
+  animation: tab-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-in {
+  animation: card-rise 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-star-pop {
+  animation: star-pop 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ui-btn {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.ui-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ui-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.985);
+}
+
+.ui-icon-btn {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.ui-icon-btn:hover:not(:disabled) {
+  transform: scale(1.07);
+}
+
+.ui-icon-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.ui-card {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.ui-card:hover {
+  transform: translateY(-2px);
+}
+
+.animate-soft-ring {
+  animation: soft-pulse-ring 2s ease-in-out infinite;
+}
+
+.animate-loading-ronnie {
+  animation: loading-ronnie-chase 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-loading-jeo {
+  animation: loading-jeo-mop 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-loading-bonk {
+  animation: loading-bonk-burst 2.8s ease-out infinite;
+}
+
+.animate-loading-gehlee {
+  animation: loading-gehlee-walk 2.8s ease-in-out infinite;
+}
+
+.animate-chibi-walk-bob {
+  animation: chibi-walk-bob 0.45s ease-in-out infinite;
+}
+
+.animate-chibi-leg-l {
+  animation: chibi-leg-left 0.45s ease-in-out infinite;
+}
+
+.animate-chibi-leg-r {
+  animation: chibi-leg-right 0.45s ease-in-out infinite;
+}
+
+.animate-jeo-mop {
+  animation: jeo-mop-sway 0.7s ease-in-out infinite;
+}
+
+.animate-confession-zoom {
+  animation: confession-zoom 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-kuya-eye {
+  animation: kuya-eye-pulse 1.5s ease-in-out infinite;
+}
+
+.animate-kuya-spotlight {
+  animation: kuya-spotlight-drift 4.5s ease-in-out infinite;
+}
+
+.confession-ambient-blue {
+  animation: confession-ambient-pulse 4.2s ease-in-out infinite;
+}
+
+.confession-ambient-warm {
+  animation: confession-ambient-pulse 4.8s ease-in-out infinite;
+}
+
+.confession-chibi-body {
+  transform-origin: 50px 80px;
+  animation: confession-chibi-bob 2.6s ease-in-out infinite;
+}
+
+.confession-chibi-wave {
+  transform-origin: 0px 0px;
+  animation: confession-chibi-wave 1.3s ease-in-out infinite;
+}
+
+.confession-chibi-eyes {
+  transform-origin: 40px 29.5px;
+  animation: confession-chibi-blink 4s ease-in-out infinite;
+}
+
+@keyframes loading-shimmer-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.loading-bar-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  animation: loading-shimmer-slide 1.15s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-bob,
+  .animate-pop-in,
+  .animate-backdrop-in,
+  .animate-tab-switch,
+  .animate-card-in,
+  .animate-star-pop,
+  .animate-soft-ring,
+  .animate-loading-ronnie,
+  .animate-loading-jeo,
+  .animate-loading-bonk,
+  .animate-loading-gehlee,
+  .animate-chibi-walk-bob,
+  .animate-chibi-leg-l,
+  .animate-chibi-leg-r,
+  .animate-jeo-mop,
+  .animate-confession-zoom,
+  .animate-kuya-eye,
+  .animate-kuya-spotlight,
+  .confession-ambient-blue,
+  .confession-ambient-warm,
+  .confession-chibi-body,
+  .confession-chibi-wave,
+  .confession-chibi-eyes,
+  .loading-bar-shimmer {
+    animation: none;
+  }
+
+  .ui-btn,
+  .ui-icon-btn,
+  .ui-card {
+    transition: none;
+  }
+}

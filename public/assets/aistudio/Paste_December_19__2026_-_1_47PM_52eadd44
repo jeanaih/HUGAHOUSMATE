@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gehlee Kpop Idol - 4-Way Sprite Sheet</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #f5efe6;
+      --card: #fffdf8;
+      --border: #dfcfb5;
+      --ink: #34211b;
+      --muted: #6e5a4f;
+      --accent: #EC4899;
+      --hair: #FCF7D5;
+      --hair-shade: #ece0a8;
+      --hair-deep: #dfd090;
+      --outline: #3b261d;
+      --skin: #f5d2be;
+      --skin-shade: #e8bda5;
+      --blush: #f7a7ad;
+      --primary: #FCE7F3;
+      --primary-shade: #f5cfe3;
+      --stripe: #F9A8D4;
+      --pants: #FCE7F3;
+      --outfit-accent: #E0F2FE;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #fffaf1 0%, #efe5d5 100%);
+      color: var(--ink);
+    }
+
+    /* Idle bounce animation */
+    @keyframes idleBounce {
+      0%, 100% {
+        transform: translateY(0px) scaleY(1);
+      }
+      50% {
+        transform: translateY(-5px) scaleY(1.018);
+      }
+    }
+
+    @keyframes shadowPulse {
+      0%, 100% {
+        transform: scaleX(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scaleX(0.86);
+        opacity: 0.68;
+      }
+    }
+
+    .animate-bounce-chibi .chibi-body {
+      animation: idleBounce 1.2s ease-in-out infinite;
+      transform-origin: center bottom;
+    }
+
+    .animate-bounce-chibi .chibi-shadow {
+      animation: shadowPulse 1.2s ease-in-out infinite;
+      transform-origin: center center;
+    }
+
+    /* Stage backgrounds */
+    .stage-cream {
+      background-color: #fffaf0;
+    }
+    .stage-white {
+      background-color: #ffffff;
+    }
+    .stage-checkered {
+      background-color: #f8f8f8;
+      background-image:
+        linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+        linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Sprite slot polish */
+    .sprite-card {
+      transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .sprite-card:hover {
+      transform: translateY(-3px);
+    }
+
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-8">
+
+  <!-- Main Sprite Sheet Card -->
+  <main
+    id="app"
+    class="animate-bounce-chibi w-full max-w-5xl rounded-[30px] border-[3px] border-[#dfcfb5] bg-[#fffdf8] p-5 sm:p-9 shadow-[0_18px_45px_rgba(72,48,32,0.1)] text-center"
+  >
+    <!-- Header -->
+    <header class="mb-5 sm:mb-7">
+      <p
+        id="skinSubtitle"
+        class="text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#EC4899]"
+      ></p>
+      <h2
+        id="sheetTitle"
+        class="mt-1.5 text-sm sm:text-base font-semibold text-[#6e5a4f]"
+      ></h2>
+    </header>
+
+    <!-- Sprite Stage Container -->
+    <div
+      id="spriteStage"
+      class="stage-cream rounded-[24px] border-2 border-[#efe4d2] p-4 sm:p-6 transition-colors duration-200"
+    >
+      <!-- Single Focus Angle Tabs (hidden in 4-way mode) -->
+      <div id="focusTabs" class="hidden mb-4 flex-wrap items-center justify-center gap-2"></div>
+
+      <!-- 4-Way Sprite Grid / Single Focus Area -->
+      <section
+        id="spritesGrid"
+        aria-label="4-Way Chibi Sprite Views"
+        class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 items-end"
+      ></section>
+    </div>
+
+    <!-- Divider -->
+    <div class="mx-auto my-5 h-[2px] w-24 rounded-full bg-[#efe4d2]"></div>
+
+    <!-- Skin Title & Description -->
+    <h1
+      id="skinName"
+      class="text-2xl sm:text-3xl font-black tracking-tight text-[#34211b]"
+    ></h1>
+    <p
+      id="skinDesc"
+      class="mx-auto mt-2 max-w-lg text-sm sm:text-base font-medium text-[#6e5a4f] leading-relaxed"
+    ></p>
+
+    <!-- Coin Price Button -->
+    <div class="mt-6">
+      <button
+        type="button"
+        id="priceBtn"
+        class="inline-flex items-center justify-center gap-2.5 rounded-2xl border-2 border-[#d5c1a1] bg-[#efe6d5] px-9 py-3 text-lg font-extrabold text-[#7d6448] shadow-[inset_0_2px_0_rgba(255,255,255,0.65),0_3px_0_#d5c1a1] transition active:translate-y-[2px] active:shadow-none hover:bg-[#e8dcc6]"
+      >
+        <!-- Inline Coin SVG -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="9.5" cy="9.5" r="6" fill="#FDE68A" stroke="#826a4f" stroke-width="1.8"/>
+          <path d="M9.5 6.8V12.2M8 8.2H11" stroke="#826a4f" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="15" cy="14.8" r="5.5" fill="#FCD34D" stroke="#826a4f" stroke-width="1.8"/>
+          <path d="M15 12.2V17.4" stroke="#826a4f" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span id="skinPrice"></span>
+      </button>
+    </div>
+
+    <!-- Interactive Controls -->
+    <div class="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+      <button
+        type="button"
+        id="toggleAnimBtn"
+        class="rounded-xl border-2 border-[#EC4899] bg-[#EC4899] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition hover:opacity-90 active:scale-95"
+      >
+        Idle Bounce: ON
+      </button>
+
+      <button
+        type="button"
+        id="toggleViewBtn"
+        class="rounded-xl border-2 border-[#dfcfb5] bg-white px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition hover:bg-[#fff6ea] active:scale-95"
+      >
+        View: 4-Way Sheet
+      </button>
+
+      <button
+        type="button"
+        id="toggleBgBtn"
+        class="rounded-xl border-2 border-[#dfcfb5] bg-white px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition hover:bg-[#fff6ea] active:scale-95"
+      >
+        BG: Cream
+      </button>
+
+      <button
+        type="button"
+        id="copyConfigBtn"
+        class="rounded-xl border-2 border-[#dfcfb5] bg-white px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition hover:bg-[#fff6ea] active:scale-95"
+      >
+        Copy Config JSON
+      </button>
+    </div>
+  </main>
+
+  <!-- Subtle Floating Toast Notification -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-3 opacity-0 rounded-full bg-[#34211b] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#fffdf8] shadow-lg z-50"
+  >
+    Copied skin config!
+  </div>
+
+  <script>
+    // Exact Gehlee Kpop Idol skin configuration
+    const skin = {
+      id: 'gehlee-kpop-idol',
+      housemateId: 'gehlee',
+      name: 'Gehlee Kpop Idol',
+      subtitle: 'Gehlee · Gold Skin',
+      description: 'Light yellow-white blonde buns, pink crop hoodie & cat-paw mittens.',
+      price: 10000,
+      accent: '#EC4899',
+      hair: '#FCF7D5',
+      primary: '#FCE7F3',
+      stripe: '#F9A8D4',
+      pants: '#FCE7F3',
+      outfitAccent: '#E0F2FE',
+      hairStyle: 'gehlee-kpop-buns',
+      outfitStyle: 'gehlee-kpop-idol',
+    };
+
+    const outline = '#3b261d';
+    const hairShade = '#ece0a8';
+    const hairDeep = '#dfd090';
+    const skinColor = '#f5d2be';
+    const skinShade = '#e8bda5';
+    const blush = '#f7a7ad';
+    const primaryShade = '#f5cfe3';
+
+    /**
+     * Reusable layered pink X hairclips + tiny sparkle SVG group.
+     */
+    function renderHairClips(x, y, scale = 1, rotate = 0) {
+      return `
+        <g transform="translate(${x},${y}) rotate(${rotate}) scale(${scale})">
+          <!-- Back white accent X clip -->
+          <g transform="translate(11,7) rotate(16)">
+            <path d="M-5.5 -5.5 L5.5 5.5 M5.5 -5.5 L-5.5 5.5" stroke="${outline}" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M-5.5 -5.5 L5.5 5.5 M5.5 -5.5 L-5.5 5.5" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <!-- Front pink X clip -->
+          <g transform="translate(0,0) rotate(-14)">
+            <path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke="${outline}" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke="${skin.stripe}" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <!-- Tiny cute 4-point sparkle -->
+          <path d="M5 -11 Q5 -7 9 -7 Q5 -7 5 -3 Q5 -7 1 -7 Q5 -7 5 -11 Z" fill="#ffffff" stroke="${outline}" stroke-width="1"/>
+        </g>
+      `;
+    }
+
+    /**
+     * Reusable detailed blonde messy/layered space bun.
+     */
+    function renderSpaceBun(cx, cy, flip = 1) {
+      return `
+        <g transform="translate(${cx},${cy}) scale(${flip},1)">
+          <!-- Tiny outer flyaway tuft -->
+          <path d="M-20 -12 C-28 -18, -26 -24, -18 -20" fill="none" stroke="${outline}" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M-20 -12 C-28 -18, -26 -24, -18 -20" fill="none" stroke="${skin.hair}" stroke-width="1.4" stroke-linecap="round"/>
+
+          <!-- Scalloped messy bun silhouette -->
+          <path d="M-22 2 C-25 -10, -18 -21, -7 -22 C-2 -26, 10 -24, 16 -16 C25 -12, 26 2, 19 13 C12 23, -2 25, -13 20 C-21 16, -24 9, -22 2 Z"
+                fill="${skin.hair}" stroke="${outline}" stroke-width="4" stroke-linejoin="round"/>
+
+          <!-- Inner cel-shade crescent -->
+          <path d="M-16 14 C-6 21, 10 20, 18 10 C12 15, -2 17, -14 10 Z"
+                fill="${hairShade}"/>
+          <path d="M-12 17 C-2 22, 10 20, 15 14" fill="none" stroke="${hairDeep}" stroke-width="2" stroke-linecap="round"/>
+
+          <!-- Top highlight arc -->
+          <path d="M-13 -12 C-5 -19, 8 -18, 13 -10" fill="none" stroke="#fffde8" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+
+          <!-- Swirling layered strand details -->
+          <path d="M-18 -2 C-8 -12, 8 -10, 16 2" fill="none" stroke="${outline}" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+          <path d="M-15 8 C-5 0, 10 2, 18 10" fill="none" stroke="${outline}" stroke-width="1.6" opacity="0.5" stroke-linecap="round"/>
+          <path d="M-6 -20 C2 -12, 6 2, -2 18" fill="none" stroke="${outline}" stroke-width="1.5" opacity="0.48" stroke-linecap="round"/>
+          <path d="M6 -18 C12 -8, 10 4, 4 14" fill="none" stroke="${outline}" stroke-width="1.4" opacity="0.42" stroke-linecap="round"/>
+        </g>
+      `;
+    }
+
+    /**
+     * Reusable fluffy scalloped white cat-paw mitten.
+     */
+    function renderPawMitten(cx, cy, showPads = true) {
+      return `
+        <g transform="translate(${cx},${cy})">
+          <!-- Fluffy scalloped cloud shape -->
+          <path d="M-13 0 C-14 -7, -9 -13, -3 -12 C1 -15, 8 -14, 11 -8 C15 -4, 14 5, 9 10 C4 14, -4 14, -9 10 C-13 8, -14 4, -13 0 Z"
+                fill="#ffffff" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <!-- Soft inner fluff shading -->
+          <path d="M-9 7 C-4 11, 4 11, 8 7" fill="none" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+          ${showPads ? `
+          <!-- Cute rounded pink paw pads -->
+          <ellipse cx="0" cy="3" rx="4.8" ry="3.8" fill="${skin.stripe}"/>
+          <circle cx="-5.5" cy="-4.5" r="2.1" fill="${skin.stripe}"/>
+          <circle cx="0" cy="-6.5" r="2.1" fill="${skin.stripe}"/>
+          <circle cx="5.5" cy="-4.5" r="2.1" fill="${skin.stripe}"/>` : ''}
+        </g>
+      `;
+    }
+
+    /**
+     * Renders the highly detailed Front View SVG chibi sprite.
+     */
+    function renderFront() {
+      return `
+      <svg class="w-full h-auto overflow-visible" viewBox="0 0 180 225" xmlns="http://www.w3.org/2000/svg">
+        <!-- Ground Shadow -->
+        <ellipse class="chibi-shadow" cx="90" cy="208" rx="35" ry="8" fill="#e7d6be"/>
+
+        <g class="chibi-body">
+          <!-- Back wavy hair wisps behind shoulders -->
+          <path d="M55 106 C42 122, 57 132, 46 146" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M55 106 C42 122, 57 132, 46 146" fill="none" stroke="${skin.hair}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M125 106 C138 122, 123 132, 134 146" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M125 106 C138 122, 123 132, 134 146" fill="none" stroke="${skin.hair}" stroke-width="2.2" stroke-linecap="round"/>
+
+          <!-- Left & Right Layered Space Buns -->
+          ${renderSpaceBun(46, 52, 1)}
+          ${renderSpaceBun(134, 52, -1)}
+
+          <!-- Legs -->
+          <rect x="73" y="170" width="15" height="25" rx="5.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <rect x="92" y="170" width="15" height="25" rx="5.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <!-- Soft shadow under skirt hem -->
+          <rect x="74.5" y="171" width="12" height="5" fill="${skinShade}" opacity="0.6"/>
+          <rect x="93.5" y="171" width="12" height="5" fill="${skinShade}" opacity="0.6"/>
+
+          <!-- White Ankle Socks with Baby-Blue Top Cuff -->
+          <rect x="73" y="181" width="15" height="14" rx="2" fill="#ffffff" stroke="${outline}" stroke-width="3.2"/>
+          <rect x="74.5" y="182" width="12" height="4" fill="${skin.outfitAccent}"/>
+          <rect x="92" y="181" width="15" height="14" rx="2" fill="#ffffff" stroke="${outline}" stroke-width="3.2"/>
+          <rect x="93.5" y="182" width="12" height="4" fill="${skin.outfitAccent}"/>
+
+          <!-- Chunky White Idol Sneakers with Sole Detail -->
+          <g>
+            <ellipse cx="80.5" cy="199" rx="13.5" ry="8.5" fill="#ffffff" stroke="${outline}" stroke-width="3.6"/>
+            <path d="M69 201 Q80.5 206 92 201" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="77" y1="194" x2="84" y2="194" stroke="${skin.outfitAccent}" stroke-width="2.2" stroke-linecap="round"/>
+
+            <ellipse cx="99.5" cy="199" rx="13.5" ry="8.5" fill="#ffffff" stroke="${outline}" stroke-width="3.6"/>
+            <path d="M88 201 Q99.5 206 111 201" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="96" y1="194" x2="103" y2="194" stroke="${skin.outfitAccent}" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Pleated Tiered Pink Skirt with Baby-Blue Waistband -->
+          <g>
+            <path d="M65 151 L115 151 L120 171 Q90 176 60 171 Z" fill="${skin.pants}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+            <!-- Soft shading at skirt bottom -->
+            <path d="M61 167 Q90 172 119 167 L119.5 170 Q90 175 60.5 170 Z" fill="${primaryShade}"/>
+            <!-- Subtle pleat lines -->
+            <line x1="76" y1="158" x2="73" y2="171" stroke="${outline}" stroke-width="1.5" opacity="0.28"/>
+            <line x1="104" y1="158" x2="107" y2="171" stroke="${outline}" stroke-width="1.5" opacity="0.28"/>
+            <!-- Baby-blue waistband stripe -->
+            <path d="M65.5 152 L114.5 152 L115.5 158.5 L64.5 158.5 Z" fill="${skin.outfitAccent}" stroke="${outline}" stroke-width="2.2" stroke-linejoin="round"/>
+            <!-- Tiny white center bow/chevron tie -->
+            <path d="M90 158.5 L83 166.5 M90 158.5 L97 166.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="90" cy="158.5" r="2.2" fill="#ffffff" stroke="${outline}" stroke-width="1.2"/>
+          </g>
+
+          <!-- Sleeves with Pale Pink Stripe -->
+          <path d="M62 128 L33 118 L28 133 L58 142 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M118 128 L147 118 L152 133 L122 142 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <line x1="34" y1="125" x2="59" y2="134" stroke="${skin.stripe}" stroke-width="3.4" stroke-linecap="round"/>
+          <line x1="146" y1="125" x2="121" y2="134" stroke="${skin.stripe}" stroke-width="3.4" stroke-linecap="round"/>
+
+          <!-- Fluffy White Cat-Paw Mittens -->
+          ${renderPawMitten(27, 124, true)}
+          ${renderPawMitten(153, 124, true)}
+
+          <!-- Pink Crop Hoodie Torso -->
+          <g>
+            <path d="M61 123 C61 114, 119 114, 119 123 L121 146 C121 151, 59 151, 59 146 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6"/>
+            <!-- Soft lower shading -->
+            <path d="M60 140 L120 140 L120.5 147 C120.5 150, 59.5 150, 59.5 147 Z" fill="${primaryShade}"/>
+            <!-- Ribbed bottom hem ticks -->
+            <line x1="70" y1="143" x2="70" y2="148" stroke="${outline}" stroke-width="1.2" opacity="0.22"/>
+            <line x1="80" y1="143" x2="80" y2="148" stroke="${outline}" stroke-width="1.2" opacity="0.22"/>
+            <line x1="100" y1="143" x2="100" y2="148" stroke="${outline}" stroke-width="1.2" opacity="0.22"/>
+            <line x1="110" y1="143" x2="110" y2="148" stroke="${outline}" stroke-width="1.2" opacity="0.22"/>
+
+            <!-- Zipper & Drawstrings -->
+            <line x1="90" y1="122" x2="90" y2="150" stroke="#cbd5e1" stroke-width="3.2"/>
+            <rect x="88" y="124" width="4" height="5" rx="1" fill="#94a3b8"/>
+            <path d="M84 123 L83 135 M96 123 L97 135" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="83" cy="135.5" r="1.4" fill="#cbd5e1"/>
+            <circle cx="97" cy="135.5" r="1.4" fill="#cbd5e1"/>
+
+            <!-- Hoodie Collar Fold -->
+            <path d="M70 119 Q90 133 110 119" fill="none" stroke="${outline}" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Ears with inner detail -->
+          <circle cx="48" cy="92" r="8.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <path d="M47 89 C44 90, 44 95, 48 96" fill="none" stroke="${skinShade}" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="132" cy="92" r="8.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <path d="M133 89 C136 90, 136 95, 132 96" fill="none" stroke="${skinShade}" stroke-width="2.2" stroke-linecap="round"/>
+
+          <!-- Head -->
+          <ellipse cx="90" cy="88" rx="41" ry="37" fill="${skinColor}" stroke="${outline}" stroke-width="4.2"/>
+          <!-- Soft forehead shade beneath bangs -->
+          <path d="M54 78 Q90 66 126 78 C118 62, 62 62, 54 78 Z" fill="${skinShade}" opacity="0.5"/>
+
+          <!-- Main Blonde Hair Cap & Curtain Bangs -->
+          <path d="M49 85 C46 50, 72 41, 90 45 C108 41, 134 50, 131 85 C124 73, 114 66, 108 77 C104 65, 96 60, 90 65 C84 60, 76 65, 72 77 C66 66, 56 73, 49 85 Z"
+                fill="${skin.hair}" stroke="${outline}" stroke-width="4" stroke-linejoin="round"/>
+          <!-- Hair highlights & strand grooves -->
+          <path d="M62 55 Q75 46 86 53" fill="none" stroke="#fffde8" stroke-width="3.2" stroke-linecap="round" opacity="0.9"/>
+          <path d="M118 55 Q105 46 94 53" fill="none" stroke="#fffde8" stroke-width="3.2" stroke-linecap="round" opacity="0.9"/>
+          <path d="M69 48 C65 56, 66 64, 68 71" fill="none" stroke="${hairDeep}" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M111 48 C115 56, 114 64, 112 71" fill="none" stroke="${hairDeep}" stroke-width="1.8" stroke-linecap="round"/>
+
+          <!-- Center Part Line -->
+          <path d="M90 45 L90 64" stroke="${outline}" stroke-width="2" opacity="0.52" stroke-linecap="round"/>
+
+          <!-- Wavy S-Curve Face-Framing Tendrils -->
+          <path d="M53 76 C43 93, 61 102, 49 120" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M53 76 C43 93, 61 102, 49 120" fill="none" stroke="${skin.hair}" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M127 76 C137 93, 119 102, 131 120" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M127 76 C137 93, 119 102, 131 120" fill="none" stroke="${skin.hair}" stroke-width="2.5" stroke-linecap="round"/>
+
+          <!-- Cute Layered Pink X Hairclips (Front View) -->
+          ${renderHairClips(114, 56, 0.95, -4)}
+
+          <!-- Expressive Dark Brown Eyes with Double Catchlights & Soft Lash Rim -->
+          <g>
+            <!-- Left Eye -->
+            <ellipse cx="72" cy="90" rx="6.8" ry="7.4" fill="${outline}"/>
+            <path d="M66 86 Q72 82 78 86" fill="none" stroke="${outline}" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="69.5" cy="87" r="2.6" fill="#ffffff"/>
+            <circle cx="74.2" cy="93.2" r="1.2" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Right Eye -->
+            <ellipse cx="108" cy="90" rx="6.8" ry="7.4" fill="${outline}"/>
+            <path d="M102 86 Q108 82 114 86" fill="none" stroke="${outline}" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="105.5" cy="87" r="2.6" fill="#ffffff"/>
+            <circle cx="110.2" cy="93.2" r="1.2" fill="#ffffff" opacity="0.9"/>
+          </g>
+
+          <!-- Rosy Blush Cheeks -->
+          <ellipse cx="61" cy="99" rx="6.5" ry="3.8" fill="${blush}" opacity="0.78"/>
+          <ellipse cx="119" cy="99" rx="6.5" ry="3.8" fill="${blush}" opacity="0.78"/>
+
+          <!-- Sweet Warm Smile -->
+          <path d="M81 98.5 Q90 108 99 98.5" fill="none" stroke="${outline}" stroke-width="3.4" stroke-linecap="round"/>
+        </g>
+      </svg>`;
+    }
+
+    /**
+     * Renders the detailed Left or Right Side View SVG chibi sprite.
+     * @param {'left'|'right'} facing
+     */
+    function renderSide(facing = 'left') {
+      const flip = facing === 'right' ? 'transform="translate(180,0) scale(-1,1)"' : '';
+      const showClips = facing === 'left';
+      return `
+      <svg class="w-full h-auto overflow-visible" viewBox="0 0 180 225" xmlns="http://www.w3.org/2000/svg">
+        <g ${flip}>
+          <ellipse class="chibi-shadow" cx="90" cy="208" rx="28" ry="8" fill="#e7d6be"/>
+
+          <g class="chibi-body">
+            <!-- Leg & Baby-Blue Cuff Sock -->
+            <rect x="82" y="170" width="16" height="25" rx="5.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+            <rect x="82" y="181" width="16" height="14" rx="2" fill="#ffffff" stroke="${outline}" stroke-width="3.2"/>
+            <rect x="83.5" y="182" width="13" height="4" fill="${skin.outfitAccent}"/>
+
+            <!-- Chunky White Idol Sneaker (Side Profile) -->
+            <path d="M72 204 C72 192, 102 191, 106 204 Z" fill="#ffffff" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M73 202 L105 202" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="78" y1="196" x2="86" y2="195" stroke="${skin.outfitAccent}" stroke-width="2.2" stroke-linecap="round"/>
+
+            <!-- Pleated Pink Skirt (Side) -->
+            <path d="M74 151 L108 151 L115 173 Q90 177 69 173 Z" fill="${skin.pants}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+            <rect x="74.5" y="152" width="33.5" height="6.5" fill="${skin.outfitAccent}" stroke="${outline}" stroke-width="2"/>
+            <line x1="92" y1="159" x2="95" y2="173" stroke="${outline}" stroke-width="1.5" opacity="0.28"/>
+
+            <!-- Hoodie Hood Fold & Torso -->
+            <path d="M98 119 C125 119, 130 139, 110 146 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M104 125 C115 129, 117 137, 108 142" fill="none" stroke="${primaryShade}" stroke-width="3" stroke-linecap="round"/>
+            <rect x="72" y="119" width="35" height="31" rx="10" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6"/>
+            <path d="M73 142 L106 142 L106 148 Q89 151 73 148 Z" fill="${primaryShade}"/>
+
+            <!-- Side Sleeve with Pale Pink Stripe & Fluffy Mitten -->
+            <rect x="81" y="125" width="18" height="32" rx="8" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6"/>
+            <rect x="88" y="127" width="4" height="26" rx="2" fill="${skin.stripe}"/>
+            ${renderPawMitten(90, 160, false)}
+
+            <!-- Back Space Bun (Side Profile) -->
+            ${renderSpaceBun(119, 55, -1)}
+
+            <!-- Head -->
+            <ellipse cx="86" cy="88" rx="38" ry="36" fill="${skinColor}" stroke="${outline}" stroke-width="4.2"/>
+
+            <!-- Hair Cap & Soft Waves -->
+            <path d="M51 72 C51 43, 116 39, 125 78 C129 103, 113 122, 92 122 C102 105, 102 89, 94 78 C84 68, 66 64, 51 72 Z"
+                  fill="${skin.hair}" stroke="${outline}" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M68 50 C88 45, 108 52, 115 70" fill="none" stroke="#fffde8" stroke-width="3" stroke-linecap="round" opacity="0.88"/>
+            <path d="M104 68 C114 82, 114 102, 103 116" fill="none" stroke="${hairShade}" stroke-width="3.2" stroke-linecap="round"/>
+
+            <!-- Small Ear with Inner Detail -->
+            <circle cx="96" cy="94" r="7.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.2"/>
+            <path d="M97 91 C99 93, 98 96, 95 97" fill="none" stroke="${skinShade}" stroke-width="2" stroke-linecap="round"/>
+
+            <!-- Face-Framing Wavy S-Curve Tendril -->
+            <path d="M72 62 C61 84, 79 98, 67 120" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+            <path d="M72 62 C61 84, 79 98, 67 120" fill="none" stroke="${skin.hair}" stroke-width="2.5" stroke-linecap="round"/>
+
+            <!-- Show Pink X Clips on Left Side only -->
+            ${showClips ? renderHairClips(98, 55, 0.85, -8) : ''}
+
+            <!-- Side Eye with Double Catchlights -->
+            <ellipse cx="62" cy="89" rx="5.8" ry="6.8" fill="${outline}"/>
+            <circle cx="59.8" cy="86.5" r="2.2" fill="#ffffff"/>
+            <circle cx="63.5" cy="92.2" r="1.1" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Blush & Sweet Smile -->
+            <ellipse cx="70" cy="99" rx="5.5" ry="3.2" fill="${blush}" opacity="0.78"/>
+            <path d="M51 99 Q59 105.5 64 99" fill="none" stroke="${outline}" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>`;
+    }
+
+    /**
+     * Renders the detailed Back View SVG chibi sprite.
+     */
+    function renderBack() {
+      return `
+      <svg class="w-full h-auto overflow-visible" viewBox="0 0 180 225" xmlns="http://www.w3.org/2000/svg">
+        <ellipse class="chibi-shadow" cx="90" cy="208" rx="35" ry="8" fill="#e7d6be"/>
+
+        <g class="chibi-body">
+          <!-- Back Wavy Hair Wisps -->
+          <path d="M54 106 C42 122, 57 132, 46 146" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M54 106 C42 122, 57 132, 46 146" fill="none" stroke="${skin.hair}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M126 106 C138 122, 123 132, 134 146" fill="none" stroke="${outline}" stroke-width="5" stroke-linecap="round"/>
+          <path d="M126 106 C138 122, 123 132, 134 146" fill="none" stroke="${skin.hair}" stroke-width="2.2" stroke-linecap="round"/>
+
+          <!-- Left & Right Layered Space Buns -->
+          ${renderSpaceBun(46, 52, 1)}
+          ${renderSpaceBun(134, 52, -1)}
+
+          <!-- Legs, Baby-Blue Cuff Socks & Sneakers -->
+          <rect x="73" y="170" width="15" height="25" rx="5.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <rect x="92" y="170" width="15" height="25" rx="5.5" fill="${skinColor}" stroke="${outline}" stroke-width="3.6"/>
+          <rect x="73" y="181" width="15" height="14" rx="2" fill="#ffffff" stroke="${outline}" stroke-width="3.2"/>
+          <rect x="74.5" y="182" width="12" height="4" fill="${skin.outfitAccent}"/>
+          <rect x="92" y="181" width="15" height="14" rx="2" fill="#ffffff" stroke="${outline}" stroke-width="3.2"/>
+          <rect x="93.5" y="182" width="12" height="4" fill="${skin.outfitAccent}"/>
+          <ellipse cx="80.5" cy="199" rx="13.5" ry="8.5" fill="#ffffff" stroke="${outline}" stroke-width="3.6"/>
+          <ellipse cx="99.5" cy="199" rx="13.5" ry="8.5" fill="#ffffff" stroke="${outline}" stroke-width="3.6"/>
+
+          <!-- Pleated Skirt (Back) -->
+          <path d="M65 151 L115 151 L120 171 Q90 176 60 171 Z" fill="${skin.pants}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M61 167 Q90 172 119 167 L119.5 170 Q90 175 60.5 170 Z" fill="${primaryShade}"/>
+          <path d="M65.5 152 L114.5 152 L115.5 158.5 L64.5 158.5 Z" fill="${skin.outfitAccent}" stroke="${outline}" stroke-width="2.2" stroke-linejoin="round"/>
+          <line x1="78" y1="159" x2="75" y2="171" stroke="${outline}" stroke-width="1.5" opacity="0.28"/>
+          <line x1="102" y1="159" x2="105" y2="171" stroke="${outline}" stroke-width="1.5" opacity="0.28"/>
+
+          <!-- Arms, Stripes & Fluffy Mittens (Back View - no paw pads) -->
+          <path d="M62 128 L33 118 L28 133 L58 142 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M118 128 L147 118 L152 133 L122 142 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <line x1="34" y1="125" x2="59" y2="134" stroke="${skin.stripe}" stroke-width="3.4" stroke-linecap="round"/>
+          <line x1="146" y1="125" x2="121" y2="134" stroke="${skin.stripe}" stroke-width="3.4" stroke-linecap="round"/>
+          ${renderPawMitten(27, 124, false)}
+          ${renderPawMitten(153, 124, false)}
+
+          <!-- Hoodie Back & Resting Hood -->
+          <path d="M61 123 C61 114, 119 114, 119 123 L121 146 C121 151, 59 151, 59 146 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6"/>
+          <path d="M60 140 L120 140 L120.5 147 C120.5 150, 59.5 150, 59.5 147 Z" fill="${primaryShade}"/>
+          <path d="M65 119 Q90 141 115 119 Q107 106 90 108 Q73 106 65 119 Z" fill="${skin.primary}" stroke="${outline}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M90 108 L90 130" stroke="${outline}" stroke-width="1.6" opacity="0.28"/>
+
+          <!-- Ears peeking slightly -->
+          <circle cx="48" cy="92" r="8" fill="${skinColor}" stroke="${outline}" stroke-width="3.4"/>
+          <circle cx="132" cy="92" r="8" fill="${skinColor}" stroke="${outline}" stroke-width="3.4"/>
+
+          <!-- Full Back Blonde Hair -->
+          <ellipse cx="90" cy="84" rx="42" ry="39" fill="${skin.hair}" stroke="${outline}" stroke-width="4.2"/>
+          <!-- Back cel-shading & center part -->
+          <path d="M52 100 Q90 120 128 100 C120 118, 60 118, 52 100 Z" fill="${hairShade}"/>
+          <line x1="90" y1="45" x2="90" y2="114" stroke="${outline}" stroke-width="1.8" opacity="0.45"/>
+          <path d="M63 62 Q76 88 67 113" fill="none" stroke="${hairShade}" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M117 62 Q104 88 113 113" fill="none" stroke="${hairShade}" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Subtle layered neckline trim -->
+          <path d="M57 107 Q73 119 90 113 Q107 119 123 107" fill="none" stroke="${outline}" stroke-width="2" opacity="0.48"/>
+        </g>
+      </svg>`;
+    }
+
+    // View state
+    let isSingleView = false;
+    let activeAngleIndex = 0;
+    const bgModes = [
+      { label: 'Cream', className: 'stage-cream' },
+      { label: 'White', className: 'stage-white' },
+      { label: 'Checkered', className: 'stage-checkered' },
+    ];
+    let bgIndex = 0;
+
+    const views = [
+      { label: 'Front View', svg: renderFront() },
+      { label: 'Left Side', svg: renderSide('left') },
+      { label: 'Right Side', svg: renderSide('right') },
+      { label: 'Back View', svg: renderBack() },
+    ];
+
+    /**
+     * Renders either the 4-way sheet grid or the zoomed single-focus sprite.
+     */
+    function renderSprites() {
+      const grid = document.getElementById('spritesGrid');
+      const focusTabs = document.getElementById('focusTabs');
+
+      if (!isSingleView) {
+        focusTabs.classList.add('hidden');
+        focusTabs.classList.remove('flex');
+        grid.className = 'grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 items-end';
+        grid.innerHTML = views
+          .map(
+            (v) => `
+            <div class="sprite-card flex flex-col items-center justify-end gap-2 rounded-2xl p-2 sm:p-3">
+              <div class="w-full max-w-[175px]">${v.svg}</div>
+              <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.09em] text-[#34211b]">
+                ${v.label}
+              </span>
+            </div>`
+          )
+          .join('');
+      } else {
+        focusTabs.classList.remove('hidden');
+        focusTabs.classList.add('flex');
+        focusTabs.innerHTML = views
+          .map(
+            (v, idx) => `
+            <button
+              type="button"
+              onclick="setActiveAngle(${idx})"
+              class="rounded-full px-3.5 py-1.5 text-xs font-bold border-2 transition ${
+                idx === activeAngleIndex
+                  ? 'border-[#EC4899] bg-[#EC4899] text-white'
+                  : 'border-[#dfcfb5] bg-white text-[#6e5a4f] hover:bg-[#fff6ea]'
+              }"
+            >
+              ${v.label}
+            </button>`
+          )
+          .join('');
+
+        const active = views[activeAngleIndex];
+        grid.className = 'flex flex-col items-center justify-center py-2';
+        grid.innerHTML = `
+          <div class="flex flex-col items-center justify-end gap-3">
+            <div class="w-[240px] sm:w-[290px]">${active.svg}</div>
+            <span class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.12em] text-[#34211b]">
+              ${active.label}
+            </span>
+          </div>`;
+      }
+    }
+
+    function setActiveAngle(index) {
+      activeAngleIndex = index;
+      renderSprites();
+    }
+
+    /**
+     * Shows a subtle floating toast notification.
+     */
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 1800);
+    }
+
+    // Bind skin config metadata
+    document.getElementById('skinSubtitle').textContent = skin.subtitle;
+    document.getElementById('sheetTitle').textContent = `${skin.name} - 4-Way Sprite Sheet`;
+    document.getElementById('skinName').textContent = skin.name;
+    document.getElementById('skinDesc').textContent = skin.description;
+    document.getElementById('skinPrice').textContent = skin.price;
+
+    // Initial render
+    renderSprites();
+
+    // Toggle Idle Bounce
+    const app = document.getElementById('app');
+    const toggleAnimBtn = document.getElementById('toggleAnimBtn');
+    toggleAnimBtn.addEventListener('click', () => {
+      app.classList.toggle('animate-bounce-chibi');
+      const isOn = app.classList.contains('animate-bounce-chibi');
+      toggleAnimBtn.textContent = `Idle Bounce: ${isOn ? 'ON' : 'OFF'}`;
+      toggleAnimBtn.className = isOn
+        ? 'rounded-xl border-2 border-[#EC4899] bg-[#EC4899] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition hover:opacity-90 active:scale-95'
+        : 'rounded-xl border-2 border-[#dfcfb5] bg-white px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition hover:bg-[#fff6ea] active:scale-95';
+    });
+
+    // Toggle 4-Way Sheet vs Single Focus Zoom
+    const toggleViewBtn = document.getElementById('toggleViewBtn');
+    toggleViewBtn.addEventListener('click', () => {
+      isSingleView = !isSingleView;
+      toggleViewBtn.textContent = isSingleView ? 'View: Single Focus' : 'View: 4-Way Sheet';
+      toggleViewBtn.className = isSingleView
+        ? 'rounded-xl border-2 border-[#EC4899] bg-[#FCE7F3] px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition active:scale-95'
+        : 'rounded-xl border-2 border-[#dfcfb5] bg-white px-4 py-2 text-xs sm:text-sm font-bold text-[#34211b] shadow-sm transition hover:bg-[#fff6ea] active:scale-95';
+      renderSprites();
+    });
+
+    // Cycle Stage Background (Cream -> White -> Checkered)
+    const spriteStage = document.getElementById('spriteStage');
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    toggleBgBtn.addEventListener('click', () => {
+      spriteStage.classList.remove(bgModes[bgIndex].className);
+      bgIndex = (bgIndex + 1) % bgModes.length;
+      spriteStage.classList.add(bgModes[bgIndex].className);
+      toggleBgBtn.textContent = `BG: ${bgModes[bgIndex].label}`;
+    });
+
+    // Copy Config JSON (iframe-safe)
+    document.getElementById('copyConfigBtn').addEventListener('click', () => {
+      const json = JSON.stringify(skin, null, 2);
+      const textarea = document.createElement('textarea');
+      textarea.value = json;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied skin config JSON!');
+      } catch (err) {
+        showToast('Could not copy config.');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    });
+
+    // Price button click toast
+    document.getElementById('priceBtn').addEventListener('click', () => {
+      showToast(`${skin.name} · ${skin.price} coins`);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#2B1F17" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="The Housemates" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <title>The Housemates</title>
+    <meta name="description" content="Play Hug a Housemate, Tag/Habulan, Domino's Pasa-Picha, and Dowee Donut Dama solo vs AI or online with friends." />
+    <meta property="og:title" content="The Housemates" />
+    <meta property="og:description" content="Play Hug a Housemate, Tag/Habulan, Domino's Pasa-Picha, and Dowee Donut Dama solo vs AI or online with friends." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body style="background:#221710;color:#2B1B12;margin:0;" class="bg-[#2B1F17] text-[#2B1B12] antialiased overflow-hidden select-none">
+    <div id="root"></div>
+    <script>
+      (function () {
+        var host = window.location && window.location.hostname || '';
+        if ('serviceWorker' in navigator && (host === 'localhost' || host === '127.0.0.1' || host.indexOf('ais-dev-') !== -1)) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) {
+              var url = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+              if (url.indexOf('dev-sw.js') !== -1) { r.unregister().catch(function () {}); }
+            });
+          }).catch(function () {});
+        }
+        var errTimer = null;
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target;
+          if (t && t.tagName === 'SCRIPT' && !errTimer) {
+            errTimer = window.setTimeout(function () {
+              var root = document.getElementById('root');
+              if (!root || root.childElementCount > 0) return;
+              try {
+                if (!window.sessionStorage.getItem('hah-script-retry')) {
+                  window.sessionStorage.setItem('hah-script-retry', '1');
+                  window.location.reload();
+                  return;
+                }
+              } catch (e) {}
+              root.innerHTML = '<div style="position:fixed;inset:0;background:#221710;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;"><div style="max-width:420px;width:100%;border-radius:24px;background:#FFF9EE;border:3px solid #2B1B12;box-shadow:0 8px 0 #2B1B12;padding:24px;text-align:center;"><h1 style="margin:0;font-size:22px;font-weight:800;color:#D92654;">Oops! Kuya Hit a Snag</h1><p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#4A3222;">Preview proxy rate-limited the dev scripts. Wait 5–10 seconds, then tap Reload.</p><button type="button" onclick="try{sessionStorage.removeItem(\'hah-script-retry\')}catch(e){}window.location.reload()" style="margin-top:18px;padding:10px 20px;border-radius:16px;background:#D92654;color:#fff;font-weight:800;border:2px solid #2B1B12;box-shadow:0 3px 0 #2B1B12;cursor:pointer;">Reload App</button></div></div>';
+            }, 1500);
+          }
+        }, true);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

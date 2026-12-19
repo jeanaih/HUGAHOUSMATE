@@ -1,0 +1,6 @@
+{
+  "name": "The Housemates",
+  "description": "Play Hug a Housemate, Tag/Habulan, Domino's Pasa-Picha, and Dowee Donut Dama solo vs AI or online with friends.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

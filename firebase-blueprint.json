@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private authenticated account record isolated from public reads (owner-only).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Non-PII public housemate gameplay profile and global leaderboard career record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "favoriteCharacter": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 32
+        },
+        "equippedSkinsJson": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "customCharactersJson": {
+          "type": "string",
+          "maxLength": 40000,
+          "description": "Optional JSON blob of the player's custom character inventory (non-PII appearance config)."
+        },
+        "coins": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalHugs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gehleeHugs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wins": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bonksLanded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tagsMade": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "favoriteCharacter",
+        "equippedSkinsJson",
+        "coins",
+        "totalHugs",
+        "gehleeHugs",
+        "wins",
+        "matchesPlayed",
+        "bonksLanded",
+        "tagsMade",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivate"
+      },
+      "description": "Private authenticated user settings and email; strictly owner-only."
+    },
+    "/playerProfiles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Public non-PII gameplay profile and Global Leaderboard record."
+    }
+  }
+}

@@ -1,0 +1,502 @@
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type Auth,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  increment,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  type Firestore,
+} from 'firebase/firestore';
+import {
+  sanitizeCustomAvatar,
+  type CustomCharacterInventory,
+} from '../game/customCharacter';
+import firebaseConfig from '../../firebase-applet-config.json';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId: string | undefined;
+    email: string | null | undefined;
+    emailVerified: boolean | undefined;
+    isAnonymous: boolean | undefined;
+    tenantId: string | null | undefined;
+    providerInfo: Array<{
+      providerId: string;
+      displayName: string | null;
+      email: string | null;
+      photoUrl: string | null;
+    }>;
+  };
+}
+
+export interface CloudPlayerProfile {
+  uid: string;
+  displayName: string;
+  favoriteCharacter: string;
+  equippedSkinsJson: string;
+  coins: number;
+  totalHugs: number;
+  gehleeHugs: number;
+  wins: number;
+  matchesPlayed: number;
+  bonksLanded: number;
+  tagsMade: number;
+  equippedSkins?: Record<string, string>;
+  customCharactersJson?: string;
+  customCharacters?: CustomCharacterInventory;
+}
+
+const app: FirebaseApp = initializeApp(firebaseConfig);
+export const auth: Auth = getAuth(app);
+export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const firebaseProjectId: string = firebaseConfig.projectId;
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData.map((provider) => ({
+          providerId: provider.providerId,
+          displayName: provider.displayName,
+          email: provider.email,
+          photoUrl: provider.photoURL,
+        })) ?? [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+void testConnection();
+
+export function subscribeToAuth(callback: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function signInWithGooglePopup(): Promise<User> {
+  const cred = await signInWithPopup(auth, googleProvider);
+  return cred.user;
+}
+
+export async function signOutFirebase(): Promise<void> {
+  await signOut(auth);
+}
+
+function sanitizeDisplayName(name: string | null | undefined): string {
+  const cleaned = (name ?? '').replace(/[^\p{L}\p{N}\s._-]/gu, '').trim().slice(0, 24);
+  return cleaned.length >= 1 ? cleaned : 'Housemate';
+}
+
+function sanitizeCharacterId(id: string | null | undefined): string {
+  const cleaned = (id ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  return cleaned.length >= 1 ? cleaned : 'ronnie';
+}
+
+function parseEquippedSkins(json: string | undefined): Record<string, string> {
+  if (!json) return {};
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof k === 'string' && typeof v === 'string') {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+const CUSTOM_CHARS_JSON_MAX = 40000;
+
+function customInventoryToJson(inv: CustomCharacterInventory | undefined): string | undefined {
+  if (!inv || inv.characters.length === 0) return undefined;
+  try {
+    return JSON.stringify(inv).slice(0, CUSTOM_CHARS_JSON_MAX);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseCustomInventory(json: string | undefined): CustomCharacterInventory | undefined {
+  if (!json) return undefined;
+  try {
+    const parsed = JSON.parse(json) as Partial<CustomCharacterInventory>;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.characters)) {
+      return undefined;
+    }
+    const characters = parsed.characters
+      .map((c) => sanitizeCustomAvatar(c))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    if (characters.length === 0) return undefined;
+    const unlockedSlots = Math.max(
+      characters.length,
+      typeof parsed.unlockedSlots === 'number' && Number.isFinite(parsed.unlockedSlots)
+        ? Math.max(0, Math.floor(parsed.unlockedSlots))
+        : 0,
+    );
+    const activeCustomId =
+      typeof parsed.activeCustomId === 'string' &&
+        characters.some((c) => c.id === parsed.activeCustomId)
+        ? parsed.activeCustomId
+        : characters[0].id;
+    return { unlockedSlots, characters, activeCustomId };
+  } catch {
+    return undefined;
+  }
+}
+
+function toCloudProfile(uid: string, data: Record<string, unknown>): CloudPlayerProfile {
+  const equippedSkinsJson =
+    typeof data.equippedSkinsJson === 'string' ? data.equippedSkinsJson : '{}';
+  return {
+    uid,
+    displayName: sanitizeDisplayName(typeof data.displayName === 'string' ? data.displayName : 'Housemate'),
+    favoriteCharacter: sanitizeCharacterId(
+      typeof data.favoriteCharacter === 'string' ? data.favoriteCharacter : 'ronnie',
+    ),
+    equippedSkinsJson,
+    equippedSkins: parseEquippedSkins(equippedSkinsJson),
+    coins: typeof data.coins === 'number' && Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins)) : 0,
+    totalHugs:
+      typeof data.totalHugs === 'number' && Number.isFinite(data.totalHugs)
+        ? Math.max(0, Math.floor(data.totalHugs))
+        : 0,
+    gehleeHugs:
+      typeof data.gehleeHugs === 'number' && Number.isFinite(data.gehleeHugs)
+        ? Math.max(0, Math.floor(data.gehleeHugs))
+        : 0,
+    wins: typeof data.wins === 'number' && Number.isFinite(data.wins) ? Math.max(0, Math.floor(data.wins)) : 0,
+    matchesPlayed:
+      typeof data.matchesPlayed === 'number' && Number.isFinite(data.matchesPlayed)
+        ? Math.max(0, Math.floor(data.matchesPlayed))
+        : 0,
+    bonksLanded:
+      typeof data.bonksLanded === 'number' && Number.isFinite(data.bonksLanded)
+        ? Math.max(0, Math.floor(data.bonksLanded))
+        : 0,
+    tagsMade:
+      typeof data.tagsMade === 'number' && Number.isFinite(data.tagsMade)
+        ? Math.max(0, Math.floor(data.tagsMade))
+        : 0,
+    customCharactersJson:
+      typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
+    customCharacters: parseCustomInventory(
+      typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
+    ),
+  };
+}
+
+export async function ensureCloudPlayerProfile(
+  user: User,
+  localFallback: {
+    displayName: string;
+    coins: number;
+    totalHugs: number;
+    gehleeHugs: number;
+    wins?: number;
+    matchesPlayed?: number;
+    bonksLanded?: number;
+    tagsMade?: number;
+    equippedSkins: Record<string, string>;
+    favoriteCharacter?: string;
+    customInventory?: CustomCharacterInventory;
+  },
+): Promise<CloudPlayerProfile> {
+  const userPath = `users/${user.uid}`;
+  const profilePath = `playerProfiles/${user.uid}`;
+  const displayName = sanitizeDisplayName(localFallback.displayName || user.displayName);
+
+  // 1. Ensure private /users/{uid} exists
+  try {
+    const userRef = doc(db, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+      await setDoc(userRef, {
+        uid: user.uid,
+        ...(user.email ? { email: user.email.slice(0, 200) } : {}),
+        displayName: displayName.slice(0, 32),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(userRef, {
+        ...(user.email ? { email: user.email.slice(0, 200) } : {}),
+        displayName: displayName.slice(0, 32),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+
+  // 2. Ensure public non-PII /playerProfiles/{uid} exists
+  try {
+    const profileRef = doc(db, 'playerProfiles', user.uid);
+    const profileSnap = await getDoc(profileRef);
+    if (!profileSnap.exists()) {
+      const equippedJson = JSON.stringify(localFallback.equippedSkins ?? {}).slice(0, 1500);
+      const favChar = sanitizeCharacterId(localFallback.favoriteCharacter ?? 'ronnie');
+      const customCharsJson = customInventoryToJson(localFallback.customInventory);
+      const payload = {
+        uid: user.uid,
+        displayName,
+        favoriteCharacter: favChar,
+        equippedSkinsJson: equippedJson,
+        ...(customCharsJson ? { customCharactersJson: customCharsJson } : {}),
+        coins: Math.max(0, Math.floor(localFallback.coins || 0)),
+        totalHugs: Math.max(0, Math.floor(localFallback.totalHugs || 0)),
+        gehleeHugs: Math.max(0, Math.floor(localFallback.gehleeHugs || 0)),
+        wins: Math.max(0, Math.floor(localFallback.wins || 0)),
+        matchesPlayed: Math.max(0, Math.floor(localFallback.matchesPlayed || 0)),
+        bonksLanded: Math.max(0, Math.floor(localFallback.bonksLanded || 0)),
+        tagsMade: Math.max(0, Math.floor(localFallback.tagsMade || 0)),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(profileRef, payload);
+      return toCloudProfile(user.uid, payload);
+    }
+
+    const existing = toCloudProfile(user.uid, profileSnap.data() as Record<string, unknown>);
+    const statKeys = [
+      'coins',
+      'totalHugs',
+      'gehleeHugs',
+      'wins',
+      'matchesPlayed',
+      'bonksLanded',
+      'tagsMade',
+    ] as const;
+    const localStats: Record<(typeof statKeys)[number], number> = {
+      coins: localFallback.coins,
+      totalHugs: localFallback.totalHugs,
+      gehleeHugs: localFallback.gehleeHugs,
+      wins: localFallback.wins ?? 0,
+      matchesPlayed: localFallback.matchesPlayed ?? 0,
+      bonksLanded: localFallback.bonksLanded ?? 0,
+      tagsMade: localFallback.tagsMade ?? 0,
+    };
+    const mergedStats: Record<string, number> = {};
+    let statsChanged = false;
+    for (const key of statKeys) {
+      const merged = Math.max(existing[key] || 0, Math.floor(localStats[key] || 0));
+      mergedStats[key] = merged;
+      if (merged !== existing[key]) statsChanged = true;
+    }
+
+    const localCustomJson = customInventoryToJson(localFallback.customInventory);
+    const needsCustomChars = !existing.customCharactersJson && Boolean(localCustomJson);
+
+    if (!statsChanged && !needsCustomChars) {
+      return existing;
+    }
+
+    const updateBody: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (statsChanged) {
+      for (const key of statKeys) {
+        if (mergedStats[key] !== existing[key]) updateBody[key] = mergedStats[key];
+      }
+    }
+    if (needsCustomChars && localCustomJson) {
+      updateBody.customCharactersJson = localCustomJson;
+    }
+    await updateDoc(profileRef, updateBody);
+    const refreshed = await getDoc(profileRef);
+    return toCloudProfile(user.uid, (refreshed.data() ?? {}) as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, profilePath);
+  }
+}
+
+export async function fetchCloudPlayerProfile(uid: string): Promise<CloudPlayerProfile | null> {
+  const path = `playerProfiles/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'playerProfiles', uid));
+    if (!snap.exists()) return null;
+    return toCloudProfile(uid, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function updateCloudPlayerProfile(
+  uid: string,
+  patch: Partial<{
+    displayName: string;
+    favoriteCharacter: string;
+    equippedSkins: Record<string, string>;
+    customCharacters: CustomCharacterInventory;
+    coins: number;
+  }>,
+): Promise<CloudPlayerProfile> {
+  const path = `playerProfiles/${uid}`;
+  try {
+    const ref = doc(db, 'playerProfiles', uid);
+    const updateBody: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (patch.displayName !== undefined) {
+      updateBody.displayName = sanitizeDisplayName(patch.displayName);
+    }
+    if (patch.favoriteCharacter !== undefined) {
+      updateBody.favoriteCharacter = sanitizeCharacterId(patch.favoriteCharacter);
+    }
+    if (patch.equippedSkins !== undefined) {
+      updateBody.equippedSkinsJson = JSON.stringify(patch.equippedSkins).slice(0, 1500);
+    }
+    if (patch.customCharacters !== undefined) {
+      const json = customInventoryToJson(patch.customCharacters);
+      if (json) {
+        updateBody.customCharactersJson = json;
+      }
+    }
+    if (patch.coins !== undefined) {
+      updateBody.coins = Math.max(0, Math.floor(patch.coins));
+    }
+    await updateDoc(ref, updateBody);
+    const refreshed = await getDoc(ref);
+    return toCloudProfile(uid, (refreshed.data() ?? {}) as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function recordMatchStatsToFirestore(
+  uid: string,
+  delta: {
+    coins?: number;
+    totalHugs?: number;
+    gehleeHugs?: number;
+    wins?: number;
+    matchesPlayed?: number;
+    bonksLanded?: number;
+    tagsMade?: number;
+  },
+): Promise<CloudPlayerProfile | null> {
+  const path = `playerProfiles/${uid}`;
+  try {
+    const ref = doc(db, 'playerProfiles', uid);
+    const body: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    const safeInt = (val: number | undefined) =>
+      typeof val === 'number' && Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+
+    const dCoins = safeInt(delta.coins);
+    const dHugs = safeInt(delta.totalHugs);
+    const dGehlee = safeInt(delta.gehleeHugs);
+    const dWins = safeInt(delta.wins);
+    const dMatches = safeInt(delta.matchesPlayed);
+    const dBonks = safeInt(delta.bonksLanded);
+    const dTags = safeInt(delta.tagsMade);
+
+    if (dCoins > 0) body.coins = increment(dCoins);
+    if (dHugs > 0) body.totalHugs = increment(dHugs);
+    if (dGehlee > 0) body.gehleeHugs = increment(dGehlee);
+    if (dWins > 0) body.wins = increment(dWins);
+    if (dMatches > 0) body.matchesPlayed = increment(dMatches);
+    if (dBonks > 0) body.bonksLanded = increment(dBonks);
+    if (dTags > 0) body.tagsMade = increment(dTags);
+
+    await updateDoc(ref, body);
+    const refreshed = await getDoc(ref);
+    if (!refreshed.exists()) return null;
+    return toCloudProfile(uid, refreshed.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+const LEADERBOARD_CACHE_TTL_MS = 30_000;
+const leaderboardCache = new Map<
+  'totalHugs' | 'gehleeHugs' | 'wins',
+  { at: number; limit: number; rows: CloudPlayerProfile[] }
+>();
+
+export function invalidateLeaderboardCache(): void {
+  leaderboardCache.clear();
+}
+
+export async function fetchGlobalLeaderboard(
+  metric: 'totalHugs' | 'gehleeHugs' | 'wins',
+  limitCount = 50,
+  forceRefresh = false,
+): Promise<CloudPlayerProfile[]> {
+  const path = 'playerProfiles';
+  const clampedLimit = Math.max(1, Math.min(50, Math.floor(limitCount || 50)));
+  const cached = leaderboardCache.get(metric);
+  if (
+    !forceRefresh &&
+    cached &&
+    Date.now() - cached.at < LEADERBOARD_CACHE_TTL_MS &&
+    cached.limit >= clampedLimit
+  ) {
+    return cached.rows.slice(0, clampedLimit);
+  }
+  try {
+    const q = query(collection(db, 'playerProfiles'), orderBy(metric, 'desc'), limit(clampedLimit));
+    const snap = await getDocs(q);
+    const rows = snap.docs.map((d) => toCloudProfile(d.id, d.data() as Record<string, unknown>));
+    leaderboardCache.set(metric, { at: Date.now(), limit: clampedLimit, rows });
+    return rows;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}

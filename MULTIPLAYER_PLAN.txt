@@ -1,0 +1,200 @@
+================================================================================
+HUG A HOUSEMATE — MULTIPLAYER, CUSTOMIZATION & MINI-GAMES MASTER PLAN
+================================================================================
+Status: PHASE 3 ACTIVE (WIRELESS SOCKET.IO SERVER, WARDROBE/SHOP SPLIT & ALL 5 MODES LIVE)
+Stack Target: React (Vite) + Node.js + Express + Socket.IO + Firebase Auth/DB
+Recommended Hosting: Reverhost (Docker), Railway, Fly.io, or Render (Singapore region for PH low ping)
+
+================================================================================
+PROGRESS CHECKLIST ([x] Completed · [ ] Upcoming)
+================================================================================
+[x] Base PBB House 2.5D Map + Hidden/Locked Activity Area Room
+[x] True 2.5D Side-View (left/right) Chibi Sprites for Ronnie, Jeo, All 10 Girls, All 6 Boys, & All Shop Skins
+[x] Ronnie Added to Cast & Info Modal (plus clickable menu Ronnie portrait)
+[x] Sprite & Pose Polish (Girl side hair over ears, Mikee layered pixie bob, Gehlee Korean hush cut, Jeo buhaghag hair, sleeping kumot poses w/ no bed labels, directional sitting, treadmill stride, Jeo mop stow across all skins)
+[x] Customize Wardrobe Hub (Your Custom row + Add New slot at 1,000c 1st / 10,000c extra + 1-row-per-housemate skin equip) & Store-Only Shop (purchased skins sink to bottom, no Equip button)
+[x] Firebase Auth + Firestore Profiles + Node.js/Express/Socket.IO Server + Full Cast Selection + Global Leaderboards
+[x] Wireless Same-Wi-Fi LAN / Online Socket.IO Server (Guest play supported without Google login; /api/network-info Wi-Fi URL discovery; removed BroadcastChannel localhost-only mode)
+[x] Multiplayer Tambay / Lobby Mode (Open CR/Confession, Proximity Furniture Actions, Random Kuya Activity Triggers)
+[x] Multiplayer Classic Chase Mode (Timed 5/10 min, SP-parity AI navigation, Core Roles: Ronnie/Jeo/Gehlee + AI fill to 18)
+[x] Multiplayer Tag / Chase Mode (Habulan — No Hugs, Free Sprint, Dynamic Chasers, open-floor spawns)
+[x] Mobile & iPad HUD Overhaul (Timer beside Audio/Mute on all MP games, right-side default-hidden chat w/ auto-hide on send & red unread dot, icon-only controls)
+[x] Character Special Buttons (Jeo Cleaning mop-trigger button; Gehlee proximity "GEHLEEYAH" voice button when Jeo is nearby)
+[x] Activity Area Mini-Game 1: Domino's Pasa-Picha Challenge (2x3 Domino Grid Patintero; 1v1–3v3 + AI fill, mouse click-hold sprint)
+[x] Activity Area Mini-Game 2: Dowee Donut Special Task (Team Choco vs Team Strawberry 8x8 Filipino Dama; Strawberry left / Choco right profile turn cards + active turn glow)
+[x] Pasa-Picha Charge-Dash Sync on Multiplayer Server (`server.ts` parity with single-player charge/dash & smart AI dash bursts)
+[x] Anti-Cheat REST API (`/api/profile`, `/api/leaderboard`, `/api/custom-characters`), Socket Rate-Limits & Firebase ID Token Verification *(persistent server-authoritative Firestore writes pending user-owned IAM confirmation)*
+[x] Full Global Leaderboard Polish (Top 50 Global + 30s cache + Live Server Standings + pinned caller rank card + Edit Profile shortcut)
+[x] Server Scaling & Cleanup for Reverhost (Delta snapshot `room:delta` updates w/ 1s keyframes + stricter stale-room pruning + `MAX_ROOMS` cap)
+
+
+--------------------------------------------------------------------------------
+0. COMPLETED FOUNDATION (PHASE 1)
+--------------------------------------------------------------------------------
+- True 2.5D Side-View Chibi Pipeline:
+  * Ronnie, Jeo, all 10 Huggable Girl Housemates, all 6 Boy NPCs, and all Shop Skins now render crisp side-profile (`left` / `right`) poses as well as `front` / `back` views.
+  * Ready for players to choose and control ANY Housemate, NPC, or Custom Character as their main playable character.
+- Cast & Info Completeness:
+  * Ronnie is now featured in Housemates Info with his own portrait, role card, habits, and clickable menu access.
+
+--------------------------------------------------------------------------------
+1. MENU "CUSTOMIZATION" TAB & CUSTOM CHARACTER CREATOR
+--------------------------------------------------------------------------------
+- Menu Navigation:
+  * Add a dedicated "Customization" tab/button on the Main Menu.
+  * Playable in BOTH Single Player (replaces Ronnie as player or selects custom avatar) and Multiplayer (pick your custom avatar in lobby).
+- Coin Economy:
+  * First Custom Character Slot: **1,000 Coins** to build & unlock.
+  * Additional Custom Slots / Full Re-Design Reset: **10,000 Coins** per new character slot.
+- Modular Chibi Builder Catalog (Supports Front, Back & True Side-View Canvas Rendering):
+  * Body Types: Slim, Petite, Standard, Athletic / Buff
+  * Skin Tones: Full natural warm/fair/tan/deep skin palette
+  * Face & Eyes: Eye styles, brows, lashes, blush, freckles/beauty mark, mustache/goatee
+  * Girl Hairstyles (20 styles): Long waves, low ponytail, high side ponytail, twin buns, braided pigtails, shoulder bob, twin braids, curtain bangs, curly afro puff, half-up ribbon, wolf cut, messy top bun, space buns w/ tendrils, hime cut, pixie cut, ribboned curls, layered bangs, slicked back, festive braid, wavy halo
+  * Boy Hairstyles (20 styles): Curly crop, spiky fade, side-part pompadour, messy fringe, center-part curtain, buzz/shaved shine, low bun + headband, shaggy mullet, slick back, wavy undercut, bowl cut, textured quiff, twin dreads/twists, surfer swoop, fade mohawk, fluffy curls, tapered crop, tie-back ponytail, tousled layers, K-pop comma hair
+  * Tops / Shirts (30 styles): Classic tee, ringer tee, oversized hoodie, crop top, cardigan, collared shirt + tie, flannel check, varsity vest, tank top, graphic jersey, knit sweater, halter top, sleeveless athletic, longsleeve mockneck, hoodie w/ cross, pocket tee, striped polo, zip sweatshirt, off-shoulder top, waffle henley, patchwork top, satin camisole, crop jacket tee, rugby polo, mesh jersey, turtleneck, boxy pocket shirt, tie-dye tee, PBB jersey, bare-chest/beach style
+  * Jackets (12 styles): Denim jacket, brown bomber, varsity letterman, cropped puffer, open tuxedo blazer, windbreaker, leather moto, flannel overshirt, zip track jacket, oversized trench, fleece zip-up, varsity hoodie
+  * Polos (8 styles): Striped royal polo, classic pique polo, collared knit polo, contrast-trim polo, rugby collar, embroidered crest polo, zip polo, preppy V-neck polo
+  * Bandanas / Headwear (10 styles): Maroon paisley bandana, full red paisley headwrap, backwards snapback cap, front baseball cap, ribbon headband, athletic sweatband, Santa hat, X-hairpins + cat ears, pearl crown/tiara, knit beanie
+  * Dresses (10 styles): Pink mini dress, white halter dress, satin silver gown + drape, pink tube dress, floral sundress, collared school pinafore, velvet cocktail dress, tiered ruffle dress, denim overall dress, cozy lounge tunic
+  * Shoes (10 styles): White sneakers, chunky runners, black dress loafers, high-top canvas, slip-on slides, combat boots, pastel heels, sporty trainers, fuzzy slippers, turf cleats
+
+--------------------------------------------------------------------------------
+2. AUTHENTICATION & DATABASE (FIREBASE)
+--------------------------------------------------------------------------------
+- Firebase Authentication:
+  * Prompt login/signup (Google Sign-In + Email/Password or Guest-to-Account) when clicking "Multiplayer".
+  * Store user profile in Firestore (`users/{uid}`):
+    - `uid`, `displayName`, `photoURL` (or chosen Housemate/Custom avatar), `favoriteCharacter`, `equippedSkins`, `customCharacters`, `coins`
+    - Career Multiplayer Stats: `totalHugs`, `gehleeHugs`, `wins`, `matchesPlayed`, `bonksLanded`, `tagsMade`, `tasksWon`, `createdAt`, `updatedAt`
+  * Verify Firebase ID Token (`firebase-admin` on Node.js Express/Socket.IO server) on socket handshake (`io.use(...)`) and REST profile routes so player identity, skins, coins, and leaderboard stats cannot be spoofed.
+
+--------------------------------------------------------------------------------
+3. MULTIPLAYER MENU FLOW (CLIENT UI)
+--------------------------------------------------------------------------------
+Clicking "Multiplayer" on the Main Menu opens the Multiplayer Hub:
+  A. CREATE SERVER
+     - Room Name (text input)
+     - Visibility:
+       * Public (shows up in Join Server active browser)
+       * Private / Room Lock (hidden or locked; requires 6-char Room Code to join)
+     - Mode Selection:
+       * "Tambay / Lobby Mode" (No time limit, open house hangout + random Kuya Activity Area events)
+       * "Classic Housemate Chase" (Same map & rules as Single Player, timed match)
+       * "Tag / Habulan Mode" (Run & sprint chase, tap to tag out, no hugs!)
+     - Host Match Timer Setting (for Classic & Tag Modes):
+       * Host can toggle round duration (e.g., 5 mins / 10 mins, or custom preset)
+     - Max Players: Up to 20 Housemates per room
+
+  B. JOIN SERVER (Active Room Browser)
+     - Fetches & listens via Socket.IO to active public/listed rooms with players inside:
+       * Displays: Room Name, Mode Badge, Lock Icon (if code-locked), Player Count (e.g. "8 / 20"), Host Name, Status ("In Lobby" / "In Game")
+     - Click a public room to join directly (or enter code if locked).
+
+  C. JOIN VIA CODE
+     - Input 6-character Room Code (e.g. "K4P8M2") to enter Private / Room-Locked servers directly.
+
+  D. MY PROFILE
+     - View & edit your own player profile (Display Name, Favorite Housemate + Equipped Skin or Custom Character preview, Rank Title, Total Hugs, Total Gehlee Hugs, Wins, Matches Played).
+     - Click any player's name in a Lobby or Leaderboard to inspect their public profile card!
+
+  E. GLOBAL LEADERBOARD
+     - View Top Players ranked live across two primary boards:
+       1. "Most Hugs" (Paramihan ng Total Hugs)
+       2. "Most Gehlee Hugs" (Paramihan ng Gehlee Hugs)
+
+--------------------------------------------------------------------------------
+4. LOBBY, CHARACTER PICK & MULTIPLAYER GAME MODES (UP TO 20 PLAYERS)
+--------------------------------------------------------------------------------
+- Cast / Housemate Selection in Lobby:
+  * Players pick who they want to look/play as from the Housemate & Cast roster (Ronnie, Jeo, Gehlee, Mikee, Lorelaine, Daniela, Lexi, Bela, Lans, Winwyn, Victoria, Yza, Nathan, Primo, Race, Eugene, Allen, Anthony — or their **Custom Character**!).
+  * Exclusive Pick Lock for preset cast (multiple players with Custom Characters can join freely so all 20 players in a room always have unique looks).
+  * Equipped Skins Sync: Players spawn wearing their purchased & equipped skins from the Shop.
+
+- MODE 1: TAMBAY / LOBBY MODE (No Time Limit):
+  * Players enter the PBB House map immediately as their chosen housemate.
+  * **Open Rooms**: CR 1, CR 2, and the **Confession Room** are open for free exploration when not under Chase/Guard restriction.
+  * **Hidden / Locked Activity Area**: Stays locked unless Kuya randomly announces & unlocks an **Activity Area Special Task** (or host triggers a mini-game event) — players then race/enter the Activity Area door to load into the mini-game scene!
+  * **Proximity Interactive Furniture Actions**:
+    - Walking close to interactive furniture shows a crisp action button (e.g., `[E] Sleep`, `[E] Sit`, `[E] Treadmill`, `[E] Lift Dumbbells`, `[E] Cook`, `[E] Eat`, `[E] Sauna`, `[E] Wash Clothes`).
+    - Players can lie down on beds, sit on living/dining/external chairs & sofas, jog on the treadmill, lift dumbbells, or hang out in the sauna with synced animations!
+  * Pure hangout, emotes, overhead live chat bubbles, and optional playful push/emote banter.
+
+- LOCAL-FIRST LOW-LAG MULTIPLAYER + MOBILE/IPAD UI & SPECIAL BUTTONS (UPCOMING NEXT):
+  * **Local-First Multiplayer Mode**: Prioritize zero-lag local/LAN-style multiplayer testing & gameplay first before remote cloud server scaling/deployment polish.
+  * **Mobile & iPad Responsive Tambay HUD**:
+    - Move the Live Chat box to the **top-left directly below the Room Code** so it never crowds center gameplay or touch controls on phones and iPads.
+    - Convert top-right / top action controls (**Chat toggle, Switch Cast, Exit, Unlock Activity**) into sleek **transparent icon-only buttons (no background box)** on Mobile & iPad.
+  * **Character Special Ability Buttons**:
+    - **Jeo Special Feature ("Clean")**: Dedicated Cleaning button that triggers Jeo's mopping animation on demand (while stowing/dropping his mop automatically during gym, chores, sitting, and sleeping).
+    - **Gehlee Special Feature ("GEHLEEYAH")**: Proximity trigger button that appears for Gehlee whenever **Jeo is nearby**, playing the signature "GEHLEEYAH" voice clip + reaction.
+
+
+- MODE 2: CLASSIC HOUSE CHASE (Timed Match — 5 or 10 mins):
+  * Players gather in Pre-Game Lobby, then Host starts match (min 3 players).
+  * RANDOM ROLE DEPLOYMENT ON START (always guarantees Core 3 Roles):
+    1. THE HUGGER (Ronnie) — tries to hug all other housemates before time expires.
+    2. THE GUARD (Jeo) — protects Gehlee & housemates, mops/chases, and bonks Ronnie.
+    3. THE GOLD TARGET (Gehlee) — high-value special target guarded by Jeo.
+  * Remaining players spawn as the other Housemates trying to survive, dodge Ronnie, help allies, and run out the clock!
+  * Shared doors, coffee drops, and Punch/Push cooldown ability (server-enforced ~3.5s–5s cooldown).
+
+- MODE 3: TAG / CHASE MODE ("Habulan" — Timed Survival):
+  * No hugging in this mode! Every player has independent movement, sharp turns, and **Run + Sprint** stamina.
+  * Randomly selected **Chasers ("Taya")** must chase and **Tap / Tag** other Runners to mark them OUT / Talo.
+  * **Dynamic Chaser Scaling by Server Population**:
+    - **3–6 players**: **1 Chaser**
+    - **~10 players (7–13 players)**: **2 Chasers**
+    - **15–20 players (14–20 players)**: **3 Chasers**
+  * Tagged players either join spectator/penalty zone or convert based on round rules until all runners are tagged or timer expires!
+
+--------------------------------------------------------------------------------
+5. ACTIVITY AREA MINI-GAMES (STANDALONE 2.5D ROOM SCENES)
+--------------------------------------------------------------------------------
+Both Activity Area challenges open into a dedicated standalone 2.5D room scene using the exact same 2.5D camera angle, outline style, shadows, and full side/front/back chibi sprites — keeping map complexity modular and performance ultra-smooth.
+
+  A. MINI-GAME 1: DOMINO'S PASA-PICHA CHALLENGE (Modified Patintero)
+     - Visual Arena (matching Pasa-Picha 2x3 Domino Grid Court concept):
+       * Red & Blue 2x3 Domino pip court bordered with spectator railings & crowd.
+       * Bottom **Start / Pickup Zone**: Pizza box stacks & wooden crates where Runners grab pizza boxes.
+       * Top **Delivery Zone / Finish Line**: Domino's podium booths + Finish banner + live **Pasa-Picha Challenge Scoreboard**.
+       * Side markers for **LINE 1** and **LINE 2** plus center vertical spine.
+     - Gameplay Rules:
+       * **Defense Team (3 Defenders)**: Guard horizontal Line 1, Line 2, and the center/back grid line (sliding laterally along their assigned line to block & tag).
+       * **Runner / Delivery Team (3 Runners)**: Pick up Domino's pizza boxes at Start Zone, pass/hand off boxes or weave through the 2x3 domino tiles across Line 1 & Line 2, and deliver to the Finish Line booths before getting tagged or before timer runs out!
+
+  B. MINI-GAME 2: DOWEE DONUT SPECIAL TASK (Choco vs Strawberry Donut Dama)
+     - Visual Arena (matching Choco vs Strawberry Donut Challenge concept):
+       * Giant **8x8 Black/Dark-Brown & Pink Checkerboard Dama Court** inside the Activity Room.
+       * Top Border: **TEAM STRAWBERRY ZONE** (Pink).
+       * Bottom Border: **TEAM CHOCO ZONE** (Chocolate Brown).
+       * Spectator fences, Donut Balloon Arch, Choco & Strawberry booths, Referee Jeo/Kuya NPC, and live **Team Choco vs Team Strawberry Scoreboard**.
+     - Gameplay Rules:
+       * Two teams (**Team Choco** vs **Team Strawberry**) control/push oversized **Choco Donut** and **Strawberry Donut** pieces across the diagonal dark squares of the checkerboard.
+       * Supports classic Filipino Dama capture jumps & promotion ("Dama" king donut!), or team turn-based/real-time cooperative piece moves to capture opponent donuts and score the highest point total!
+
+--------------------------------------------------------------------------------
+6. LIVE IN-MEMORY CHAT ROOM (NO DATABASE — SOCKET.IO SERVER ONLY)
+--------------------------------------------------------------------------------
+- 100% In-Memory (Zero Database Cost / Zero Firestore Writes for Chat):
+  * Chat lives purely in Node.js server RAM inside each room (`room.chatHistory: ChatMessage[]`), capped at ~50–100 messages.
+  * **1-Minute (60-second) TTL**: Server periodically prunes expired messages older than 60s; clients auto-fade/remove expired chat bubbles.
+  * **Match-End Wipe**: When a Classic/Tag/Mini-game round finishes or room empties, `room.chatHistory` clears (`[]`) and emits `chat:clear`.
+  * Messages also trigger overhead speech bubbles above characters on the 2.5D canvas!
+
+--------------------------------------------------------------------------------
+7. PLAYER PROFILES & GLOBAL LEADERBOARDS (SERVER-AUTHORITATIVE)
+--------------------------------------------------------------------------------
+- Player Profiles (`users/{uid}` in Firestore):
+  * Persistent profile synced across sessions & devices (Display Name, Rank Title, Chosen/Custom Character + Equipped Skin, Career Stats, Coins).
+- Global Leaderboards (Paramihan ng Hugs & Gehlee Hugs):
+  * "Most Hugs" (`totalHugs desc`) and "Most Gehlee Hugs" (`gehleeHugs desc`), Top 50/100 + caller rank pinned at bottom.
+  * Cheat-proof server-only writes via `firebase-admin` atomic `FieldValue.increment(...)` + cached reads (30–60s TTL).
+
+--------------------------------------------------------------------------------
+8. TECHNICAL SERVER STRUCTURE & HOSTING GUIDE
+--------------------------------------------------------------------------------
+- Express REST Routes (`/api/health`, `/api/profile/:uid`, `/api/profile`, `/api/leaderboard`, `/api/custom-characters`) + Socket.IO real-time room loop (20–30 Hz snapshots + client interpolation).
+- Security & Anti-Cheat: Firebase ID token verification, server-authoritative movement/cooldown/hug/tag checks, rate-limited chat & room creation, strict `firestore.rules`.
+- Hosts: **Reverhost (Docker)**, Railway, Fly.io, or Render in **Singapore (`asia-southeast1`)** for low PH ping (~35–60ms). Avoid serverless hosts (Vercel/Netlify functions) for Socket.IO WebSockets.
+================================================================================

@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-hugahousemate-109f77ca-b73c-4b64-9329-49270dbf4cd1",
+      "rules": "firestore.rules"
+    }
+  ]
+}
