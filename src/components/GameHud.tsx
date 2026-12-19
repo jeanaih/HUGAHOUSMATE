@@ -1,7 +1,6 @@
 import {
   Check,
   Clock,
-  Coins,
   Gamepad2,
   Pause,
   ShieldAlert,
@@ -90,61 +89,66 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
       {/* Top-Right: Compact floating Timer, Coins, Active Power-Ups, Stamina, Mute & Pause */}
       <div className="pointer-events-auto flex flex-col items-end gap-1.5 shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Round Coins */}
+          {/* Round Coins — comic medallion style matching CoinBadge */}
           <div
-            className="flex items-center gap-1 px-2 py-1 rounded-xl bg-[#221710]/68 backdrop-blur-[4px] border border-[#F59E0B]/40 text-xs sm:text-sm font-extrabold tabular-nums text-[#FDE68A] shadow-sm"
+            className="flex items-center gap-1 px-2 py-1 rounded-2xl bg-gradient-to-b from-[#FFF3C4] to-[#FDE68A] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] text-xs sm:text-sm font-display font-bold tabular-nums text-[#78350F]"
             aria-label={`Round coins ${hud.roundCoins}`}
           >
-            <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
-            <span>{hud.roundCoins >= 0 ? `+${hud.roundCoins}` : hud.roundCoins}</span>
+            <span
+              className="w-4 h-4 rounded-full bg-gradient-to-br from-[#FACC15] via-[#F59E0B] to-[#D97706] border-[1.5px] border-[#2B1B12] flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.75)] shrink-0 text-[9px] font-display font-bold text-[#451A03] leading-none"
+              aria-hidden="true"
+            >
+              ¢
+            </span>
+            <span className="leading-none">{hud.roundCoins >= 0 ? `+${hud.roundCoins}` : hud.roundCoins}</span>
           </div>
 
           {/* Compact Corner Timer */}
           <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl backdrop-blur-[4px] border shadow-sm whitespace-nowrap ${isFrozen
-              ? 'bg-[#0C4A6E]/80 border-[#38BDF8] text-[#E0F2FE]'
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-2xl border-2 shadow-[0_3px_0_#2B1B12] whitespace-nowrap font-display ${isFrozen
+              ? 'bg-[#E0F2FE] border-[#0284C7] text-[#075985]'
               : isUrgent
-                ? 'bg-[#881337]/82 border-[#FDA4AF] text-[#FFE4E6]'
-                : 'bg-[#221710]/68 border-[#FFF8EA]/20 text-[#FFF8EA]'
+                ? 'bg-[#FECACA] border-[#DC2626] text-[#991B1B]'
+                : 'bg-[#FFF9EE] border-[#2B1B12] text-[#2B1B12]'
               }`}
           >
             {isFrozen ? (
-              <Snowflake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#7DD3FC] shrink-0" aria-hidden="true" />
+              <Snowflake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0284C7] shrink-0" aria-hidden="true" />
             ) : (
               <Clock
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isUrgent ? 'text-[#FDA4AF]' : hud.turboActive ? 'text-[#FBBF24]' : 'text-[#93C5FD]'
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isUrgent ? 'text-[#DC2626]' : hud.turboActive ? 'text-[#D97706]' : 'text-[#244EC2]'
                   }`}
                 aria-hidden="true"
               />
             )}
-            <span className="font-display text-base sm:text-lg font-bold tabular-nums leading-none">
+            <span className="text-base sm:text-lg font-bold tabular-nums leading-none">
               {displayTime}
             </span>
           </div>
 
           {/* Sprint Stamina (Desktop/Tablet) */}
           <div
-            className="hidden md:flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#221710]/68 backdrop-blur-[4px] border border-[#FFF8EA]/18"
+            className="hidden md:flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-[#FFF9EE] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12]"
             aria-label={`Sprint energy ${Math.round(hud.stamina)} percent`}
           >
             <Zap
               className={`w-3.5 h-3.5 shrink-0 ${hud.turboActive
-                ? 'text-[#FBBF24] fill-[#FBBF24]'
+                ? 'text-[#D97706] fill-[#FBBF24]'
                 : hud.staminaExhausted
-                  ? 'text-[#F87171]'
-                  : 'text-[#6EE7B7]'
+                  ? 'text-[#DC2626]'
+                  : 'text-[#059669]'
                 }`}
               aria-hidden="true"
             />
             <svg width="60" height="9" viewBox="0 0 60 9" aria-hidden="true">
-              <rect x="0" y="0.5" width="60" height="8" rx="4" fill="#1C130E" stroke="#5A402E" strokeWidth="1.2" />
+              <rect x="0" y="0.5" width="60" height="8" rx="4" fill="#F3E5CA" stroke="#2B1B12" strokeWidth="1.2" />
               <rect x="1" y="1.5" width={staminaWidth} height="6" rx="3" fill={staminaColor} />
             </svg>
           </div>
 
           {gamepadConnected && (
             <div
-              className="w-10 h-10 rounded-xl bg-[#221710]/72 backdrop-blur-[4px] border border-[#34D399]/50 flex items-center justify-center text-[#6EE7B7]"
+              className="w-10 h-10 rounded-xl bg-[#FFF9EE] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center text-[#059669]"
               aria-label="Controller connected"
               title="Controller connected"
             >
@@ -157,7 +161,7 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-            className="ui-icon-btn w-10 h-10 rounded-xl bg-[#221710]/72 hover:bg-[#3A281C]/90 backdrop-blur-[4px] border border-[#FFF8EA]/25 flex items-center justify-center text-[#FFF8EA] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+            className="ui-icon-btn w-10 h-10 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706]"
           >
             {muted ? <VolumeX className="w-4 h-4 sm:w-5 sm:h-5" /> : <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />}
           </button>
@@ -167,7 +171,7 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
               type="button"
               onClick={onPause}
               aria-label="Pause game"
-              className="ui-icon-btn w-10 h-10 rounded-xl bg-[#221710]/72 hover:bg-[#3A281C]/90 backdrop-blur-[4px] border border-[#FFF8EA]/25 flex items-center justify-center text-[#FFF8EA] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+              className="ui-icon-btn w-10 h-10 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706]"
             >
               <Pause className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -204,7 +208,7 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
             </span>
           )}
           {!hud.stunned && !hud.jeoAlert && (
-            <span className="hidden sm:inline px-2 py-0.5 rounded-lg bg-[#221710]/55 text-[#FDE68A]/90 drop-shadow-sm transition-all duration-200">
+            <span className="hidden sm:inline px-2 py-0.5 rounded-lg bg-[#FFF9EE]/90 border border-[#2B1B12] text-[#2B1B12] font-display font-bold drop-shadow-sm transition-all duration-200">
               {hud.currentRoom}
             </span>
           )}
