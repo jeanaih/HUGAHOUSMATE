@@ -140,9 +140,9 @@ export function LeaderboardModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="leaderboard-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18110C]/65 backdrop-blur-[3px] p-3 sm:p-5 animate-backdrop-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18110C]/65 backdrop-blur-[3px] p-0 [@media(min-width:1024px)_and_(min-height:540px)]:p-5 animate-backdrop-in"
     >
-      <div className="w-full max-w-xl max-h-[90dvh] rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden animate-pop-in">
+      <div className="w-full max-w-xl h-dvh max-h-none rounded-none border-0 bg-[#FFF9EE] flex flex-col overflow-hidden animate-pop-in [@media(min-width:1024px)_and_(min-height:540px)]:h-auto [@media(min-width:1024px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:1024px)_and_(min-height:540px)]:rounded-3xl [@media(min-width:1024px)_and_(min-height:540px)]:border-[3.5px] [@media(min-width:1024px)_and_(min-height:540px)]:border-[#2B1B12] [@media(min-width:1024px)_and_(min-height:540px)]:shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)]">
         {/* Header */}
         <div className="px-4 sm:px-6 py-3.5 bg-[#F5E6CA] border-b-[2.5px] border-[#2B1B12] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -186,7 +186,7 @@ export function LeaderboardModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 sm:pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1">
@@ -262,7 +262,7 @@ export function LeaderboardModal({
                 No leaderboard records yet. Play a match to claim #1 in the Top 20!
               </div>
             ) : (
-              <div className="max-h-[44vh] overflow-y-auto pr-1 space-y-1.5">
+              <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
                 {leaderboard.slice(0, 20).map((row, idx) => (
                   <button
                     key={row.uid}

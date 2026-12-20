@@ -121,6 +121,7 @@ export class LocalMiniGameRunner {
   private selectedDonutId: string | null = null;
   private donutManualFlip: boolean | null = null;
   private donutKingsCount = 0;
+  private cameraFollow = true;
 
   private keys = new Set<string>();
   private joyX = 0;
@@ -414,6 +415,14 @@ export class LocalMiniGameRunner {
     const next = !this.getEffectiveDonutFlipped();
     this.donutManualFlip = next;
     return next;
+  }
+
+  public setCameraFollow(enabled: boolean): void {
+    this.cameraFollow = enabled;
+  }
+
+  public isCameraFollowEnabled(): boolean {
+    return this.cameraFollow;
   }
 
   public handleTap(clientX: number, clientY: number): void {
@@ -1172,6 +1181,8 @@ export class LocalMiniGameRunner {
           this.worldTime,
           this.renderer,
           this.config.equippedSkins,
+          undefined,
+          this.cameraFollow ? LOCAL_UID : null,
         );
       } else if (this.config?.mode === 'dowee_donut' && this.doweeDonut) {
         const dd = this.doweeDonut;

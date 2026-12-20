@@ -1,4 +1,5 @@
 import {
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -39,8 +40,10 @@ interface MiniGameOverlayProps {
   muted?: boolean;
   isSinglePlayer?: boolean;
   showTouchPad?: boolean;
+  cameraFollow?: boolean;
   onToggleMute?: () => void;
   onToggleDonutFlip: () => void;
+  onToggleCameraFollow?: () => void;
   onSwitchLine: (lineId: PasaPichaLineId) => void;
   onJoystick: (dx: number, dy: number) => void;
   onSprintChange: (held: boolean) => void;
@@ -67,8 +70,10 @@ export function MiniGameOverlay({
   muted = false,
   isSinglePlayer = false,
   showTouchPad = false,
+  cameraFollow = true,
   onToggleMute,
   onToggleDonutFlip,
+  onToggleCameraFollow,
   onSwitchLine,
   onJoystick,
   onSprintChange,
@@ -182,6 +187,19 @@ export function MiniGameOverlay({
         {/* Top-Right: Flip + Timer directly beside Audio/Mute + Exit + Right-side Chat Drawer */}
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-1.5">
+            {snapshot.mode === 'pasa_picha' && onToggleCameraFollow && (
+              <button
+                type="button"
+                onClick={onToggleCameraFollow}
+                title={cameraFollow ? 'Camera: Follow Player (tap for full view)' : 'Camera: Full View (tap to follow player)'}
+                aria-label="Toggle camera follow"
+                className={`p-2 rounded-full bg-transparent lg:bg-[#FFF9EE]/90 border-0 lg:border-2 lg:border-[#2B1B12] shadow-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] cursor-pointer ${cameraFollow ? 'text-[#FDE68A] lg:text-[#D97706]' : 'text-[#FFF9EE] lg:text-[#2B1B12]'
+                  }`}
+              >
+                <Camera className="w-5 h-5 lg:w-4 lg:h-4" />
+              </button>
+            )}
+
             {snapshot.mode === 'dowee_donut' && (
               <button
                 type="button"
@@ -195,11 +213,10 @@ export function MiniGameOverlay({
 
             <div
               aria-label="Time remaining"
-              className={`inline-flex items-center justify-center h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border-[1.5px] sm:border-2 font-display text-[12px] sm:text-sm leading-none font-bold tabular-nums whitespace-nowrap shadow-sm ${
-                snapshot.timeLeft <= 20
-                  ? 'bg-[#FEE2E2]/95 border-[#DC2626] text-[#B91C1C]'
-                  : 'bg-[#FFF9EE]/95 border-[#2B1B12] text-[#2B1B12]'
-              }`}
+              className={`inline-flex items-center justify-center h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border-[1.5px] sm:border-2 font-display text-[12px] sm:text-sm leading-none font-bold tabular-nums whitespace-nowrap shadow-sm ${snapshot.timeLeft <= 20
+                ? 'bg-[#FEE2E2]/95 border-[#DC2626] text-[#B91C1C]'
+                : 'bg-[#FFF9EE]/95 border-[#2B1B12] text-[#2B1B12]'
+                }`}
             >
               {formatDuration(snapshot.timeLeft)}
             </div>
@@ -238,9 +255,8 @@ export function MiniGameOverlay({
                 onClick={handleToggleChat}
                 aria-label={chatOpen ? 'Hide chat' : 'Open chat'}
                 title={chatOpen ? 'Hide chat' : 'Open chat'}
-                className={`relative p-2 rounded-full bg-[#221710]/50 lg:bg-[#FFF9EE]/90 border border-white/25 lg:border-2 lg:border-[#2B1B12] shadow-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] cursor-pointer transition-transform active:scale-95 ${
-                  chatOpen ? 'text-[#FDE68A] lg:text-[#D92654]' : 'text-[#FFF9EE] lg:text-[#244EC2]'
-                }`}
+                className={`relative p-2 rounded-full bg-[#221710]/50 lg:bg-[#FFF9EE]/90 border border-white/25 lg:border-2 lg:border-[#2B1B12] shadow-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] cursor-pointer transition-transform active:scale-95 ${chatOpen ? 'text-[#FDE68A] lg:text-[#D92654]' : 'text-[#FFF9EE] lg:text-[#244EC2]'
+                  }`}
               >
                 <MessageCircle className="w-5 h-5 lg:w-4 lg:h-4" />
                 {hasUnreadChat && !chatOpen && (
@@ -291,13 +307,12 @@ export function MiniGameOverlay({
 
           {snapshot.mode === 'dowee_donut' && dd && (
             <div
-              className={`px-3 py-0.5 rounded-full border-2 border-[#2B1B12] text-[10.5px] sm:text-[11px] font-extrabold shadow-sm ${
-                isMyDonutTurn
-                  ? 'bg-[#FACC15] text-[#2B1B12]'
-                  : dd.activeTeam === 'choco'
-                    ? 'bg-[#5C321A] text-[#FDE68A]'
-                    : 'bg-[#EC4899] text-white'
-              }`}
+              className={`px-3 py-0.5 rounded-full border-2 border-[#2B1B12] text-[10.5px] sm:text-[11px] font-extrabold shadow-sm ${isMyDonutTurn
+                ? 'bg-[#FACC15] text-[#2B1B12]'
+                : dd.activeTeam === 'choco'
+                  ? 'bg-[#5C321A] text-[#FDE68A]'
+                  : 'bg-[#EC4899] text-white'
+                }`}
             >
               {isMyDonutTurn
                 ? `YOUR TURN! (${Math.ceil(dd.turnTimeLeft)}s)`
@@ -336,18 +351,16 @@ export function MiniGameOverlay({
               return (
                 <div
                   key={r.uid}
-                  className={`relative flex items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 transition-all duration-200 ${
-                    active
-                      ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
-                      : 'bg-[#4A1230]/78 border-[#F472B6]/70 text-white opacity-72 shadow-md'
-                  }`}
+                  className={`relative flex items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 transition-all duration-200 ${active
+                    ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
+                    : 'bg-[#4A1230]/78 border-[#F472B6]/70 text-white opacity-72 shadow-md'
+                    }`}
                 >
                   <div
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${
-                      active
-                        ? 'bg-[#FCE7F3] border-[#DB2777]'
-                        : 'bg-[#831843]/80 border-[#F472B6]/60'
-                    }`}
+                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${active
+                      ? 'bg-[#FCE7F3] border-[#DB2777]'
+                      : 'bg-[#831843]/80 border-[#F472B6]/60'
+                      }`}
                   >
                     <CastAvatar
                       characterId={r.characterId}
@@ -359,19 +372,17 @@ export function MiniGameOverlay({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${
-                        active ? 'text-[#2B1B12]' : 'text-white'
-                      }`}
+                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${active ? 'text-[#2B1B12]' : 'text-white'
+                        }`}
                     >
                       {r.displayName}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
                       <span
-                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${
-                          active
-                            ? 'bg-[#EC4899] text-white'
-                            : 'bg-black/25 text-[#FBCFE8]'
-                        }`}
+                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${active
+                          ? 'bg-[#EC4899] text-white'
+                          : 'bg-black/25 text-[#FBCFE8]'
+                          }`}
                       >
                         P{i + 1}
                         {isMe ? ' · YOU' : r.isAi ? ' · AI' : ''}
@@ -408,18 +419,16 @@ export function MiniGameOverlay({
               return (
                 <div
                   key={r.uid}
-                  className={`relative flex flex-row-reverse items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 text-right transition-all duration-200 ${
-                    active
-                      ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
-                      : 'bg-[#361D0F]/80 border-[#D97706]/70 text-white opacity-72 shadow-md'
-                  }`}
+                  className={`relative flex flex-row-reverse items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 text-right transition-all duration-200 ${active
+                    ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
+                    : 'bg-[#361D0F]/80 border-[#D97706]/70 text-white opacity-72 shadow-md'
+                    }`}
                 >
                   <div
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${
-                      active
-                        ? 'bg-[#FEF3C7] border-[#B45309]'
-                        : 'bg-[#451A03]/80 border-[#D97706]/60'
-                    }`}
+                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${active
+                      ? 'bg-[#FEF3C7] border-[#B45309]'
+                      : 'bg-[#451A03]/80 border-[#D97706]/60'
+                      }`}
                   >
                     <CastAvatar
                       characterId={r.characterId}
@@ -431,9 +440,8 @@ export function MiniGameOverlay({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${
-                        active ? 'text-[#2B1B12]' : 'text-white'
-                      }`}
+                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${active ? 'text-[#2B1B12]' : 'text-white'
+                        }`}
                     >
                       {r.displayName}
                     </div>
@@ -444,11 +452,10 @@ export function MiniGameOverlay({
                         </span>
                       )}
                       <span
-                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${
-                          active
-                            ? 'bg-[#78350F] text-[#FDE68A]'
-                            : 'bg-black/25 text-[#FDE68A]'
-                        }`}
+                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${active
+                          ? 'bg-[#78350F] text-[#FDE68A]'
+                          : 'bg-black/25 text-[#FDE68A]'
+                          }`}
                       >
                         P{i + 1}
                         {isMe ? ' · YOU' : r.isAi ? ' · AI' : ''}
@@ -511,15 +518,14 @@ export function MiniGameOverlay({
                   <div className="pointer-events-auto absolute right-[max(1rem,env(safe-area-inset-right))] sm:right-[max(1.5rem,env(safe-area-inset-right))] md:right-[max(2rem,env(safe-area-inset-right))] bottom-[max(0.85rem,env(safe-area-inset-bottom))] md:bottom-[max(1.35rem,env(safe-area-inset-bottom))] flex flex-col items-end gap-1.5 touch-none select-none">
                     <div className="w-20 h-2.5 rounded-full bg-[#2B1B12]/75 border border-[#FFF9EE]/85 overflow-hidden shadow">
                       <div
-                        className={`h-full transition-all duration-75 ${
-                          isDashing || (isFull && isCharging)
-                            ? 'bg-[#38BDF8]'
-                            : isCharging
-                              ? 'bg-[#FACC15]'
-                              : cooling
-                                ? 'bg-[#94A3B8]'
-                                : 'bg-[#34D399]'
-                        }`}
+                        className={`h-full transition-all duration-75 ${isDashing || (isFull && isCharging)
+                          ? 'bg-[#38BDF8]'
+                          : isCharging
+                            ? 'bg-[#FACC15]'
+                            : cooling
+                              ? 'bg-[#94A3B8]'
+                              : 'bg-[#34D399]'
+                          }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -543,17 +549,16 @@ export function MiniGameOverlay({
                         setSprintHeld(false);
                         onSprintChange(false);
                       }}
-                      className={`w-[70px] h-[70px] sm:w-[78px] sm:h-[78px] md:w-[90px] md:h-[90px] rounded-full border-[3px] border-white font-display font-bold text-xs sm:text-sm md:text-base text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${
-                        isDashing
-                          ? 'bg-[#0284C7] scale-105 shadow-[0_0_16px_rgba(56,189,248,0.85)]'
-                          : isFull && isCharging
-                            ? 'bg-[#0284C7] translate-y-1 scale-95 shadow-[0_0_14px_rgba(56,189,248,0.9)]'
-                            : isCharging
-                              ? 'bg-[#D97706] translate-y-1 scale-95 shadow-[0_2px_0_#78350F]'
-                              : cooling
-                                ? 'bg-[#64748B] shadow-[0_4px_0_#334155]'
-                                : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
-                      }`}
+                      className={`w-[70px] h-[70px] sm:w-[78px] sm:h-[78px] md:w-[90px] md:h-[90px] rounded-full border-[3px] border-white font-display font-bold text-xs sm:text-sm md:text-base text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${isDashing
+                        ? 'bg-[#0284C7] scale-105 shadow-[0_0_16px_rgba(56,189,248,0.85)]'
+                        : isFull && isCharging
+                          ? 'bg-[#0284C7] translate-y-1 scale-95 shadow-[0_0_14px_rgba(56,189,248,0.9)]'
+                          : isCharging
+                            ? 'bg-[#D97706] translate-y-1 scale-95 shadow-[0_2px_0_#78350F]'
+                            : cooling
+                              ? 'bg-[#64748B] shadow-[0_4px_0_#334155]'
+                              : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
+                        }`}
                     >
                       <Zap className="w-5 h-5 fill-white" />
                       <span className="leading-none">{label}</span>
@@ -665,11 +670,10 @@ export function MiniGameOverlay({
                       setSprintHeld(false);
                       onSprintChange(false);
                     }}
-                    className={`w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-full border-[3px] border-white font-display font-bold text-xs text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${
-                      sprintHeld
-                        ? 'bg-[#047857] translate-y-1 scale-95 shadow-[0_2px_0_#064E3B]'
-                        : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
-                    }`}
+                    className={`w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-full border-[3px] border-white font-display font-bold text-xs text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${sprintHeld
+                      ? 'bg-[#047857] translate-y-1 scale-95 shadow-[0_2px_0_#064E3B]'
+                      : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
+                      }`}
                   >
                     <Zap className="w-4 h-4 fill-white" />
                     <span>Run</span>
@@ -691,13 +695,12 @@ export function MiniGameOverlay({
                           type="button"
                           disabled={otherHuman}
                           onClick={() => onSwitchLine(lid)}
-                          className={`px-2.5 py-2 rounded-2xl border-[2.5px] font-display text-xs font-bold shadow-[0_3px_0_#2B1B12] transition-all ${
-                            mine
-                              ? 'bg-[#FACC15] text-[#2B1B12] border-[#2B1B12] -translate-y-0.5 cursor-default'
-                              : otherHuman
-                                ? 'bg-[#94A3B8]/80 text-white border-[#475569] opacity-60 cursor-not-allowed'
-                                : 'bg-[#DC2626] hover:bg-[#B91C1C] text-white border-[#2B1B12] cursor-pointer'
-                          }`}
+                          className={`px-2.5 py-2 rounded-2xl border-[2.5px] font-display text-xs font-bold shadow-[0_3px_0_#2B1B12] transition-all ${mine
+                            ? 'bg-[#FACC15] text-[#2B1B12] border-[#2B1B12] -translate-y-0.5 cursor-default'
+                            : otherHuman
+                              ? 'bg-[#94A3B8]/80 text-white border-[#475569] opacity-60 cursor-not-allowed'
+                              : 'bg-[#DC2626] hover:bg-[#B91C1C] text-white border-[#2B1B12] cursor-pointer'
+                            }`}
                         >
                           <div>{LINE_LABELS[lid].short}</div>
                           <div className="text-[9px] font-extrabold opacity-90">
@@ -729,27 +732,25 @@ export function MiniGameOverlay({
               return (
                 <div className="flex items-center gap-1.5">
                   <Zap
-                    className={`w-3.5 h-3.5 ${
-                      isDashing || charge >= 0.96
-                        ? 'text-[#38BDF8] fill-[#38BDF8]'
-                        : isCharging
-                          ? 'text-[#FACC15] fill-[#FACC15]'
-                          : dashCd > 0
-                            ? 'text-[#94A3B8]'
-                            : 'text-[#34D399] fill-[#34D399]'
-                    }`}
+                    className={`w-3.5 h-3.5 ${isDashing || charge >= 0.96
+                      ? 'text-[#38BDF8] fill-[#38BDF8]'
+                      : isCharging
+                        ? 'text-[#FACC15] fill-[#FACC15]'
+                        : dashCd > 0
+                          ? 'text-[#94A3B8]'
+                          : 'text-[#34D399] fill-[#34D399]'
+                      }`}
                   />
                   <div className="w-20 h-2 rounded-full bg-[#1C120C] border border-white/40 overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-75 ${
-                        isDashing || charge >= 0.96
-                          ? 'bg-[#38BDF8]'
-                          : isCharging
-                            ? 'bg-[#FACC15]'
-                            : dashCd > 0
-                              ? 'bg-[#94A3B8]'
-                              : 'bg-[#34D399]'
-                      }`}
+                      className={`h-full transition-all duration-75 ${isDashing || charge >= 0.96
+                        ? 'bg-[#38BDF8]'
+                        : isCharging
+                          ? 'bg-[#FACC15]'
+                          : dashCd > 0
+                            ? 'bg-[#94A3B8]'
+                            : 'bg-[#34D399]'
+                        }`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -788,11 +789,10 @@ export function MiniGameOverlay({
                 return (
                   <div
                     key={p.uid}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 ${
-                      p.uid === localUid
-                        ? 'bg-[#ECFDF5] border-[#059669]'
-                        : 'bg-[#FFFDF8] border-[#DEC498]'
-                    }`}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 ${p.uid === localUid
+                      ? 'bg-[#ECFDF5] border-[#059669]'
+                      : 'bg-[#FFFDF8] border-[#DEC498]'
+                      }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <CastAvatar
@@ -802,29 +802,29 @@ export function MiniGameOverlay({
                         customCharacters={customCharacters}
                         className="w-8 h-8 shrink-0"
                       />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 font-display text-sm font-bold text-[#2B1B12] truncate">
-                        {p.won && <Crown className="w-3.5 h-3.5 text-[#D97706] shrink-0" />}
-                        <span className="truncate">{p.displayName}</span>
-                      </div>
-                      <div className="text-[10px] font-bold text-[#6E513E]">
-                        {p.role === 'pp_defender'
-                          ? `Defender · Tags ${p.tags}`
-                          : p.role === 'pp_runner'
-                            ? `Runner · Points ${p.hugs}`
-                            : p.role === 'donut_choco'
-                              ? `Team Choco · Caps ${p.tags}`
-                              : `Team Strawberry · Caps ${p.tags}`}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 font-display text-sm font-bold text-[#2B1B12] truncate">
+                          {p.won && <Crown className="w-3.5 h-3.5 text-[#D97706] shrink-0" />}
+                          <span className="truncate">{p.displayName}</span>
+                        </div>
+                        <div className="text-[10px] font-bold text-[#6E513E]">
+                          {p.role === 'pp_defender'
+                            ? `Defender · Tags ${p.tags}`
+                            : p.role === 'pp_runner'
+                              ? `Runner · Points ${p.hugs}`
+                              : p.role === 'donut_choco'
+                                ? `Team Choco · Caps ${p.tags}`
+                                : `Team Strawberry · Caps ${p.tags}`}
+                        </div>
                       </div>
                     </div>
+                    {!isSinglePlayer && (
+                      <div className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#D97706] shrink-0">
+                        <Coins className="w-4 h-4" />
+                        <span>+{p.coinsEarned}</span>
+                      </div>
+                    )}
                   </div>
-                  {!isSinglePlayer && (
-                    <div className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#D97706] shrink-0">
-                      <Coins className="w-4 h-4" />
-                      <span>+{p.coinsEarned}</span>
-                    </div>
-                  )}
-                </div>
                 );
               })}
             </div>

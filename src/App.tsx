@@ -350,6 +350,15 @@ function saveReadMailIds(ids: string[]) {
 }
 
 const MAIL_REWARD_CLAIMED_KEY = 'pbb-mail-reward-claimed-v1';
+const PP_CAMERA_KEY = 'hah-pp-camera-follow';
+
+function loadPpCameraFollow(): boolean {
+  try {
+    return window.localStorage.getItem(PP_CAMERA_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 function loadClaimedMailRewardIds(): string[] {
   try {
@@ -489,6 +498,7 @@ export function App() {
   const [singleMiniSnapshot, setSingleMiniSnapshot] = useState<MultiplayerSnapshot | null>(null);
   const [singleMiniResult, setSingleMiniResult] = useState<MultiplayerMatchResult | null>(null);
   const [singleDonutFlipOverride, setSingleDonutFlipOverride] = useState<boolean | null>(null);
+  const [ppCameraFollow, setPpCameraFollow] = useState<boolean>(loadPpCameraFollow);
   const [singleTagSnapshot, setSingleTagSnapshot] = useState<MultiplayerSnapshot | null>(null);
   const [singleTagResult, setSingleTagResult] = useState<MultiplayerMatchResult | null>(null);
   const [singleTagRoomLabel, setSingleTagRoomLabel] = useState<string>('Living Area');
@@ -1334,6 +1344,7 @@ export function App() {
       },
     });
     mpClientRef.current = client;
+    client.setCameraFollow(loadPpCameraFollow());
 
     // Fetch Wi-Fi LAN URLs from server for wireless phone/tablet play
     fetch('/api/network-info')
@@ -1522,6 +1533,7 @@ export function App() {
       },
     });
     localMiniRef.current = runner;
+    runner.setCameraFollow(loadPpCameraFollow());
     return () => {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       runner.detachCanvas();
@@ -1780,6 +1792,21 @@ export function App() {
 
   const handleToggleMute = useCallback(() => {
     setMuted(sound.toggleMute());
+  }, []);
+
+  const handleTogglePpCamera = useCallback(() => {
+    sound.playClick();
+    setPpCameraFollow((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PP_CAMERA_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      localMiniRef.current?.setCameraFollow(next);
+      mpClientRef.current?.setCameraFollow(next);
+      return next;
+    });
   }, []);
 
   const handlePause = useCallback(() => {
@@ -2057,7 +2084,9 @@ export function App() {
             muted={muted}
             isSinglePlayer={true}
             showTouchPad={showTouchPad}
+            cameraFollow={ppCameraFollow}
             onToggleMute={handleToggleMute}
+            onToggleCameraFollow={handleTogglePpCamera}
             donutFlipped={
               singleDonutFlipOverride !== null
                 ? singleDonutFlipOverride
@@ -2107,7 +2136,9 @@ export function App() {
                   muted={muted}
                   isSinglePlayer={false}
                   showTouchPad={showTouchPad}
+                  cameraFollow={ppCameraFollow}
                   onToggleMute={handleToggleMute}
+                  onToggleCameraFollow={handleTogglePpCamera}
                   donutFlipped={
                     donutFlipOverride !== null
                       ? donutFlipOverride

@@ -648,6 +648,8 @@ function drawPasaPichaUnit(
   ctx.restore();
 }
 
+const PP_CAMERA_ZOOM = 1.4;
+
 export function renderPasaPichaArena(
   ctx: CanvasRenderingContext2D,
   viewW: number,
@@ -658,12 +660,30 @@ export function renderPasaPichaArena(
   castRenderer?: HouseRenderer,
   equippedSkins?: Record<string, string>,
   bubblesByUid?: Record<string, { text: string; ttl: number; maxTtl: number }>,
+  followUid?: string | null,
 ): void {
   ctx.save();
   ctx.fillStyle = '#3B2C22';
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const { scale, offsetX, offsetY } = getArenaFit(viewW, viewH, PP_WORLD_W, PP_WORLD_H);
+  const fit = getArenaFit(viewW, viewH, PP_WORLD_W, PP_WORLD_H);
+  let scale = fit.scale;
+  let offsetX = fit.offsetX;
+  let offsetY = fit.offsetY;
+
+  const followUnit = followUid
+    ? state.units.find((u) => u.controllerUid === followUid)
+    : undefined;
+  if (followUnit) {
+    scale = fit.scale * PP_CAMERA_ZOOM;
+    offsetX = viewW / 2 - followUnit.x * scale;
+    offsetY = viewH / 2 - followUnit.y * scale;
+    const boundX = PP_WORLD_W * scale - viewW;
+    const boundY = PP_WORLD_H * scale - viewH;
+    offsetX = boundX > 0 ? Math.min(0, Math.max(-boundX, offsetX)) : (viewW - PP_WORLD_W * scale) / 2;
+    offsetY = boundY > 0 ? Math.min(0, Math.max(-boundY, offsetY)) : (viewH - PP_WORLD_H * scale) / 2;
+  }
+
   ctx.translate(offsetX, offsetY);
   ctx.scale(scale, scale);
 

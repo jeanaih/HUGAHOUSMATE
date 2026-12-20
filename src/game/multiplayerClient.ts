@@ -78,6 +78,7 @@ export class MultiplayerClient {
   private lastRoomLabel = '';
   private selectedDonutId: string | null = null;
   private donutManualFlip: boolean | null = null;
+  private cameraFollow = true;
 
   constructor(callbacks: MultiplayerClientCallbacks) {
     this.callbacks = callbacks;
@@ -516,6 +517,14 @@ export class MultiplayerClient {
     return next;
   }
 
+  public setCameraFollow(enabled: boolean): void {
+    this.cameraFollow = enabled;
+  }
+
+  public isCameraFollowEnabled(): boolean {
+    return this.cameraFollow;
+  }
+
   public handleMiniGameTap(clientX: number, clientY: number): void {
     const localUid = this.getLocalUid();
     if (!this.canvas || !this.snapshot || !localUid) return;
@@ -673,6 +682,7 @@ export class MultiplayerClient {
           this.renderer,
           skinMap,
           bubbleMap,
+          this.cameraFollow ? localUid : null,
         );
         this.rafId = requestAnimationFrame(this.loop);
         return;
