@@ -47,6 +47,7 @@ import {
   getTrackStatValue,
   HOUSEMATE_PROFILES,
   PROFILE_STORAGE_KEY,
+  SHOP_SKINS,
   SKINS_STORAGE_KEY,
   STATS_STORAGE_KEY,
   STORAGE_KEY,
@@ -701,16 +702,27 @@ export function App() {
     body: string;
     tag: string;
     rewardCoins: number;
+    rewardSkinId?: string;
+    rewardSkinName?: string;
     createdAtMs: number;
-  }): HouseMailItem => ({
-    id: `${prefix}-${b.id}`,
-    tag: b.tag || 'Kuya',
-    title: b.title,
-    dateLabel: b.createdAtMs ? new Date(b.createdAtMs).toLocaleDateString() : 'Mail',
-    body: b.body,
-    rewardHint: b.rewardCoins > 0 ? `${b.rewardCoins.toLocaleString()} Coins` : undefined,
-    rewardCoins: b.rewardCoins,
-  }), []);
+  }): HouseMailItem => {
+    const rewardHint = b.rewardSkinName
+      ? `Skin: ${b.rewardSkinName}`
+      : b.rewardCoins > 0
+        ? `${b.rewardCoins.toLocaleString()} Coins`
+        : undefined;
+    return {
+      id: `${prefix}-${b.id}`,
+      tag: b.tag || 'Kuya',
+      title: b.title,
+      dateLabel: b.createdAtMs ? new Date(b.createdAtMs).toLocaleDateString() : 'Mail',
+      body: b.body,
+      rewardHint,
+      rewardCoins: b.rewardCoins,
+      rewardSkinId: b.rewardSkinId,
+      rewardSkinName: b.rewardSkinName,
+    };
+  }, []);
 
   // Load admin-sent broadcast mails + this user's claim receipts (signed-in only)
   useEffect(() => {
@@ -771,7 +783,8 @@ export function App() {
       }
       const uid = mpUserRef.current?.uid;
       const coins = item.rewardCoins ?? 0;
-      if (!uid || coins <= 0) return;
+      const skinId = item.rewardSkinId;
+      if (!uid || (coins <= 0 && !skinId)) return;
       const docId = item.id.slice(3);
       void claimBroadcastMailReward(uid, docId, coins)
         .then(async (granted) => {
@@ -785,6 +798,34 @@ export function App() {
             prevIds.includes(item.id) ? prevIds : [...prevIds, item.id],
           );
           sound.playPickup();
+
+          // Grant skin gift into the local skin inventory (same store as shop purchases)
+          const skin = skinId ? SHOP_SKINS.find((s) => s.id === skinId) : undefined;
+          if (skin) {
+            const curInv = skinInventoryRef.current;
+            if (!curInv.ownedSkinIds.includes(skin.id)) {
+              const ownedSet = new Set(curInv.ownedSkinIds);
+              ownedSet.add(skin.id);
+              const nextEquipped = { ...curInv.equippedByHousemate };
+              if (!nextEquipped[skin.housemateId]) {
+                nextEquipped[skin.housemateId] = skin.id;
+              }
+              const nextInv: SkinInventory = {
+                ownedSkinIds: Array.from(ownedSet),
+                equippedByHousemate: nextEquipped,
+              };
+              skinInventoryRef.current = nextInv;
+              setSkinInventory(nextInv);
+              saveSkinInventory(nextInv);
+              engineRef.current?.syncEquippedSkins(nextInv.equippedByHousemate);
+              void updateCloudPlayerProfile(uid, {
+                equippedSkins: nextInv.equippedByHousemate,
+              })
+                .then((prof) => setCloudProfile(prof))
+                .catch(() => { });
+            }
+          }
+
           try {
             const prof = await fetchCloudPlayerProfile(uid);
             if (prof) setCloudProfile(prof);

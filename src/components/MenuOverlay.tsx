@@ -347,32 +347,34 @@ export function MenuOverlay({
                   Scan the QR or send via GCash. Salamat sa suporta!
                 </p>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard
-                      ?.writeText(DONATION_PHONE)
-                      .then(() => {
-                        setDonationCopied(true);
-                        window.setTimeout(() => setDonationCopied(false), 1600);
-                      })
-                      .catch(() => { });
-                  }}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
-                >
-                  <span className="tabular-nums">{DONATION_PHONE}</span>
-                  <span className="text-[11px] font-extrabold opacity-90">
-                    {donationCopied ? '✓ Copied!' : 'Tap to copy'}
-                  </span>
-                </button>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(DONATION_PHONE)
+                        .then(() => {
+                          setDonationCopied(true);
+                          window.setTimeout(() => setDonationCopied(false), 1600);
+                        })
+                        .catch(() => { });
+                    }}
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer"
+                  >
+                    <span className="tabular-nums truncate">{DONATION_PHONE}</span>
+                    <span className="shrink-0 text-[10px] font-extrabold opacity-90">
+                      {donationCopied ? '✓ Copied!' : 'Tap to copy'}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setShowDonation(false)}
-                  className="mt-2.5 w-full px-4 py-2 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] font-display text-sm font-bold border-2 border-[#2B1B12] cursor-pointer"
-                >
-                  Close
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDonation(false)}
+                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -70,7 +70,7 @@ export function LeaderboardModal({
       }
       setLbLoading(true);
       try {
-        const rows = await fetchGlobalLeaderboard(metric, 50, forceRefresh);
+        const rows = await fetchGlobalLeaderboard(metric, 20, forceRefresh);
         setLeaderboard(rows);
       } catch {
         setLeaderboard([]);
@@ -93,7 +93,7 @@ export function LeaderboardModal({
 
   const callerUid = user?.uid || localUid;
   const callerIdx = leaderboard.findIndex((r) => r.uid === callerUid);
-  const callerRankLabel = callerIdx >= 0 ? `#${callerIdx + 1}` : 'Top 50+';
+  const callerRankLabel = callerIdx >= 0 ? `#${callerIdx + 1}` : 'Top 20+';
   const callerRow = callerIdx >= 0 ? leaderboard[callerIdx] : null;
   const callerDisplayName =
     callerRow?.displayName || cloudProfile?.displayName || localName || 'Housemate';
@@ -154,10 +154,10 @@ export function LeaderboardModal({
                 id="leaderboard-modal-title"
                 className="font-display text-lg sm:text-xl font-bold text-[#2B1B12] leading-tight truncate"
               >
-                Top 50 Leaderboard
+                Top 20 Leaderboard
               </h2>
               <p className="text-[11px] font-bold text-[#6E513E]">
-                Top 50 Global Housemate Ranks
+                Top 20 Global Housemate Ranks
               </p>
             </div>
           </div>
@@ -219,7 +219,7 @@ export function LeaderboardModal({
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[10.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
-                  Top 50 Global
+                  Top 20 Global
                 </span>
                 <button
                   type="button"
@@ -235,7 +235,7 @@ export function LeaderboardModal({
             {!user && (
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B]">
                 <div className="text-xs font-bold text-[#92400E]">
-                  Sign in with Google to view the persistent Top 50 Global Leaderboard and save your career rank.
+                  Sign in with Google to view the persistent Top 20 Global Leaderboard and save your career rank.
                 </div>
                 <button
                   type="button"
@@ -251,19 +251,19 @@ export function LeaderboardModal({
 
             {lbLoading ? (
               <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                Loading Top 50 Global Housemates...
+                Loading Top 20 Global Housemates...
               </div>
             ) : !user ? (
               <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                Sign in with Google to view the Top 50 Global Leaderboard!
+                Sign in with Google to view the Top 20 Global Leaderboard!
               </div>
             ) : leaderboard.length === 0 ? (
               <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                No leaderboard records yet. Play a match to claim #1 in the Top 50!
+                No leaderboard records yet. Play a match to claim #1 in the Top 20!
               </div>
             ) : (
               <div className="max-h-[44vh] overflow-y-auto pr-1 space-y-1.5">
-                {leaderboard.slice(0, 50).map((row, idx) => (
+                {leaderboard.slice(0, 20).map((row, idx) => (
                   <button
                     key={row.uid}
                     type="button"

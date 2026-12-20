@@ -579,7 +579,7 @@ export type LeaderboardMetric =
   | 'donutCaptures'
   | 'bonksLanded';
 
-const LEADERBOARD_CACHE_TTL_MS = 30_000;
+const LEADERBOARD_CACHE_TTL_MS = 5 * 60_000;
 const leaderboardCache = new Map<
   LeaderboardMetric,
   { at: number; limit: number; rows: CloudPlayerProfile[] }
@@ -626,7 +626,31 @@ export interface MailBroadcast {
   body: string;
   tag: string;
   rewardCoins: number;
+  rewardSkinId?: string;
+  rewardSkinName?: string;
   createdAtMs: number;
+}
+
+function parseMailDoc(d: { id: string; data: () => Record<string, unknown> }): MailBroadcast {
+  const data = d.data() as Record<string, unknown>;
+  const ts = data.createdAt as { toMillis?: () => number } | undefined;
+  return {
+    id: d.id,
+    title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
+    body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
+    tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
+    rewardCoins:
+      typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
+        ? Math.max(0, Math.floor(data.rewardCoins))
+        : 0,
+    rewardSkinId:
+      typeof data.rewardSkinId === 'string' && data.rewardSkinId.length <= 64
+        ? data.rewardSkinId
+        : undefined,
+    rewardSkinName:
+      typeof data.rewardSkinName === 'string' ? data.rewardSkinName.slice(0, 80) : undefined,
+    createdAtMs: ts?.toMillis?.() ?? 0,
+  };
 }
 
 export async function fetchMailBroadcasts(): Promise<MailBroadcast[]> {
@@ -634,21 +658,7 @@ export async function fetchMailBroadcasts(): Promise<MailBroadcast[]> {
   try {
     const q = query(collection(db, 'mailBroadcasts'), orderBy('createdAt', 'desc'), limit(50));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data() as Record<string, unknown>;
-      const ts = data.createdAt as { toMillis?: () => number } | undefined;
-      return {
-        id: d.id,
-        title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
-        body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
-        tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
-        rewardCoins:
-          typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
-            ? Math.max(0, Math.floor(data.rewardCoins))
-            : 0,
-        createdAtMs: ts?.toMillis?.() ?? 0,
-      };
-    });
+    return snap.docs.map(parseMailDoc);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -664,21 +674,7 @@ export async function fetchInboxMails(uid: string): Promise<MailBroadcast[]> {
       limit(50),
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data() as Record<string, unknown>;
-      const ts = data.createdAt as { toMillis?: () => number } | undefined;
-      return {
-        id: d.id,
-        title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
-        body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
-        tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
-        rewardCoins:
-          typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
-            ? Math.max(0, Math.floor(data.rewardCoins))
-            : 0,
-        createdAtMs: ts?.toMillis?.() ?? 0,
-      };
-    });
+    return snap.docs.map(parseMailDoc);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -700,23 +696,7 @@ export function subscribeInboxMails(
   return onSnapshot(
     q,
     (snap) => {
-      onChange(
-        snap.docs.map((d) => {
-          const data = d.data() as Record<string, unknown>;
-          const ts = data.createdAt as { toMillis?: () => number } | undefined;
-          return {
-            id: d.id,
-            title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
-            body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
-            tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
-            rewardCoins:
-              typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
-                ? Math.max(0, Math.floor(data.rewardCoins))
-                : 0,
-            createdAtMs: ts?.toMillis?.() ?? 0,
-          };
-        }),
-      );
+      onChange(snap.docs.map(parseMailDoc));
     },
     (error) => {
       console.warn('subscribeInboxMails failed:', error);
@@ -754,7 +734,6 @@ export async function claimBroadcastMailReward(
   coins: number,
 ): Promise<boolean> {
   const safeCoins = Math.max(0, Math.floor(coins));
-  if (safeCoins <= 0) return false;
 
   // 1. Idempotency check — already claimed?
   const existingQ = query(
@@ -776,13 +755,16 @@ export async function claimBroadcastMailReward(
   // 3. Credit coins on the public profile (rules allow owner coin updates).
   //    Claim receipt already exists — don't fail the claim if the profile doc
   //    is missing/mid-creation; the coin delta is best-effort here.
-  try {
-    await updateDoc(doc(db, 'playerProfiles', uid), {
-      coins: increment(safeCoins),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    console.warn('claimBroadcastMailReward: coin credit failed:', error);
+  //    Skin-only mails pass coins=0 — the receipt still marks them claimed.
+  if (safeCoins > 0) {
+    try {
+      await updateDoc(doc(db, 'playerProfiles', uid), {
+        coins: increment(safeCoins),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.warn('claimBroadcastMailReward: coin credit failed:', error);
+    }
   }
   return true;
 }

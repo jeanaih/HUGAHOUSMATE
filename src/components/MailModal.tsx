@@ -8,6 +8,8 @@ export interface HouseMailItem {
   body: string;
   rewardHint?: string;
   rewardCoins?: number;
+  rewardSkinId?: string;
+  rewardSkinName?: string;
 }
 
 export const HOUSE_ANNOUNCEMENT_MAILS: HouseMailItem[] = [
@@ -156,7 +158,7 @@ export function MailModal({
                     {item.body}
                   </p>
 
-                  {item.rewardCoins ? (
+                  {item.rewardCoins || item.rewardSkinId ? (
                     claimedRewardIds.includes(item.id) ? (
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#D1FAE5] border border-[#059669] text-[11px] font-extrabold text-[#065F46]">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
@@ -172,12 +174,12 @@ export function MailModal({
                         className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#D97706] text-[11px] font-extrabold text-[#92400E] cursor-pointer"
                       >
                         <Gift className="w-3.5 h-3.5 text-[#D97706]" />
-                        <span>Tap to claim {item.rewardHint ?? `${item.rewardCoins.toLocaleString()} coins`}</span>
+                        <span>Tap to claim {item.rewardHint ?? `${(item.rewardCoins ?? 0).toLocaleString()} coins`}</span>
                       </button>
                     ) : (
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] border border-[#D97706] text-[11px] font-extrabold text-[#92400E]">
                         <Gift className="w-3.5 h-3.5 text-[#D97706]" />
-                        <span>Tap to claim {item.rewardHint ?? `${item.rewardCoins.toLocaleString()} coins`}</span>
+                        <span>Tap to claim {item.rewardHint ?? `${(item.rewardCoins ?? 0).toLocaleString()} coins`}</span>
                       </div>
                     )
                   ) : item.rewardHint ? (
