@@ -306,6 +306,8 @@ function initialHud(difficulty: DifficultyId): HudSnapshot {
 
 const TOUCH_MODE_STORAGE_KEY = 'hah-touch-controls-mode';
 const FAV_CHAR_STORAGE_KEY = 'hah-fav-char-v1';
+const MULTIPLAYER_MAINTENANCE_MESSAGE =
+  'Ang multiplayer mode ay pansamantalang naka-lock habang ino-optimize ng dev team. Balik soon — enjoy Single Player in the meantime!';
 
 function loadFavoriteCharacter(): string {
   try {
@@ -1768,13 +1770,7 @@ export function App() {
   const handleClickMultiplayer = useCallback(() => {
     sound.playClick();
     setShowMultiplayer(true);
-    if (mpUserRef.current) {
-      void mpClientRef.current?.connect(mpUserRef.current);
-    } else {
-      mpClientRef.current?.connectGuest(guestUid, playerProfileRef.current.name || 'Housemate');
-    }
-    mpClientRef.current?.requestRooms();
-  }, [guestUid]);
+  }, []);
 
   const handleRefreshRooms = useCallback(() => {
     mpClientRef.current?.requestRooms();
@@ -2451,6 +2447,7 @@ export function App() {
               publicRooms={publicRooms}
               roomSnapshot={roomSnapshot}
               errorToast={mpErrorToast}
+              maintenanceMessage={MULTIPLAYER_MAINTENANCE_MESSAGE}
               onClose={() => setShowMultiplayer(false)}
               onOpenProfile={() => {
                 sound.playClick();

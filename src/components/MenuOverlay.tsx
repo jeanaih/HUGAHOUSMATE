@@ -210,10 +210,13 @@ export function MenuOverlay({
               <button
                 type="button"
                 onClick={onClickMultiplayer}
-                className="ui-btn h-11 sm:h-12 rounded-2xl bg-[#244EC2] hover:bg-[#1D40A6] text-white font-display text-base sm:text-lg font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer"
+                className="relative ui-btn h-11 sm:h-12 rounded-2xl bg-[#244EC2] hover:bg-[#1D40A6] text-white font-display text-base sm:text-lg font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span>Multiplayer</span>
+                <span className="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-[#2B1B12] text-[9px] font-extrabold uppercase tracking-wide border border-[#2B1B12] shadow-sm">
+                  Maintenance
+                </span>
               </button>
             </div>
 

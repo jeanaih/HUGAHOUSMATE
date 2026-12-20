@@ -16,6 +16,7 @@ import {
   Unlock,
   Users,
   Wifi,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -59,6 +60,7 @@ interface MultiplayerHubModalProps {
   publicRooms: PublicRoomSummary[];
   roomSnapshot: MultiplayerSnapshot | null;
   errorToast: string | null;
+  maintenanceMessage?: string | null;
   onClose: () => void;
   onOpenProfile?: () => void;
   onGoogleSignIn: () => void;
@@ -167,6 +169,7 @@ export function MultiplayerHubModal({
   publicRooms,
   roomSnapshot,
   errorToast,
+  maintenanceMessage,
   onClose,
   onOpenProfile,
   onGoogleSignIn,
@@ -239,7 +242,9 @@ export function MultiplayerHubModal({
               <p className="text-[10px] sm:text-[11px] font-bold text-[#6E513E] truncate">
                 {roomSnapshot
                   ? `${MODE_LABELS[roomSnapshot.mode].title} · Code ${roomSnapshot.code} (${roomSnapshot.players.length}/${roomSnapshot.maxPlayers})`
-                  : 'Tambay · Hug a Housemate · Habulan · Activity Tasks'}
+                  : maintenanceMessage
+                    ? 'Under Maintenance'
+                    : 'Tambay · Hug a Housemate · Habulan · Activity Tasks'}
               </p>
             </div>
           </div>
@@ -281,7 +286,7 @@ export function MultiplayerHubModal({
         )}
 
         {/* Wireless Wi-Fi / Online Banner + Optional Google Sign-In for Cloud Profile & Top 10 */}
-        {!roomSnapshot && (() => {
+        {!roomSnapshot && !maintenanceMessage && (() => {
           if (user) return null;
           return (
             <div className="px-3 sm:px-5 py-2 bg-[#EFF6FF] border-b-2 border-[#BFDBFE] flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -888,6 +893,21 @@ export function MultiplayerHubModal({
               </div>
             );
           })()
+        ) : maintenanceMessage ? (
+          /* UNDER MAINTENANCE */
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-[3px] border-[#2B1B12] shadow-[0_6px_0_#2B1B12] p-6 text-center">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-[#F59E0B] border-2 border-[#2B1B12] flex items-center justify-center text-white shadow-[0_3px_0_#2B1B12]">
+                <Wrench className="w-7 h-7" />
+              </div>
+              <h3 className="mt-3 font-display text-xl font-bold text-[#2B1B12]">
+                Multiplayer Under Maintenance
+              </h3>
+              <p className="mt-2 text-xs sm:text-sm font-bold text-[#6E513E] leading-relaxed">
+                {maintenanceMessage}
+              </p>
+            </div>
+          </div>
         ) : (
           /* MULTIPLAYER HUB TABS */
           <div className="flex-1 flex flex-col min-h-0">
