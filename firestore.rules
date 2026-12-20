@@ -164,6 +164,15 @@ service cloud.firestore {
         && request.auth.token.email == 'jeanaih016@gmail.com';
     }
 
+    // Targeted per-player mail inbox — owner reads own inbox; only admin writes
+    match /playerMail/{uid}/inbox/{id} {
+      allow read: if isAuthenticated()
+        && (request.auth.uid == uid
+            || request.auth.token.email == 'jeanaih016@gmail.com');
+      allow create, update, delete: if isAuthenticated()
+        && request.auth.token.email == 'jeanaih016@gmail.com';
+    }
+
     // Per-user mail claim receipts — owner writes once, owner/admin reads
     match /mailClaims/{id} {
       allow create: if isAuthenticated()

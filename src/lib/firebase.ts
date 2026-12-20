@@ -18,6 +18,7 @@ import {
   getFirestore,
   increment,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -651,6 +652,76 @@ export async function fetchMailBroadcasts(): Promise<MailBroadcast[]> {
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+/** Fetch targeted inbox mails for a user (admin-sent, per-player). */
+export async function fetchInboxMails(uid: string): Promise<MailBroadcast[]> {
+  const path = `playerMail/${uid}/inbox`;
+  try {
+    const q = query(
+      collection(db, 'playerMail', uid, 'inbox'),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const ts = data.createdAt as { toMillis?: () => number } | undefined;
+      return {
+        id: d.id,
+        title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
+        body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
+        tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
+        rewardCoins:
+          typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
+            ? Math.max(0, Math.floor(data.rewardCoins))
+            : 0,
+        createdAtMs: ts?.toMillis?.() ?? 0,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Live-subscribe to a user's inbox — fires whenever admin sends new mail.
+ * Returns an unsubscribe function.
+ */
+export function subscribeInboxMails(
+  uid: string,
+  onChange: (mails: MailBroadcast[]) => void,
+): () => void {
+  const q = query(
+    collection(db, 'playerMail', uid, 'inbox'),
+    orderBy('createdAt', 'desc'),
+    limit(50),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onChange(
+        snap.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          const ts = data.createdAt as { toMillis?: () => number } | undefined;
+          return {
+            id: d.id,
+            title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
+            body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
+            tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
+            rewardCoins:
+              typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
+                ? Math.max(0, Math.floor(data.rewardCoins))
+                : 0,
+            createdAtMs: ts?.toMillis?.() ?? 0,
+          };
+        }),
+      );
+    },
+    (error) => {
+      console.warn('subscribeInboxMails failed:', error);
+    },
+  );
 }
 
 export async function fetchClaimedMailIds(uid: string): Promise<string[]> {

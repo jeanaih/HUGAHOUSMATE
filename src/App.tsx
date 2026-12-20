@@ -110,6 +110,7 @@ import {
   recordMatchStatsToFirestore,
   signInWithGooglePopup,
   signOutFirebase,
+  subscribeInboxMails,
   subscribeToAuth,
   updateCloudPlayerProfile,
   type CloudPlayerProfile,
@@ -478,6 +479,7 @@ export function App() {
   const [readMailIds, setReadMailIds] = useState<string[]>(() => loadReadMailIds());
   const [claimedMailRewardIds, setClaimedMailRewardIds] = useState<string[]>(() => loadClaimedMailRewardIds());
   const [broadcastMailItems, setBroadcastMailItems] = useState<HouseMailItem[]>([]);
+  const [inboxMailItems, setInboxMailItems] = useState<HouseMailItem[]>([]);
   const [claimedBroadcastIds, setClaimedBroadcastIds] = useState<string[]>([]);
   const [showSingleMiniModal, setShowSingleMiniModal] = useState<boolean>(false);
   const [singleMiniInitialMode, setSingleMiniInitialMode] = useState<LocalMiniGameMode>('pasa_picha');
@@ -691,11 +693,29 @@ export function App() {
     sound.playPickup();
   }, []);
 
+  const mapRemoteMail = useCallback((prefix: 'bc' | 'im') => (b: {
+    id: string;
+    title: string;
+    body: string;
+    tag: string;
+    rewardCoins: number;
+    createdAtMs: number;
+  }): HouseMailItem => ({
+    id: `${prefix}-${b.id}`,
+    tag: b.tag || 'Kuya',
+    title: b.title,
+    dateLabel: b.createdAtMs ? new Date(b.createdAtMs).toLocaleDateString() : 'Mail',
+    body: b.body,
+    rewardHint: b.rewardCoins > 0 ? `${b.rewardCoins.toLocaleString()} Coins` : undefined,
+    rewardCoins: b.rewardCoins,
+  }), []);
+
   // Load admin-sent broadcast mails + this user's claim receipts (signed-in only)
   useEffect(() => {
     const uid = mpUser?.uid;
     if (!uid) {
       setBroadcastMailItems([]);
+      setInboxMailItems([]);
       setClaimedBroadcastIds([]);
       return;
     }
@@ -703,36 +723,47 @@ export function App() {
     void Promise.all([fetchMailBroadcasts(), fetchClaimedMailIds(uid)])
       .then(([broadcasts, claimedIds]) => {
         if (cancelled) return;
-        setBroadcastMailItems(
-          broadcasts.map((b) => ({
-            id: `bc-${b.id}`,
-            tag: b.tag || 'Kuya',
-            title: b.title,
-            dateLabel: b.createdAtMs
-              ? new Date(b.createdAtMs).toLocaleDateString()
-              : 'Mail',
-            body: b.body,
-            rewardHint: b.rewardCoins > 0 ? `${b.rewardCoins.toLocaleString()} Coins` : undefined,
-            rewardCoins: b.rewardCoins,
-          })),
-        );
+        setBroadcastMailItems(broadcasts.map(mapRemoteMail('bc')));
         setClaimedBroadcastIds(claimedIds.map((id) => `bc-${id}`));
       })
       .catch(() => { });
+
+    // Live-subscribe to the targeted inbox — new admin mail/gifts arrive in real time
+    const seenInboxIds = new Set<string>();
+    let inboxPrimed = false;
+    const unsubInbox = subscribeInboxMails(uid, (mails) => {
+      if (cancelled) return;
+      const hasNew = inboxPrimed && mails.some((m) => !seenInboxIds.has(m.id));
+      mails.forEach((m) => seenInboxIds.add(m.id));
+      inboxPrimed = true;
+      setInboxMailItems(mails.map(mapRemoteMail('im')));
+      if (hasNew) {
+        setMpErrorToast('May bago kang mail galing kay Kuya!');
+        if (mpToastTimerRef.current !== null) {
+          window.clearTimeout(mpToastTimerRef.current);
+        }
+        mpToastTimerRef.current = window.setTimeout(() => {
+          setMpErrorToast(null);
+        }, 3600);
+        sound.playPickup();
+      }
+    });
+
     return () => {
       cancelled = true;
+      unsubInbox();
     };
-  }, [mpUser?.uid]);
+  }, [mpUser?.uid, mapRemoteMail]);
 
   const allMailItems = useMemo(
-    () => [...broadcastMailItems, ...HOUSE_ANNOUNCEMENT_MAILS],
-    [broadcastMailItems],
+    () => [...inboxMailItems, ...broadcastMailItems, ...HOUSE_ANNOUNCEMENT_MAILS],
+    [inboxMailItems, broadcastMailItems],
   );
 
   const claimMailItem = useCallback(
     (item: HouseMailItem) => {
       sound.playClick();
-      if (!item.id.startsWith('bc-')) {
+      if (!item.id.startsWith('bc-') && !item.id.startsWith('im-')) {
         claimMailReward(item.id);
         return;
       }
