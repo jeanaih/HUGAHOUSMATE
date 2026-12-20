@@ -179,10 +179,13 @@ export function MenuOverlay({
           <div className="shrink-0">
             <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold leading-none tracking-tight uppercase title-stroke">
               <span className="text-[#E83663]">THE</span>{' '}
-              <span className="text-[#244EC2]">HOUSEMATES</span>
+              <span className="text-[#244EC2]">HOUSEMATE</span>
             </h1>
             <p className="mt-1 sm:mt-1.5 font-display text-sm sm:text-lg font-bold text-[#5A3F2D]">
               Hi, <span className="text-[#2B1B12]">{playerName}</span>!
+            </p>
+            <p className="mt-1 sm:mt-2 text-[10px] sm:text-xs font-bold text-[#6E513E] px-2">
+              💡 Tap to fullscreen • Open in Chrome for better experience
             </p>
           </div>
 

@@ -202,14 +202,14 @@ export function MobileFullscreenGate({ isPortrait, onUnlocked }: MobileFullscree
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#221710] px-6 text-center text-[#FFF9EE] select-none animate-backdrop-in">
-      <div className="w-full max-w-md rounded-3xl bg-[#FFF9EE] text-[#2B1B12] border-[3px] border-[#2B1B12] shadow-[0_10px_0_#140C07,0_24px_48px_rgba(0,0,0,0.55)] p-6 sm:p-7 animate-pop-in">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FDE68A] border-2 border-[#2B1B12] flex items-center justify-center text-[#9A4B16]">
+      <div className="w-full max-w-md rounded-3xl bg-[#FFF9EE] text-[#2B1B12] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.55)] p-6 sm:p-7 animate-pop-in">
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FDE68A] border-2 border-[#2B1B12] flex items-center justify-center text-[#9A4B16] shadow-[0_2px_0_#2B1B12]">
           {isPortrait ? <RotateCw className="w-7 h-7" /> : <Maximize2 className="w-7 h-7" />}
         </div>
 
-        <h1 className="mt-3 font-display text-3xl font-bold leading-tight">
-          <span className="text-[#E83663]">Hug a</span>{' '}
-          <span className="text-[#244EC2]">Housemate</span>
+        <h1 className="mt-3 font-display text-3xl sm:text-4xl font-bold leading-tight tracking-tight uppercase title-stroke">
+          <span className="text-[#E83663]">THE</span>{' '}
+          <span className="text-[#244EC2]">HOUSEMATE</span>
         </h1>
 
         <p className="mt-2 text-sm font-bold text-[#5A3F2D] leading-snug">
@@ -224,11 +224,15 @@ export function MobileFullscreenGate({ isPortrait, onUnlocked }: MobileFullscree
               : 'Tap below to enter Fullscreen Landscape mode for the best controls.'}
         </p>
 
+        <p className="mt-2 text-[10px] sm:text-xs font-bold text-[#6E513E] px-2">
+          💡 Open in Chrome browser for better experience (not third-party browser)
+        </p>
+
         <button
           type="button"
           onClick={handleEnter}
           disabled={trying}
-          className="mt-5 w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xl font-bold border-[3px] border-[#2B1B12] shadow-[0_5px_0_#2B1B12] cursor-pointer whitespace-nowrap ui-btn"
+          className="mt-4 sm:mt-5 w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xl font-bold border-[3px] border-[#2B1B12] shadow-[0_5px_0_#2B1B12] cursor-pointer whitespace-nowrap ui-btn"
         >
           <Maximize2 className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span>
@@ -580,13 +584,13 @@ export function HowToPlayModal({
     accent: string;
     icon: typeof Heart;
   }> = [
-    { id: 'hug', label: 'Hug Game', sub: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
-    { id: 'tag', label: 'Tag / Habulan', sub: 'Taya vs Runners', accent: '#2563EB', icon: ShieldAlert },
-    { id: 'pizza', label: 'Pasa-Picha', sub: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
-    { id: 'donut', label: 'Dowee Donut', sub: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
-    { id: 'cast', label: 'Cast Info', sub: 'All 18 Housemates', accent: '#059669', icon: Users },
-    { id: 'ranks', label: 'Ranks & Info', sub: 'Badges & Studio', accent: '#D97706', icon: Sparkles },
-  ];
+      { id: 'hug', label: 'Hug Game', sub: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
+      { id: 'tag', label: 'Tag / Habulan', sub: 'Taya vs Runners', accent: '#2563EB', icon: ShieldAlert },
+      { id: 'pizza', label: 'Pasa-Picha', sub: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
+      { id: 'donut', label: 'Dowee Donut', sub: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
+      { id: 'cast', label: 'Cast Info', sub: 'All 18 Housemates', accent: '#059669', icon: Users },
+      { id: 'ranks', label: 'Ranks & Info', sub: 'Badges & Studio', accent: '#D97706', icon: Sparkles },
+    ];
 
   return (
     <div
@@ -629,11 +633,10 @@ export function HowToPlayModal({
                   key={id}
                   type="button"
                   onClick={() => setSection(id)}
-                  className={`w-full flex items-center gap-2 px-2 py-2 rounded-xl border-2 text-left cursor-pointer transition-all ${
-                    active
+                  className={`w-full flex items-center gap-2 px-2 py-2 rounded-xl border-2 text-left cursor-pointer transition-all ${active
                       ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
                       : 'bg-[#F6E8CC] hover:bg-[#EFE0C3] text-[#2B1B12] border-[#DEC498]'
-                  }`}
+                    }`}
                 >
                   <span
                     className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -646,9 +649,8 @@ export function HowToPlayModal({
                       {label}
                     </div>
                     <div
-                      className={`text-[9px] font-bold truncate hidden sm:block ${
-                        active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
-                      }`}
+                      className={`text-[9px] font-bold truncate hidden sm:block ${active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
+                        }`}
                     >
                       {sub}
                     </div>
@@ -800,9 +802,8 @@ export function HowToPlayModal({
                     <button
                       type="button"
                       onClick={() => setSelectedCastId('ronnie')}
-                      className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${
-                        selectedCastId === 'ronnie' ? 'bg-[#EFF6FF] border-[#244EC2]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                      }`}
+                      className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${selectedCastId === 'ronnie' ? 'bg-[#EFF6FF] border-[#244EC2]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                        }`}
                     >
                       <RonniePortrait skinId={equippedSkins?.ronnie} className="w-8 h-8" />
                       <span className="text-[9.5px] font-extrabold truncate w-full text-center">Ronnie</span>
@@ -810,9 +811,8 @@ export function HowToPlayModal({
                     <button
                       type="button"
                       onClick={() => setSelectedCastId('jeo')}
-                      className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${
-                        selectedCastId === 'jeo' ? 'bg-[#FEF2F2] border-[#DC2626]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                      }`}
+                      className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${selectedCastId === 'jeo' ? 'bg-[#FEF2F2] border-[#DC2626]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                        }`}
                     >
                       <JeoPortrait skinId={equippedSkins?.jeo ?? jeoSkinId} className="w-8 h-8" />
                       <span className="text-[9.5px] font-extrabold truncate w-full text-center">Jeo</span>
@@ -822,9 +822,8 @@ export function HowToPlayModal({
                         key={hm.id}
                         type="button"
                         onClick={() => setSelectedCastId(hm.id)}
-                        className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${
-                          selectedCastId === hm.id ? 'bg-[#FFFBEB] border-[#D97706]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                        }`}
+                        className={`p-1 rounded-xl border-2 flex flex-col items-center cursor-pointer ${selectedCastId === hm.id ? 'bg-[#FFFBEB] border-[#D97706]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                          }`}
                       >
                         <HousematePortrait profile={hm} className="w-8 h-8" />
                         <span className="text-[9.5px] font-extrabold truncate w-full text-center">{hm.name}</span>
