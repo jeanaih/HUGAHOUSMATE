@@ -90,6 +90,18 @@
           "type": "integer",
           "minimum": 0
         },
+        "pizzaDeliveries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "donutCaptures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "donutKings": {
+          "type": "integer",
+          "minimum": 0
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

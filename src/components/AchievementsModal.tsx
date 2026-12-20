@@ -274,6 +274,16 @@ export function AchievementsModal({
       ? ACHIEVEMENT_TRACKS
       : ACHIEVEMENT_TRACKS.filter((t) => (t.category ?? 'hug') === category);
 
+  // Claimable badge tracks float to the front; once claimed they settle back
+  // into their original config order (stable sort keeps relative order).
+  const trackHasClaimable = (track: (typeof ACHIEVEMENT_TRACKS)[number]) => {
+    const statVal = getTrackStatValue(careerStats, track);
+    return track.tiers.some((t) => statVal >= t.threshold && !claimedSet.has(t.id));
+  };
+  const displayTracks = [...filteredTracks].sort(
+    (a, b) => Number(trackHasClaimable(b)) - Number(trackHasClaimable(a)),
+  );
+
   const playableCast = buildPlayableCastList(customCharacters);
   const displayName = cloudProfile?.displayName || playerName || 'Housemate';
   const displayCoins = cloudProfile ? Math.max(coins, cloudProfile.coins || 0) : coins;
@@ -370,11 +380,10 @@ export function AchievementsModal({
                       setActiveTab(id);
                     }
                   }}
-                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 flex items-center justify-center transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
-                      : 'bg-[#FFFDF8] hover:bg-[#EFE0C3] text-[#5A3F2D] border-[#DEC498]'
-                  }`}
+                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 flex items-center justify-center transition-all cursor-pointer ${active
+                    ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
+                    : 'bg-[#FFFDF8] hover:bg-[#EFE0C3] text-[#5A3F2D] border-[#DEC498]'
+                    }`}
                 >
                   <Icon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   {badge && badge > 0 ? (
@@ -406,11 +415,10 @@ export function AchievementsModal({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold ${
-                              user
-                                ? 'bg-[#DCFCE7] border-[#059669] text-[#065F46]'
-                                : 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold ${user
+                              ? 'bg-[#DCFCE7] border-[#059669] text-[#065F46]'
+                              : 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
+                              }`}
                           >
                             <Globe className="w-2.5 h-2.5" />
                             <span>{user ? 'Cloud Synced' : 'Local Save'}</span>
@@ -433,11 +441,10 @@ export function AchievementsModal({
                         }}
                         aria-label={editingProfile ? 'Close edit profile' : 'Edit profile'}
                         title={editingProfile ? 'Close Edit Profile' : 'Edit Profile'}
-                        className={`w-9 h-9 shrink-0 rounded-xl border-2 flex items-center justify-center cursor-pointer transition-colors ${
-                          editingProfile
-                            ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12]'
-                            : 'bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
-                        }`}
+                        className={`w-9 h-9 shrink-0 rounded-xl border-2 flex items-center justify-center cursor-pointer transition-colors ${editingProfile
+                          ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12]'
+                          : 'bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
+                          }`}
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -522,17 +529,16 @@ export function AchievementsModal({
                                     setEditFavChar(c.id);
                                   }}
                                   title={c.name}
-                                  className={`w-9 h-9 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${
-                                    selected
-                                      ? 'scale-110'
-                                      : 'hover:scale-105 opacity-90 hover:opacity-100'
-                                  }`}
+                                  className={`w-9 h-9 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                                    ? 'scale-110'
+                                    : 'hover:scale-105 opacity-90 hover:opacity-100'
+                                    }`}
                                   style={
                                     selected
                                       ? {
-                                          boxShadow:
-                                            '0 0 0 2.5px #FFFDF8, 0 0 0 5px #D92654, 0 3px 8px rgba(43,27,18,0.28)',
-                                        }
+                                        boxShadow:
+                                          '0 0 0 2.5px #FFFDF8, 0 0 0 5px #D92654, 0 3px 8px rgba(43,27,18,0.28)',
+                                      }
                                       : undefined
                                   }
                                 >
@@ -835,11 +841,10 @@ export function AchievementsModal({
                         sound.playClick();
                         setCategory(opt.id);
                       }}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold whitespace-nowrap cursor-pointer ${
-                        category === opt.id
-                          ? 'bg-[#D92654] text-white border-[#2B1B12]'
-                          : 'bg-[#FFFDF8] text-[#5A3F2D] border-[#D4B887] hover:bg-[#F3E5CA]'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold whitespace-nowrap cursor-pointer ${category === opt.id
+                        ? 'bg-[#D92654] text-white border-[#2B1B12]'
+                        : 'bg-[#FFFDF8] text-[#5A3F2D] border-[#D4B887] hover:bg-[#F3E5CA]'
+                        }`}
                     >
                       {opt.label}
                     </button>
@@ -851,7 +856,7 @@ export function AchievementsModal({
                   key={`tasks-${category}`}
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
                 >
-                  {filteredTracks.map((track) => {
+                  {displayTracks.map((track) => {
                     const statVal = getTrackStatValue(careerStats, track);
                     const unlockedTiers = track.tiers.filter((t) => statVal >= t.threshold);
                     const claimableTier = track.tiers.find(
@@ -870,13 +875,12 @@ export function AchievementsModal({
                     return (
                       <div
                         key={track.id}
-                        className={`ui-card rounded-2xl border-2 px-3 py-2 flex flex-col justify-between gap-1.5 ${
-                          claimableTier
-                            ? 'bg-[#FFFDF6] border-[#059669] shadow-[0_3px_0_#059669]'
-                            : unlockedTiers.length > 0
-                              ? 'bg-[#FFFDF8] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
-                              : 'bg-[#F5E8D0]/80 border-[#DEC498]'
-                        }`}
+                        className={`ui-card rounded-2xl border-2 px-3 py-2 flex flex-col justify-between gap-1.5 ${claimableTier
+                          ? 'bg-[#FFFDF6] border-[#059669] shadow-[0_3px_0_#059669]'
+                          : unlockedTiers.length > 0
+                            ? 'bg-[#FFFDF8] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
+                            : 'bg-[#F5E8D0]/80 border-[#DEC498]'
+                          }`}
                       >
                         <div className="flex items-center gap-2.5">
                           <BadgeCrest
@@ -988,9 +992,8 @@ export function AchievementsModal({
                     <button
                       type="button"
                       onClick={onToggleMute}
-                      className={`px-4 py-1.5 rounded-xl font-extrabold text-xs border-2 border-[#2B1B12] cursor-pointer ui-btn ${
-                        muted ? 'bg-[#EFE0C3] text-[#5A3F2D]' : 'bg-[#059669] text-white'
-                      }`}
+                      className={`px-4 py-1.5 rounded-xl font-extrabold text-xs border-2 border-[#2B1B12] cursor-pointer ui-btn ${muted ? 'bg-[#EFE0C3] text-[#5A3F2D]' : 'bg-[#059669] text-white'
+                        }`}
                     >
                       {muted ? 'Muted' : 'On'}
                     </button>
@@ -1022,11 +1025,10 @@ export function AchievementsModal({
                               sound.playClick();
                               onChangeTouchControlsMode(mode);
                             }}
-                            className={`px-3 py-1 rounded-lg text-xs font-extrabold capitalize cursor-pointer transition-colors duration-200 ${
-                              active
-                                ? 'bg-[#2B1B12] text-[#FFF9EE]'
-                                : 'text-[#5A3F2D] hover:text-[#2B1B12]'
-                            }`}
+                            className={`px-3 py-1 rounded-lg text-xs font-extrabold capitalize cursor-pointer transition-colors duration-200 ${active
+                              ? 'bg-[#2B1B12] text-[#FFF9EE]'
+                              : 'text-[#5A3F2D] hover:text-[#2B1B12]'
+                              }`}
                           >
                             {mode}
                           </button>
@@ -1103,9 +1105,8 @@ export function AchievementsModal({
                 onPointerUp={handleTrailPointerUp}
                 onPointerCancel={handleTrailPointerUp}
                 onPointerLeave={handleTrailPointerUp}
-                className={`overflow-x-auto py-2 px-3 select-none touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-                  isDraggingTrail ? 'cursor-grabbing' : 'cursor-grab'
-                }`}
+                className={`overflow-x-auto py-2 px-3 select-none touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${isDraggingTrail ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
               >
                 <div className="inline-flex items-start min-w-max">
                   {trailNodes.map((node, idx) => {
@@ -1115,8 +1116,8 @@ export function AchievementsModal({
                     const isCurrent = node.isGrandmaster
                       ? rank.isGrandmaster
                       : !rank.isGrandmaster &&
-                        rank.totalStars >= node.requiredStars &&
-                        rank.totalStars < node.endStars;
+                      rank.totalStars >= node.requiredStars &&
+                      rank.totalStars < node.endStars;
                     const isLast = idx === trailNodes.length - 1;
 
                     let connectorPct = 0;
@@ -1150,13 +1151,12 @@ export function AchievementsModal({
                           </div>
 
                           <div
-                            className={`relative h-14 sm:h-16 flex items-center justify-center transition-transform ${
-                              isCurrent
-                                ? 'scale-[1.2] drop-shadow-[0_5px_8px_rgba(43,27,18,0.38)]'
-                                : isCompleted
-                                  ? 'drop-shadow-[0_3px_4px_rgba(43,27,18,0.22)]'
-                                  : 'opacity-45 grayscale-[60%]'
-                            }`}
+                            className={`relative h-14 sm:h-16 flex items-center justify-center transition-transform ${isCurrent
+                              ? 'scale-[1.2] drop-shadow-[0_5px_8px_rgba(43,27,18,0.38)]'
+                              : isCompleted
+                                ? 'drop-shadow-[0_3px_4px_rgba(43,27,18,0.22)]'
+                                : 'opacity-45 grayscale-[60%]'
+                              }`}
                           >
                             <RankTierIcon
                               tierId={node.tier.id}
@@ -1173,13 +1173,12 @@ export function AchievementsModal({
                           </div>
 
                           <span
-                            className={`mt-2.5 text-[11px] font-extrabold leading-none ${
-                              isCurrent
-                                ? 'text-[#2B1B12]'
-                                : isCompleted
-                                  ? 'text-[#5A3F2D]'
-                                  : 'text-[#8C7056]'
-                            }`}
+                            className={`mt-2.5 text-[11px] font-extrabold leading-none ${isCurrent
+                              ? 'text-[#2B1B12]'
+                              : isCompleted
+                                ? 'text-[#5A3F2D]'
+                                : 'text-[#8C7056]'
+                              }`}
                           >
                             {node.shortLabel}
                           </span>
