@@ -70,6 +70,9 @@ export interface CloudPlayerProfile {
   matchesPlayed: number;
   bonksLanded: number;
   tagsMade: number;
+  pizzaDeliveries: number;
+  donutCaptures: number;
+  donutKings: number;
   equippedSkins?: Record<string, string>;
   customCharactersJson?: string;
   customCharacters?: CustomCharacterInventory;
@@ -235,6 +238,18 @@ function toCloudProfile(uid: string, data: Record<string, unknown>): CloudPlayer
       typeof data.tagsMade === 'number' && Number.isFinite(data.tagsMade)
         ? Math.max(0, Math.floor(data.tagsMade))
         : 0,
+    pizzaDeliveries:
+      typeof data.pizzaDeliveries === 'number' && Number.isFinite(data.pizzaDeliveries)
+        ? Math.max(0, Math.floor(data.pizzaDeliveries))
+        : 0,
+    donutCaptures:
+      typeof data.donutCaptures === 'number' && Number.isFinite(data.donutCaptures)
+        ? Math.max(0, Math.floor(data.donutCaptures))
+        : 0,
+    donutKings:
+      typeof data.donutKings === 'number' && Number.isFinite(data.donutKings)
+        ? Math.max(0, Math.floor(data.donutKings))
+        : 0,
     customCharactersJson:
       typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
     customCharacters: parseCustomInventory(
@@ -254,6 +269,9 @@ export async function ensureCloudPlayerProfile(
     matchesPlayed?: number;
     bonksLanded?: number;
     tagsMade?: number;
+    pizzaDeliveries?: number;
+    donutCaptures?: number;
+    donutKings?: number;
     equippedSkins: Record<string, string>;
     favoriteCharacter?: string;
     customInventory?: CustomCharacterInventory;
@@ -307,6 +325,9 @@ export async function ensureCloudPlayerProfile(
         matchesPlayed: Math.max(0, Math.floor(localFallback.matchesPlayed || 0)),
         bonksLanded: Math.max(0, Math.floor(localFallback.bonksLanded || 0)),
         tagsMade: Math.max(0, Math.floor(localFallback.tagsMade || 0)),
+        pizzaDeliveries: Math.max(0, Math.floor(localFallback.pizzaDeliveries || 0)),
+        donutCaptures: Math.max(0, Math.floor(localFallback.donutCaptures || 0)),
+        donutKings: Math.max(0, Math.floor(localFallback.donutKings || 0)),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -323,6 +344,9 @@ export async function ensureCloudPlayerProfile(
       'matchesPlayed',
       'bonksLanded',
       'tagsMade',
+      'pizzaDeliveries',
+      'donutCaptures',
+      'donutKings',
     ] as const;
     const localStats: Record<(typeof statKeys)[number], number> = {
       coins: localFallback.coins,
@@ -332,6 +356,9 @@ export async function ensureCloudPlayerProfile(
       matchesPlayed: localFallback.matchesPlayed ?? 0,
       bonksLanded: localFallback.bonksLanded ?? 0,
       tagsMade: localFallback.tagsMade ?? 0,
+      pizzaDeliveries: localFallback.pizzaDeliveries ?? 0,
+      donutCaptures: localFallback.donutCaptures ?? 0,
+      donutKings: localFallback.donutKings ?? 0,
     };
     const mergedStats: Record<string, number> = {};
     let statsChanged = false;
@@ -428,6 +455,9 @@ export async function recordMatchStatsToFirestore(
     matchesPlayed?: number;
     bonksLanded?: number;
     tagsMade?: number;
+    pizzaDeliveries?: number;
+    donutCaptures?: number;
+    donutKings?: number;
   },
 ): Promise<CloudPlayerProfile | null> {
   const path = `playerProfiles/${uid}`;
@@ -446,6 +476,9 @@ export async function recordMatchStatsToFirestore(
     const dMatches = safeInt(delta.matchesPlayed);
     const dBonks = safeInt(delta.bonksLanded);
     const dTags = safeInt(delta.tagsMade);
+    const dPizza = safeInt(delta.pizzaDeliveries);
+    const dDonutCaps = safeInt(delta.donutCaptures);
+    const dDonutKings = safeInt(delta.donutKings);
 
     if (dCoins > 0) body.coins = increment(dCoins);
     if (dHugs > 0) body.totalHugs = increment(dHugs);
@@ -454,6 +487,9 @@ export async function recordMatchStatsToFirestore(
     if (dMatches > 0) body.matchesPlayed = increment(dMatches);
     if (dBonks > 0) body.bonksLanded = increment(dBonks);
     if (dTags > 0) body.tagsMade = increment(dTags);
+    if (dPizza > 0) body.pizzaDeliveries = increment(dPizza);
+    if (dDonutCaps > 0) body.donutCaptures = increment(dDonutCaps);
+    if (dDonutKings > 0) body.donutKings = increment(dDonutKings);
 
     await updateDoc(ref, body);
     const refreshed = await getDoc(ref);
@@ -464,9 +500,17 @@ export async function recordMatchStatsToFirestore(
   }
 }
 
+export type LeaderboardMetric =
+  | 'totalHugs'
+  | 'gehleeHugs'
+  | 'wins'
+  | 'pizzaDeliveries'
+  | 'donutCaptures'
+  | 'bonksLanded';
+
 const LEADERBOARD_CACHE_TTL_MS = 30_000;
 const leaderboardCache = new Map<
-  'totalHugs' | 'gehleeHugs' | 'wins',
+  LeaderboardMetric,
   { at: number; limit: number; rows: CloudPlayerProfile[] }
 >();
 
@@ -475,7 +519,7 @@ export function invalidateLeaderboardCache(): void {
 }
 
 export async function fetchGlobalLeaderboard(
-  metric: 'totalHugs' | 'gehleeHugs' | 'wins',
+  metric: LeaderboardMetric,
   limitCount = 50,
   forceRefresh = false,
 ): Promise<CloudPlayerProfile[]> {

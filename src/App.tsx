@@ -940,6 +940,32 @@ export function App() {
     [awardStars, persistCareerStats],
   );
 
+  const syncMatchStatsToCloud = useCallback(
+    (res: MultiplayerMatchResult, localUid: string) => {
+      const signedInUid = mpUserRef.current?.uid ?? null;
+      if (!signedInUid) return;
+      const me = res.players.find((p) => p.uid === localUid);
+      if (!me) return;
+      void recordMatchStatsToFirestore(signedInUid, {
+        coins: me.coinsEarned,
+        totalHugs: me.hugs,
+        gehleeHugs: me.gehleeHugs,
+        wins: me.won ? 1 : 0,
+        matchesPlayed: 1,
+        bonksLanded: me.bonks,
+        tagsMade: me.tags,
+        pizzaDeliveries: res.mode === 'pasa_picha' ? me.hugs : 0,
+        donutCaptures: res.mode === 'dowee_donut' ? me.tags : 0,
+        donutKings: res.mode === 'dowee_donut' ? me.bonks : 0,
+      })
+        .then((prof) => {
+          if (prof) setCloudProfile(prof);
+        })
+        .catch(() => { });
+    },
+    [],
+  );
+
   const saveBestRecord = useCallback(
     (
       summary: RoundStatsSummary,
@@ -1144,22 +1170,7 @@ export function App() {
         if (!me) return;
 
         applyActivityStats(res, activeUid, true);
-
-        if (signedInUid) {
-          void recordMatchStatsToFirestore(signedInUid, {
-            coins: me.coinsEarned,
-            totalHugs: me.hugs,
-            gehleeHugs: me.gehleeHugs,
-            wins: me.won ? 1 : 0,
-            matchesPlayed: 1,
-            bonksLanded: me.bonks,
-            tagsMade: me.tags,
-          })
-            .then((prof) => {
-              if (prof) setCloudProfile(prof);
-            })
-            .catch(() => { });
-        }
+        syncMatchStatsToCloud(res, activeUid);
       },
       onErrorToast: (msg) => showToast(msg),
       onPromptChange: (prompt, roomLabel) => {
@@ -1198,6 +1209,10 @@ export function App() {
           gehleeHugs: careerStatsRef.current.gehleeHugs,
           wins: careerStatsRef.current.mpWins,
           matchesPlayed: careerStatsRef.current.mpMatchesPlayed,
+          pizzaDeliveries: careerStatsRef.current.pasaPichaDeliveries,
+          donutCaptures: careerStatsRef.current.donutCaptures,
+          donutKings: careerStatsRef.current.donutKings,
+          tagsMade: careerStatsRef.current.tagTagsMade,
           equippedSkins: skinInventoryRef.current.equippedByHousemate,
           customInventory: customInventoryRef.current,
         });
@@ -1288,7 +1303,7 @@ export function App() {
       client.disconnect();
       mpClientRef.current = null;
     };
-  }, [applyActivityStats, guestUid]);
+  }, [applyActivityStats, guestUid, syncMatchStatsToCloud]);
 
   const roomSnapshot = onlineSnapshot;
   const chatMessages = onlineChatMessages;
@@ -1340,6 +1355,7 @@ export function App() {
       onEnded: (res) => {
         setSingleMiniResult(res);
         applyActivityStats(res, runner.getLocalUid(), false);
+        syncMatchStatsToCloud(res, runner.getLocalUid());
       },
       onToast: (msg) => {
         setMpErrorToast(msg);
@@ -1356,7 +1372,7 @@ export function App() {
       runner.detachCanvas();
       localMiniRef.current = null;
     };
-  }, [applyActivityStats]);
+  }, [applyActivityStats, syncMatchStatsToCloud]);
 
   // Attach/detach dedicated canvas while in Single Player Activity Game
   useEffect(() => {
@@ -1392,6 +1408,7 @@ export function App() {
       onEnded: (res) => {
         setSingleTagResult(res);
         applyActivityStats(res, LOCAL_TAG_UID, false);
+        syncMatchStatsToCloud(res, LOCAL_TAG_UID);
       },
       onRoomLabel: (label) => setSingleTagRoomLabel(label),
     });
@@ -1400,7 +1417,7 @@ export function App() {
       runner.detachCanvas();
       localTagRef.current = null;
     };
-  }, [applyActivityStats]);
+  }, [applyActivityStats, syncMatchStatsToCloud]);
 
   // Attach/detach dedicated canvas while in Single Player Tag / Habulan
   useEffect(() => {

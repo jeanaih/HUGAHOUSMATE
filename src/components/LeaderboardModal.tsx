@@ -1,8 +1,11 @@
 import type { User } from 'firebase/auth';
 import {
+  Donut,
   Globe,
+  Hand,
   Heart,
   Pencil,
+  Pizza,
   RefreshCw,
   Sparkles,
   Trophy,
@@ -15,7 +18,13 @@ import { computeRankProgress } from '../game/rank';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 import { RankTierIcon } from './RankBadgeCard';
 
-type LeaderboardMetric = 'wins' | 'totalHugs' | 'gehleeHugs';
+type LeaderboardMetric =
+  | 'wins'
+  | 'totalHugs'
+  | 'gehleeHugs'
+  | 'pizzaDeliveries'
+  | 'donutCaptures'
+  | 'bonksLanded';
 
 interface LeaderboardModalProps {
   open: boolean;
@@ -97,13 +106,34 @@ export function LeaderboardModal({
   const callerWins = callerRow?.wins ?? cloudProfile?.wins ?? 0;
   const callerTotalHugs = callerRow?.totalHugs ?? cloudProfile?.totalHugs ?? 0;
   const callerGehleeHugs = callerRow?.gehleeHugs ?? cloudProfile?.gehleeHugs ?? 0;
+  const callerPizza = callerRow?.pizzaDeliveries ?? cloudProfile?.pizzaDeliveries ?? 0;
+  const callerDonutCaps = callerRow?.donutCaptures ?? cloudProfile?.donutCaptures ?? 0;
+  const callerBonks = callerRow?.bonksLanded ?? cloudProfile?.bonksLanded ?? 0;
   const callerMatches = callerRow?.matchesPlayed ?? cloudProfile?.matchesPlayed ?? 0;
   const callerMetricValue =
     lbMetric === 'wins'
       ? callerWins
       : lbMetric === 'totalHugs'
         ? callerTotalHugs
-        : callerGehleeHugs;
+        : lbMetric === 'gehleeHugs'
+          ? callerGehleeHugs
+          : lbMetric === 'pizzaDeliveries'
+            ? callerPizza
+            : lbMetric === 'donutCaptures'
+              ? callerDonutCaps
+              : callerBonks;
+  const callerMetricLabel =
+    lbMetric === 'wins'
+      ? `${callerMetricValue.toLocaleString()} ${callerMetricValue === 1 ? 'win' : 'wins'}`
+      : lbMetric === 'totalHugs'
+        ? `${callerMetricValue.toLocaleString()} Total Hugs`
+        : lbMetric === 'gehleeHugs'
+          ? `${callerMetricValue.toLocaleString()} Gehlee Hugs`
+          : lbMetric === 'pizzaDeliveries'
+            ? `${callerMetricValue.toLocaleString()} Pizza Deliveries`
+            : lbMetric === 'donutCaptures'
+              ? `${callerMetricValue.toLocaleString()} Donut Captures`
+              : `${callerMetricValue.toLocaleString()} Jeo Bonks`;
 
   return (
     <div
@@ -192,6 +222,39 @@ export function LeaderboardModal({
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Gehlee Hugs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLbMetric('pizzaDeliveries')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'pizzaDeliveries'
+                    ? 'bg-[#EA580C] text-white border-[#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                    }`}
+                >
+                  <Pizza className="w-3.5 h-3.5" />
+                  <span>Pizza</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLbMetric('donutCaptures')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'donutCaptures'
+                    ? 'bg-[#EC4899] text-white border-[#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                    }`}
+                >
+                  <Donut className="w-3.5 h-3.5" />
+                  <span>Donuts</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLbMetric('bonksLanded')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'bonksLanded'
+                    ? 'bg-[#7C3AED] text-white border-[#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                    }`}
+                >
+                  <Hand className="w-3.5 h-3.5" />
+                  <span>Jeo Bonks</span>
                 </button>
               </div>
 
@@ -307,14 +370,38 @@ export function LeaderboardModal({
                           );
                         })()
                       ) : (
-                        <>
-                          <div className="font-display text-lg font-bold text-[#D92654] tabular-nums">
-                            {(lbMetric === 'totalHugs' ? row.totalHugs : row.gehleeHugs).toLocaleString()}
-                          </div>
-                          <div className="text-[10px] font-extrabold uppercase text-[#6E513E]">
-                            {lbMetric === 'totalHugs' ? 'Total Hugs' : 'Gehlee Hugs'}
-                          </div>
-                        </>
+                        (() => {
+                          const val =
+                            lbMetric === 'totalHugs'
+                              ? row.totalHugs
+                              : lbMetric === 'gehleeHugs'
+                                ? row.gehleeHugs
+                                : lbMetric === 'pizzaDeliveries'
+                                  ? row.pizzaDeliveries
+                                  : lbMetric === 'donutCaptures'
+                                    ? row.donutCaptures
+                                    : row.bonksLanded;
+                          const label =
+                            lbMetric === 'totalHugs'
+                              ? 'Total Hugs'
+                              : lbMetric === 'gehleeHugs'
+                                ? 'Gehlee Hugs'
+                                : lbMetric === 'pizzaDeliveries'
+                                  ? 'Pizza'
+                                  : lbMetric === 'donutCaptures'
+                                    ? 'Donuts'
+                                    : 'Jeo Bonks';
+                          return (
+                            <>
+                              <div className="font-display text-lg font-bold text-[#D92654] tabular-nums">
+                                {val.toLocaleString()}
+                              </div>
+                              <div className="text-[10px] font-extrabold uppercase text-[#6E513E]">
+                                {label}
+                              </div>
+                            </>
+                          );
+                        })()
                       )}
                     </div>
                   </button>
@@ -344,12 +431,7 @@ export function LeaderboardModal({
                     </span>
                   </div>
                   <div className="text-[10.5px] font-bold text-[#047857] tabular-nums">
-                    {lbMetric === 'wins'
-                      ? `${callerMetricValue.toLocaleString()} ${callerMetricValue === 1 ? 'win' : 'wins'}`
-                      : lbMetric === 'totalHugs'
-                        ? `${callerMetricValue.toLocaleString()} Total Hugs`
-                        : `${callerMetricValue.toLocaleString()} Gehlee Hugs`}{' '}
-                    · Matches: {callerMatches}
+                    {callerMetricLabel} · Matches: {callerMatches}
                   </div>
                 </div>
               </div>
