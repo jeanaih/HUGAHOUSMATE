@@ -240,7 +240,7 @@ export function MenuOverlay({
                   <Palette className="w-4 h-4 text-[#7C3AED]" />
                   <span>Customize</span>
                   {customCharacters.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[#7C3AED] text-white text-[9.5px] font-extrabold tabular-nums">
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#7C3AED] text-white border-2 border-[#2B1B12] text-[9.5px] font-extrabold flex items-center justify-center tabular-nums">
                       {customCharacters.length}
                     </span>
                   )}

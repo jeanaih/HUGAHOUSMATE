@@ -142,34 +142,34 @@ export function LeaderboardModal({
       aria-labelledby="leaderboard-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18110C]/65 backdrop-blur-[3px] p-0 [@media(min-width:1024px)_and_(min-height:540px)]:p-5 animate-backdrop-in"
     >
-      <div className="w-full max-w-xl h-dvh max-h-none rounded-none border-0 bg-[#FFF9EE] flex flex-col overflow-hidden animate-pop-in [@media(min-width:1024px)_and_(min-height:540px)]:h-auto [@media(min-width:1024px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:1024px)_and_(min-height:540px)]:rounded-3xl [@media(min-width:1024px)_and_(min-height:540px)]:border-[3.5px] [@media(min-width:1024px)_and_(min-height:540px)]:border-[#2B1B12] [@media(min-width:1024px)_and_(min-height:540px)]:shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)]">
+      <div className="w-full max-w-xl h-dvh max-h-none rounded-3xl border-[3.5px] border-[#2B1B12] bg-[#FFF9EE] flex flex-col overflow-hidden animate-pop-in shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)] [@media(min-width:1024px)_and_(min-height:540px)]:h-auto [@media(min-width:1024px)_and_(min-height:540px)]:max-h-[90dvh]">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 bg-[#F5E6CA] border-b-[2.5px] border-[#2B1B12] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#D97706] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-white shrink-0">
-              <Trophy className="w-5 h-5" />
+        <div className="px-4 sm:px-6 py-3 [@media(max-height:540px)]:py-1.5 bg-[#F5E6CA] border-b-[2.5px] border-[#2B1B12] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-10 h-10 [@media(max-height:540px)]:w-8 [@media(max-height:540px)]:h-8 rounded-2xl bg-[#D97706] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-white shrink-0">
+              <Trophy className="w-5 h-5 [@media(max-height:540px)]:w-4 [@media(max-height:540px)]:h-4" />
             </div>
             <div className="min-w-0">
               <h2
                 id="leaderboard-modal-title"
-                className="font-display text-lg sm:text-xl font-bold text-[#2B1B12] leading-tight truncate"
+                className="font-display text-lg [@media(max-height:540px)]:text-base sm:text-xl font-bold text-[#2B1B12] leading-tight truncate"
               >
                 Top 20 Leaderboard
               </h2>
-              <p className="text-[11px] font-bold text-[#6E513E]">
+              <p className="text-[11px] [@media(max-height:540px)]:text-[9.5px] font-bold text-[#6E513E]">
                 Top 20 Global Housemate Ranks
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 [@media(max-height:540px)]:gap-1 shrink-0">
             {onOpenProfile && (
               <button
                 type="button"
                 onClick={onOpenProfile}
                 aria-label="Edit Profile"
                 title="Edit Profile"
-                className="w-9 h-9 rounded-full bg-[#FFFDF8] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+                className="w-9 h-9 [@media(max-height:540px)]:w-8 [@media(max-height:540px)]:h-8 rounded-full bg-[#FFFDF8] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -178,7 +178,7 @@ export function LeaderboardModal({
               type="button"
               onClick={onClose}
               aria-label="Close Leaderboard"
-              className="w-9 h-9 rounded-full bg-[#FFFDF8] hover:bg-[#FEE2E2] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+              className="w-9 h-9 [@media(max-height:540px)]:w-8 [@media(max-height:540px)]:h-8 rounded-full bg-[#FFFDF8] hover:bg-[#FEE2E2] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
             >
               <X className="w-4 h-4 stroke-[2.5]" />
             </button>
@@ -186,7 +186,7 @@ export function LeaderboardModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 sm:pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-3 sm:pt-4 [@media(max-height:540px)]:pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-2 [@media(max-height:540px)]:space-y-1.5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1">
@@ -206,25 +206,25 @@ export function LeaderboardModal({
                     onClick={() => setLbMetric(m)}
                     title={label}
                     aria-label={label}
-                    className={`inline-flex items-center justify-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-md font-display text-[9px] sm:text-[10px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === m
+                    className={`inline-flex items-center justify-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-2xl font-display text-[9px] sm:text-[10px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === m
                       ? active
                       : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                       }`}
                   >
                     <Icon className="w-3 h-3 shrink-0" />
-                    <span className="hidden sm:inline">{label}</span>
+                    <span className="hidden [@media(min-width:1024px)]:inline">{label}</span>
                   </button>
                 ))}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[10.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                <span className="px-2.5 py-1 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-0.5 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
                   Top 20 Global
                 </span>
                 <button
                   type="button"
                   onClick={() => void loadLeaderboard(lbMetric, true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F3E5CA] border-2 border-[#2B1B12] text-xs font-extrabold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 rounded-2xl bg-[#F3E5CA] border-2 border-[#2B1B12] text-xs [@media(max-height:540px)]:text-[10px] font-extrabold cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${lbLoading ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
@@ -233,7 +233,7 @@ export function LeaderboardModal({
             </div>
 
             {!user && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B]">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-3xl bg-[#FFFBEB] border-2 border-[#F59E0B]">
                 <div className="text-xs font-bold text-[#92400E]">
                   Sign in with Google to view the persistent Top 20 Global Leaderboard and save your career rank.
                 </div>
@@ -241,7 +241,7 @@ export function LeaderboardModal({
                   type="button"
                   disabled={authLoading}
                   onClick={onGoogleSignIn}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xs font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xs font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer shrink-0"
                 >
                   <Globe className="w-3.5 h-3.5" />
                   <span>{authLoading ? 'Signing In...' : 'Sign In'}</span>
@@ -268,7 +268,7 @@ export function LeaderboardModal({
                     key={row.uid}
                     type="button"
                     onClick={() => setInspectedProfile(row)}
-                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border-2 text-left cursor-pointer transition-colors ${row.uid === callerUid
+                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 [@media(max-height:540px)]:py-1.5 rounded-3xl border-2 text-left cursor-pointer transition-colors ${row.uid === callerUid
                       ? 'bg-[#ECFDF5] border-[#059669]'
                       : idx === 0
                         ? 'bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#D97706]'
@@ -277,7 +277,7 @@ export function LeaderboardModal({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 border-[#2B1B12] shadow-[0_2px_0_rgba(43,27,18,0.22)] shrink-0 ${idx === 0
+                        className={`w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 border-[#2B1B12] shadow-[0_2px_0_rgba(43,27,18,0.22)] shrink-0 ${idx === 0
                           ? 'bg-[#FACC15] text-[#2B1B12]'
                           : idx === 1
                             ? 'bg-[#E2E8F0] text-[#2B1B12]'
@@ -291,11 +291,11 @@ export function LeaderboardModal({
                       <CastAvatar
                         characterId={row.favoriteCharacter}
                         equippedSkins={row.equippedSkins}
-                        className="w-9 h-9 shrink-0"
+                        className="w-9 h-9 [@media(max-height:540px)]:w-8 [@media(max-height:540px)]:h-8 shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-display text-sm sm:text-base font-bold text-[#2B1B12] truncate">
+                          <span className="font-display text-sm [@media(max-height:540px)]:text-xs sm:text-base font-bold text-[#2B1B12] truncate">
                             {row.displayName}
                           </span>
                           {row.uid === callerUid && (
@@ -304,7 +304,7 @@ export function LeaderboardModal({
                             </span>
                           )}
                         </div>
-                        <div className="text-[10.5px] font-bold text-[#6E513E]">
+                        <div className="text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-bold text-[#6E513E]">
                           Wins: {row.wins} · Matches: {row.matchesPlayed}
                         </div>
                       </div>
@@ -316,7 +316,7 @@ export function LeaderboardModal({
                           const r = computeRankProgress(row.wins);
                           return (
                             <div className="flex items-center gap-1.5">
-                              <RankTierIcon tierId={r.tier.id} className="w-8 h-8 shrink-0" />
+                              <RankTierIcon tierId={r.tier.id} className="w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 shrink-0" />
                               <div className="text-right leading-tight">
                                 <div className="font-display text-xs sm:text-sm font-bold" style={{ color: r.tier.text }}>
                                   {r.shortLabel}
@@ -352,7 +352,7 @@ export function LeaderboardModal({
                                     : 'Jeo Bonks';
                           return (
                             <>
-                              <div className="font-display text-lg font-bold text-[#D92654] tabular-nums">
+                              <div className="font-display text-lg [@media(max-height:540px)]:text-base font-bold text-[#D92654] tabular-nums">
                                 {val.toLocaleString()}
                               </div>
                               <div className="text-[10px] font-extrabold uppercase text-[#6E513E]">
@@ -368,30 +368,33 @@ export function LeaderboardModal({
               </div>
             )}
 
-            {/* Pinned Caller Rank Card */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] shadow-[0_3px_0_rgba(5,150,105,0.22)]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2.5 h-8 rounded-full flex items-center justify-center font-display font-bold text-xs bg-[#059669] text-white border-2 border-[#2B1B12] shrink-0">
-                  {callerRankLabel}
-                </span>
-                <CastAvatar
-                  characterId={callerChar}
-                  equippedSkins={callerSkins}
-                  customCharacters={customCharacters}
-                  className="w-9 h-9 shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-display text-sm font-bold text-[#064E3B] truncate">
-                      {callerDisplayName}
-                    </span>
-                    <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#047857]">
-                      Your Rank
-                    </span>
-                  </div>
-                  <div className="text-[10.5px] font-bold text-[#047857] tabular-nums">
-                    {callerMetricLabel} · Matches: {callerMatches}
-                  </div>
+          </div>
+        </div>
+
+        {/* Pinned Caller Rank Footer — always visible, even on fullscreen mobile */}
+        <div className="shrink-0 px-3 sm:px-5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t-2 border-[#DEC498] bg-[#F7E8CC]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1 rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] shadow-[0_3px_0_rgba(5,150,105,0.22)]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2.5 h-7 [@media(max-height:540px)]:h-6 rounded-full flex items-center justify-center font-display font-bold text-[11px] [@media(max-height:540px)]:text-[10px] bg-[#059669] text-white border-2 border-[#2B1B12] shrink-0">
+                {callerRankLabel}
+              </span>
+              <CastAvatar
+                characterId={callerChar}
+                equippedSkins={callerSkins}
+                customCharacters={customCharacters}
+                className="w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-display text-sm [@media(max-height:540px)]:text-xs font-bold text-[#064E3B] truncate">
+                    {callerDisplayName}
+                  </span>
+                  <span className="text-[9.5px] [@media(max-height:540px)]:text-[8.5px] font-extrabold uppercase tracking-wider text-[#047857]">
+                    Your Rank
+                  </span>
+                </div>
+                <div className="text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-bold text-[#047857] tabular-nums">
+                  {callerMetricLabel} · Matches: {callerMatches}
                 </div>
               </div>
             </div>
