@@ -9,6 +9,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  addDoc,
   collection,
   doc,
   getDoc,
@@ -86,6 +87,40 @@ export const firebaseProjectId: string = firebaseConfig.projectId;
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+const CLIENT_ERROR_LOG_THROTTLE_MS = 15_000;
+const clientErrorLogSeen = new Map<string, number>();
+
+// Fire-and-forget client error log → Firestore `clientErrors` collection.
+// Throttled per error signature so a broken client can't flood the quota.
+// Readable only via Firebase Console (rules deny client reads) = admin view.
+async function logClientError(
+  operationType: OperationType,
+  path: string | null,
+  message: string,
+): Promise<void> {
+  try {
+    const key = `${operationType}|${path ?? ''}|${message.slice(0, 120)}`;
+    const now = Date.now();
+    if (now - (clientErrorLogSeen.get(key) ?? 0) < CLIENT_ERROR_LOG_THROTTLE_MS) {
+      return;
+    }
+    clientErrorLogSeen.set(key, now);
+    if (clientErrorLogSeen.size > 200) {
+      const oldest = clientErrorLogSeen.keys().next().value;
+      if (oldest !== undefined) clientErrorLogSeen.delete(oldest);
+    }
+    await addDoc(collection(db, 'clientErrors'), {
+      uid: auth.currentUser?.uid ?? null,
+      operationType,
+      path: path ?? '',
+      message: message.slice(0, 500),
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Logging must never throw or break the app.
+  }
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -111,7 +146,9 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  void logClientError(operationType, path, errInfo.error);
+  // Generic message — raw Firestore/auth details stay in console + clientErrors only.
+  throw new Error('Cloud sync failed. Please try again.');
 }
 
 async function testConnection(): Promise<void> {
