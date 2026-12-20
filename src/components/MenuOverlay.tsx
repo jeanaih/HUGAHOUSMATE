@@ -35,7 +35,7 @@ import { GroupPhotoCanvas } from './GroupPhotoCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
 import { RankTierIcon } from './RankBadgeCard';
 
-const TIKTOK_URL = 'https://www.tiktok.com/@hugahousemate';
+const TIKTOK_URL = 'https://www.tiktok.com/@urcreep';
 
 function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
