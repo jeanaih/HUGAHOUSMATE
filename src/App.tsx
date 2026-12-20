@@ -35,6 +35,9 @@ const CustomizationModal = lazy(() =>
 const MultiplayerHubModal = lazy(() =>
   import('./components/MultiplayerHubModal').then((m) => ({ default: m.MultiplayerHubModal })),
 );
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
+);
 const SingleMiniGameModal = lazy(() =>
   import('./components/SingleMiniGameModal').then((m) => ({ default: m.SingleMiniGameModal })),
 );
@@ -338,6 +341,38 @@ function saveReadMailIds(ids: string[]) {
   }
 }
 
+const MAIL_REWARD_CLAIMED_KEY = 'pbb-mail-reward-claimed-v1';
+
+function loadClaimedMailRewardIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(MAIL_REWARD_CLAIMED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveClaimedMailRewardIds(ids: string[]) {
+  try {
+    window.localStorage.setItem(MAIL_REWARD_CLAIMED_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function hasPlayedBefore(stats: CareerStats): boolean {
+  return (
+    stats.gamesPlayed > 0 ||
+    stats.totalHugs > 0 ||
+    stats.tagGamesPlayed > 0 ||
+    stats.pasaPichaPlayed > 0 ||
+    stats.donutPlayed > 0 ||
+    stats.mpMatchesPlayed > 0
+  );
+}
+
 function loadTouchControlsMode(): TouchControlsMode {
   try {
     const raw = window.localStorage.getItem(TOUCH_MODE_STORAGE_KEY);
@@ -435,7 +470,9 @@ export function App() {
   const [showShop, setShowShop] = useState<boolean>(false);
   const [shopInitialTab, setShopInitialTab] = useState<ShopCharacterTab>('all');
   const [showMail, setShowMail] = useState<boolean>(false);
+  const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [readMailIds, setReadMailIds] = useState<string[]>(() => loadReadMailIds());
+  const [claimedMailRewardIds, setClaimedMailRewardIds] = useState<string[]>(() => loadClaimedMailRewardIds());
   const [showSingleMiniModal, setShowSingleMiniModal] = useState<boolean>(false);
   const [singleMiniInitialMode, setSingleMiniInitialMode] = useState<LocalMiniGameMode>('pasa_picha');
   const [singleMiniSnapshot, setSingleMiniSnapshot] = useState<MultiplayerSnapshot | null>(null);
@@ -614,6 +651,37 @@ export function App() {
         .then((prof) => setCloudProfile(prof))
         .catch(() => { });
     }
+    sound.playPickup();
+  }, []);
+
+  const claimMailReward = useCallback((mailId: string) => {
+    const mailItem = HOUSE_ANNOUNCEMENT_MAILS.find((m) => m.id === mailId);
+    const rewardCoins = mailItem?.rewardCoins ?? 0;
+    if (rewardCoins <= 0) return;
+
+    const claimed = loadClaimedMailRewardIds();
+    if (claimed.includes(mailId)) return;
+    if (!hasPlayedBefore(careerStatsRef.current)) return;
+
+    const prevProfile = playerProfileRef.current;
+    const nextProfile: PlayerProfile = {
+      ...prevProfile,
+      coins: prevProfile.coins + rewardCoins,
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+    if (mpUserRef.current) {
+      void updateCloudPlayerProfile(mpUserRef.current.uid, {
+        coins: nextProfile.coins,
+      })
+        .then((prof) => setCloudProfile(prof))
+        .catch(() => { });
+    }
+
+    const nextClaimed = [...claimed, mailId];
+    saveClaimedMailRewardIds(nextClaimed);
+    setClaimedMailRewardIds(nextClaimed);
     sound.playPickup();
   }, []);
 
@@ -2063,6 +2131,10 @@ export function App() {
               setShopInitialTab('all');
               setShowShop(true);
             }}
+            onOpenLeaderboard={() => {
+              sound.playClick();
+              setShowLeaderboard(true);
+            }}
             onOpenCustomize={() => {
               sound.playClick();
               setShowCustomization(true);
@@ -2158,8 +2230,10 @@ export function App() {
         <MailModal
           open={showMail}
           readIds={readMailIds}
+          claimedRewardIds={claimedMailRewardIds}
           onMarkRead={(id) => {
             sound.playClick();
+            claimMailReward(id);
             setReadMailIds((prev) => {
               if (prev.includes(id)) return prev;
               const next = [...prev, id];
@@ -2169,12 +2243,36 @@ export function App() {
           }}
           onMarkAllRead={() => {
             sound.playClick();
+            for (const m of HOUSE_ANNOUNCEMENT_MAILS) {
+              claimMailReward(m.id);
+            }
             const allIds = HOUSE_ANNOUNCEMENT_MAILS.map((m) => m.id);
             setReadMailIds(allIds);
             saveReadMailIds(allIds);
           }}
           onClose={() => setShowMail(false)}
         />
+
+        <Suspense fallback={null}>
+          <LeaderboardModal
+            open={showLeaderboard}
+            user={mpUser}
+            localUid={mpLocalUid}
+            authLoading={authLoading}
+            cloudProfile={cloudProfile}
+            localName={playerProfile.name || 'Housemate'}
+            favoriteCharacter={resolvedFavoriteChar}
+            equippedSkins={skinInventory.equippedByHousemate}
+            customCharacters={customInventory.characters}
+            onClose={() => setShowLeaderboard(false)}
+            onOpenProfile={() => {
+              sound.playClick();
+              setShowLeaderboard(false);
+              setShowAchievements(true);
+            }}
+            onGoogleSignIn={() => void handleGoogleSignIn()}
+          />
+        </Suspense>
 
         <HowToPlayModal
           open={showHowToPlay}

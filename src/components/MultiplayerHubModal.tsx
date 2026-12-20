@@ -8,27 +8,24 @@ import {
   Hash,
   Heart,
   Lock,
-  Pencil,
   Pizza,
   Play,
   Plus,
   RefreshCw,
   Sparkles,
-  Trophy,
   Unlock,
   Users,
   Wifi,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import previewDonut from '../assets/images/preview_dowee_donut_1797657211934.jpg';
 import previewHug from '../assets/images/preview_hug_game_1797657211517.jpg';
 import previewPizza from '../assets/images/preview_pasa_picha_1797657212342.jpg';
 import previewTag from '../assets/images/preview_tag_habulan_1797657211530.jpg';
 import {
   fetchCloudPlayerProfile,
-  fetchGlobalLeaderboard,
   type CloudPlayerProfile,
 } from '../lib/firebase';
 import { isCustomCharacterId, type CustomCharacterConfig } from '../game/customCharacter';
@@ -37,12 +34,11 @@ import type {
   MultiplayerSnapshot,
   PublicRoomSummary,
 } from '../game/multiplayerTypes';
-import { computeRankProgress } from '../game/rank';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 import { CoinBadge } from './CoinBadge';
-import { RankBadgeCard, RankTierIcon } from './RankBadgeCard';
+import { RankBadgeCard } from './RankBadgeCard';
 
-type HubTab = 'browse' | 'create' | 'code' | 'leaderboard';
+type HubTab = 'browse' | 'create' | 'code';
 
 interface MultiplayerHubModalProps {
   open: boolean;
@@ -199,10 +195,6 @@ export function MultiplayerHubModal({
   const [joinCode, setJoinCode] = useState<string>('');
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
 
-  const [lbMetric, setLbMetric] = useState<'wins' | 'totalHugs' | 'gehleeHugs'>('wins');
-  const [lbSource, setLbSource] = useState<'global' | 'live'>(() => (user ? 'global' : 'live'));
-  const [leaderboard, setLeaderboard] = useState<CloudPlayerProfile[]>([]);
-  const [lbLoading, setLbLoading] = useState<boolean>(false);
   const [inspectedProfile, setInspectedProfile] = useState<CloudPlayerProfile | null>(null);
 
   const playableCast = buildPlayableCastList(customCharacters);
@@ -213,82 +205,6 @@ export function MultiplayerHubModal({
       setPreferredChar(nextChar);
     }
   }, [cloudProfile, favoriteCharacter]);
-
-  useEffect(() => {
-    if (user && lbSource === 'live' && tab !== 'leaderboard') {
-      setLbSource('global');
-    } else if (!user && lbSource === 'global') {
-      setLbSource('live');
-    }
-  }, [user, lbSource, tab]);
-
-  const loadLeaderboard = useCallback(
-    async (
-      metric: 'wins' | 'totalHugs' | 'gehleeHugs',
-      source: 'global' | 'live' = user ? 'global' : 'live',
-      forceRefresh = false,
-    ) => {
-      setLbLoading(true);
-      try {
-        if (source === 'global' && user) {
-          const rows = await fetchGlobalLeaderboard(metric, 50, forceRefresh);
-          setLeaderboard(rows);
-        } else {
-          const res = await fetch(
-            `/api/leaderboard?metric=${encodeURIComponent(metric)}&limit=50`,
-            { cache: 'no-store' },
-          );
-          if (!res.ok) throw new Error('Leaderboard unavailable');
-          const data = (await res.json()) as {
-            rows?: Array<{
-              uid: string;
-              displayName: string;
-              favoriteCharacter: string;
-              equippedSkins?: Record<string, string>;
-              wins: number;
-              totalHugs: number;
-              gehleeHugs: number;
-              matchesPlayed: number;
-              tagsMade: number;
-              bonksLanded: number;
-            }>;
-          };
-          const mapped: CloudPlayerProfile[] = (data.rows ?? []).map((r) => ({
-            uid: r.uid,
-            displayName: r.displayName,
-            favoriteCharacter: r.favoriteCharacter,
-            equippedSkinsJson: JSON.stringify(r.equippedSkins ?? {}),
-            equippedSkins: r.equippedSkins ?? {},
-            coins: 0,
-            totalHugs: r.totalHugs,
-            gehleeHugs: r.gehleeHugs,
-            wins: r.wins,
-            matchesPlayed: r.matchesPlayed,
-            bonksLanded: r.bonksLanded,
-            tagsMade: r.tagsMade,
-          }));
-          setLeaderboard(mapped);
-        }
-      } catch {
-        setLeaderboard([]);
-      } finally {
-        setLbLoading(false);
-      }
-    },
-    [user],
-  );
-
-  useEffect(() => {
-    if (open && tab === 'leaderboard') {
-      void loadLeaderboard(lbMetric, user ? lbSource : 'live');
-    }
-  }, [open, user, tab, lbMetric, lbSource, loadLeaderboard]);
-
-  useEffect(() => {
-    if (open && tab === 'browse' && !roomSnapshot) {
-      onRefreshRooms();
-    }
-  }, [open, tab, roomSnapshot, onRefreshRooms]);
 
   const handleInspectUid = async (uid: string) => {
     if (uid.startsWith('local-') || uid.startsWith('guest-') || uid.startsWith('bot-')) return;
@@ -982,7 +898,6 @@ export function MultiplayerHubModal({
                   { id: 'browse', label: 'Servers', fullLabel: 'Join Server', icon: Users },
                   { id: 'create', label: 'Create', fullLabel: 'Create Server', icon: Plus },
                   { id: 'code', label: 'Code', fullLabel: 'Join via Code', icon: Hash },
-                  { id: 'leaderboard', label: 'Top 10', fullLabel: 'Top 10 Ranks', icon: Trophy },
                 ] as const
               ).map(({ id, label, fullLabel, icon: Icon }) => {
                 const active = tab === id;
@@ -1475,269 +1390,6 @@ export function MultiplayerHubModal({
                 </div>
               )}
 
-              {tab === 'leaderboard' && (() => {
-                const effectiveSource: 'global' | 'live' = user ? lbSource : 'live';
-                const callerUid = user?.uid || localUid;
-                const callerIdx = leaderboard.findIndex((r) => r.uid === callerUid);
-                const callerRankLabel = callerIdx >= 0 ? `#${callerIdx + 1}` : 'Top 50+';
-                const callerRow = callerIdx >= 0 ? leaderboard[callerIdx] : null;
-                const callerDisplayName =
-                  callerRow?.displayName || cloudProfile?.displayName || localName || 'Housemate';
-                const callerChar =
-                  callerRow?.favoriteCharacter ||
-                  cloudProfile?.favoriteCharacter ||
-                  favoriteCharacter ||
-                  'ronnie';
-                const callerSkins = callerRow?.equippedSkins || equippedSkins;
-                const callerWins = callerRow?.wins ?? cloudProfile?.wins ?? 0;
-                const callerTotalHugs = callerRow?.totalHugs ?? cloudProfile?.totalHugs ?? 0;
-                const callerGehleeHugs = callerRow?.gehleeHugs ?? cloudProfile?.gehleeHugs ?? 0;
-                const callerMatches = callerRow?.matchesPlayed ?? cloudProfile?.matchesPlayed ?? 0;
-                const callerMetricValue =
-                  lbMetric === 'wins'
-                    ? callerWins
-                    : lbMetric === 'totalHugs'
-                      ? callerTotalHugs
-                      : callerGehleeHugs;
-
-                return (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setLbMetric('wins')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'wins'
-                            ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
-                            : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
-                            }`}
-                        >
-                          <Trophy className="w-3.5 h-3.5" />
-                          <span>Wins</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setLbMetric('totalHugs')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'totalHugs'
-                            ? 'bg-[#D92654] text-white border-[#2B1B12]'
-                            : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
-                            }`}
-                        >
-                          <Heart className="w-3.5 h-3.5" />
-                          <span>Most Hugs</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setLbMetric('gehleeHugs')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'gehleeHugs'
-                            ? 'bg-[#D97706] text-white border-[#2B1B12]'
-                            : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
-                            }`}
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Gehlee Hugs</span>
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {user && (
-                          <div className="inline-flex rounded-xl border-2 border-[#D7BD8E] bg-[#FFFDF8] p-0.5 text-[11px] font-extrabold">
-                            <button
-                              type="button"
-                              onClick={() => setLbSource('global')}
-                              className={`px-2.5 py-1 rounded-lg cursor-pointer ${effectiveSource === 'global'
-                                ? 'bg-[#2B1B12] text-[#FDE68A]'
-                                : 'text-[#6E513E]'
-                                }`}
-                            >
-                              Top 50 Global
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setLbSource('live')}
-                              className={`px-2.5 py-1 rounded-lg cursor-pointer ${effectiveSource === 'live'
-                                ? 'bg-[#244EC2] text-white'
-                                : 'text-[#6E513E]'
-                                }`}
-                            >
-                              Live Server
-                            </button>
-                          </div>
-                        )}
-                        {!user && (
-                          <span className="px-2.5 py-1 rounded-full bg-[#DBEAFE] border border-[#3B82F6] text-[10.5px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
-                            Live Standings · Top 50
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => void loadLeaderboard(lbMetric, effectiveSource, true)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F3E5CA] border-2 border-[#2B1B12] text-xs font-extrabold cursor-pointer"
-                        >
-                          <RefreshCw className={`w-3.5 h-3.5 ${lbLoading ? 'animate-spin' : ''}`} />
-                          <span>Refresh</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {!user && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B]">
-                        <div className="text-xs font-bold text-[#92400E]">
-                          Sign in with Google to view the persistent Top 50 Global Leaderboard and save your career rank.
-                        </div>
-                        <button
-                          type="button"
-                          disabled={authLoading}
-                          onClick={onGoogleSignIn}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xs font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] cursor-pointer shrink-0"
-                        >
-                          <Globe className="w-3.5 h-3.5" />
-                          <span>{authLoading ? 'Signing In...' : 'Sign In'}</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {lbLoading ? (
-                      <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                        {effectiveSource === 'global'
-                          ? 'Loading Top 50 Global Housemates...'
-                          : 'Loading Live Server Standings...'}
-                      </div>
-                    ) : leaderboard.length === 0 ? (
-                      <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                        {effectiveSource === 'global'
-                          ? 'No leaderboard records yet. Play a match to claim #1 in the Top 50!'
-                          : 'No completed live matches on this server yet. Start a round to appear here!'}
-                      </div>
-                    ) : (
-                      <div className="max-h-[44vh] overflow-y-auto pr-1 space-y-1.5">
-                        {leaderboard.slice(0, 50).map((row, idx) => (
-                          <button
-                            key={row.uid}
-                            type="button"
-                            onClick={() => setInspectedProfile(row)}
-                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border-2 text-left cursor-pointer transition-colors ${row.uid === callerUid
-                              ? 'bg-[#ECFDF5] border-[#059669]'
-                              : idx === 0
-                                ? 'bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#D97706]'
-                                : 'bg-[#FFFDF8] hover:bg-[#F6E8CC] border-[#DEC498]'
-                              }`}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className={`w-8 h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 border-[#2B1B12] shadow-[0_2px_0_rgba(43,27,18,0.22)] shrink-0 ${idx === 0
-                                  ? 'bg-[#FACC15] text-[#2B1B12]'
-                                  : idx === 1
-                                    ? 'bg-[#E2E8F0] text-[#2B1B12]'
-                                    : idx === 2
-                                      ? 'bg-[#FDBA74] text-[#2B1B12]'
-                                      : 'bg-[#FFF9EE] text-[#6E513E]'
-                                  }`}
-                              >
-                                #{idx + 1}
-                              </span>
-                              <CastAvatar
-                                characterId={row.favoriteCharacter}
-                                equippedSkins={row.equippedSkins}
-                                className="w-9 h-9 shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-display text-sm sm:text-base font-bold text-[#2B1B12] truncate">
-                                    {row.displayName}
-                                  </span>
-                                  {row.uid === callerUid && (
-                                    <span className="px-1.5 py-0.2 rounded-full bg-[#059669] text-white text-[9px] font-extrabold shrink-0">
-                                      YOU
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[10.5px] font-bold text-[#6E513E]">
-                                  Wins: {row.wins} · Matches: {row.matchesPlayed}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="text-right shrink-0">
-                              {lbMetric === 'wins' ? (
-                                (() => {
-                                  const r = computeRankProgress(row.wins);
-                                  return (
-                                    <div className="flex items-center gap-1.5">
-                                      <RankTierIcon tierId={r.tier.id} className="w-8 h-8 shrink-0" />
-                                      <div className="text-right leading-tight">
-                                        <div className="font-display text-xs sm:text-sm font-bold" style={{ color: r.tier.text }}>
-                                          {r.shortLabel}
-                                        </div>
-                                        <div className="text-[10px] font-extrabold text-[#6E513E] tabular-nums">
-                                          {row.wins} {row.wins === 1 ? 'win' : 'wins'}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })()
-                              ) : (
-                                <>
-                                  <div className="font-display text-lg font-bold text-[#D92654] tabular-nums">
-                                    {(lbMetric === 'totalHugs' ? row.totalHugs : row.gehleeHugs).toLocaleString()}
-                                  </div>
-                                  <div className="text-[10px] font-extrabold uppercase text-[#6E513E]">
-                                    {lbMetric === 'totalHugs' ? 'Total Hugs' : 'Gehlee Hugs'}
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Pinned Caller Rank Card */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] shadow-[0_3px_0_rgba(5,150,105,0.22)]">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="px-2.5 h-8 rounded-full flex items-center justify-center font-display font-bold text-xs bg-[#059669] text-white border-2 border-[#2B1B12] shrink-0">
-                          {callerRankLabel}
-                        </span>
-                        <CastAvatar
-                          characterId={callerChar}
-                          equippedSkins={callerSkins}
-                          customCharacters={customCharacters}
-                          className="w-9 h-9 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-display text-sm font-bold text-[#064E3B] truncate">
-                              {callerDisplayName}
-                            </span>
-                            <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#047857]">
-                              Your Rank
-                            </span>
-                          </div>
-                          <div className="text-[10.5px] font-bold text-[#047857] tabular-nums">
-                            {lbMetric === 'wins'
-                              ? `${callerMetricValue.toLocaleString()} ${callerMetricValue === 1 ? 'win' : 'wins'}`
-                              : lbMetric === 'totalHugs'
-                                ? `${callerMetricValue.toLocaleString()} Total Hugs`
-                                : `${callerMetricValue.toLocaleString()} Gehlee Hugs`}{' '}
-                            · Matches: {callerMatches}
-                          </div>
-                        </div>
-                      </div>
-
-                      {onOpenProfile && (
-                        <button
-                          type="button"
-                          onClick={onOpenProfile}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#FEF3C7] text-[#2B1B12] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-xs font-extrabold cursor-pointer shrink-0"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Edit Profile</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
           </div>
         )}

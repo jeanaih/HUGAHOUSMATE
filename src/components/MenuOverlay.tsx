@@ -35,6 +35,16 @@ import { GroupPhotoCanvas } from './GroupPhotoCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
 import { RankTierIcon } from './RankBadgeCard';
 
+const TIKTOK_URL = 'https://www.tiktok.com/@hugahousemate';
+
+function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+    </svg>
+  );
+}
+
 export type MenuView = 'menu' | 'singleplayer';
 type SingleModeId = 'hug' | 'tag' | 'pasa_picha' | 'dowee_donut';
 
@@ -62,6 +72,7 @@ interface MenuOverlayProps {
   onOpenProfile: () => void;
   onOpenInfo: (section?: 'hug' | 'tag' | 'pizza' | 'donut' | 'ranks' | 'cast', castId?: string) => void;
   onOpenShop: () => void;
+  onOpenLeaderboard?: () => void;
   onOpenCustomize?: () => void;
   onOpenMail?: () => void;
   onClickMultiplayer: () => void;
@@ -89,6 +100,7 @@ export function MenuOverlay({
   onOpenProfile,
   onOpenInfo,
   onOpenShop,
+  onOpenLeaderboard,
   onOpenCustomize,
   onOpenMail,
   onClickMultiplayer,
@@ -199,56 +211,22 @@ export function MenuOverlay({
               </button>
             </div>
 
-            {/* Bottom Utility Row: Shop · Info (?) · Settings (+ PWA Install if available) */}
+            {/* Bottom Utility Row: Shop · Customize · Leaderboard · Mail (equal size) */}
             <div className="relative flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={onOpenShop}
-                className="ui-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
+                className="ui-btn inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4 text-[#D97706]" />
                 <span>Shop</span>
               </button>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDismissNewbieTip?.();
-                    onOpenInfo('hug');
-                  }}
-                  className={`ui-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold cursor-pointer ${
-                    showNewbieInfoTip
-                      ? 'bg-[#DBEAFE] text-[#1E3A8A] ring-2 ring-[#244EC2] ring-offset-1'
-                      : 'bg-[#FFF9EE] hover:bg-[#F3E5CA] text-[#2B1B12]'
-                  }`}
-                >
-                  <HelpCircle className="w-4 h-4 text-[#244EC2]" />
-                  <span>Info</span>
-                </button>
-
-                {showNewbieInfoTip && (
-                  <div className="absolute left-1/2 -translate-x-1/2 -top-11 z-20 whitespace-nowrap animate-bounce">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onDismissNewbieTip?.();
-                        onOpenInfo('hug');
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#244EC2] text-white border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-[10.5px] font-extrabold cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3 text-[#FDE047]" />
-                      <span>New here? Tap Info!</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
               {onOpenCustomize && (
                 <button
                   type="button"
                   onClick={onOpenCustomize}
-                  className="relative ui-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
+                  className="relative ui-btn inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
                 >
                   <Palette className="w-4 h-4 text-[#7C3AED]" />
                   <span>Customize</span>
@@ -260,11 +238,22 @@ export function MenuOverlay({
                 </button>
               )}
 
+              {onOpenLeaderboard && (
+                <button
+                  type="button"
+                  onClick={onOpenLeaderboard}
+                  className="ui-btn inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
+                >
+                  <Trophy className="w-4 h-4 text-[#D97706]" />
+                  <span>Leaderboard</span>
+                </button>
+              )}
+
               {onOpenMail && (
                 <button
                   type="button"
                   onClick={onOpenMail}
-                  className="relative ui-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
+                  className="relative ui-btn inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] font-display text-xs sm:text-sm font-bold text-[#2B1B12] cursor-pointer"
                 >
                   <Mail className="w-4 h-4 text-[#D92654]" />
                   <span>Mail</span>
@@ -282,6 +271,87 @@ export function MenuOverlay({
         </section>
 
         <footer className="h-1 shrink-0" />
+
+        {/* Bottom-right floating icons: Info + TikTok (no bg) */}
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              onDismissNewbieTip?.();
+              onOpenInfo('hug');
+            }}
+            aria-label="Info"
+            title="Info"
+            className="ui-btn cursor-pointer bg-transparent border-none p-0 text-[#244EC2] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
+          >
+            <HelpCircle className={`w-7 h-7 ${showNewbieInfoTip ? 'animate-pulse' : ''}`} />
+          </button>
+          <a
+            href={TIKTOK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="TikTok"
+            title="TikTok"
+            className="ui-btn cursor-pointer text-[#2B1B12] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
+          >
+            <TikTokIcon className="w-6 h-6" />
+          </a>
+        </div>
+
+        {/* New Player Welcome / How-to-Play Modal */}
+        {showNewbieInfoTip && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#18110C]/70 backdrop-blur-[3px] p-4 animate-backdrop-in">
+            <div className="w-full max-w-md rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.5)] p-5 sm:p-6 text-center animate-pop-in">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-[#244EC2] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center text-white">
+                <Sparkles className="w-7 h-7" />
+              </div>
+              <h2 className="mt-3 font-display text-2xl sm:text-3xl font-bold text-[#2B1B12] leading-tight">
+                New here? Welcome to <span className="text-[#D92654]">THE HOUSEMATES!</span>
+              </h2>
+              <p className="mt-2 text-xs sm:text-sm font-bold text-[#5A3F2D] leading-relaxed">
+                Quick gameplay guide para makuha mo agad ang flow ng laro:
+              </p>
+              <ul className="mt-3 space-y-1.5 text-left">
+                <li className="flex items-start gap-2 text-xs sm:text-sm font-bold text-[#2B1B12]">
+                  <span className="mt-0.5 w-5 h-5 rounded-md bg-[#D92654] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 border border-[#2B1B12]">1</span>
+                  <span>Move around the house at your own pace — hug as many housemates as you can!</span>
+                </li>
+                <li className="flex items-start gap-2 text-xs sm:text-sm font-bold text-[#2B1B12]">
+                  <span className="mt-0.5 w-5 h-5 rounded-md bg-[#2563EB] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 border border-[#2B1B12]">2</span>
+                  <span>Watch out for <span className="text-[#D97706]">Jeo</span> — he'll bonk you if he catches you!</span>
+                </li>
+                <li className="flex items-start gap-2 text-xs sm:text-sm font-bold text-[#2B1B12]">
+                  <span className="mt-0.5 w-5 h-5 rounded-md bg-[#059669] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 border border-[#2B1B12]">3</span>
+                  <span>Grab power-ups like Turbo, Freeze, and Ghost to get an edge!</span>
+                </li>
+                <li className="flex items-start gap-2 text-xs sm:text-sm font-bold text-[#2B1B12]">
+                  <span className="mt-0.5 w-5 h-5 rounded-md bg-[#7C3AED] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 border border-[#2B1B12]">4</span>
+                  <span>Earn coins, unlock skins, and climb the ranks!</span>
+                </li>
+              </ul>
+              <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDismissNewbieTip?.();
+                    onOpenInfo('hug');
+                  }}
+                  className="ui-btn w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#244EC2] hover:bg-[#1D40A6] text-white font-display text-sm font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] cursor-pointer"
+                >
+                  <HelpCircle className="w-4 h-4" />
+                  <span>Full How to Play</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDismissNewbieTip?.()}
+                  className="ui-btn w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#FFFDF8] hover:bg-[#F3E5CA] text-[#2B1B12] font-display text-sm font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] cursor-pointer"
+                >
+                  <span>Got it!</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -296,11 +366,11 @@ export function MenuOverlay({
     accent: string;
     icon: typeof Heart;
   }> = [
-    { id: 'hug', title: 'Hug a Housemate', tag: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
-    { id: 'tag', title: 'Tag / Habulan', tag: 'All 18 Cast · AI Bots', accent: '#2563EB', icon: Flame },
-    { id: 'pasa_picha', title: "Domino's Pasa-Picha", tag: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
-    { id: 'dowee_donut', title: 'Dowee Donut Dama', tag: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
-  ];
+      { id: 'hug', title: 'Hug a Housemate', tag: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
+      { id: 'tag', title: 'Tag / Habulan', tag: 'All 18 Cast · AI Bots', accent: '#2563EB', icon: Flame },
+      { id: 'pasa_picha', title: "Domino's Pasa-Picha", tag: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
+      { id: 'dowee_donut', title: 'Dowee Donut Dama', tag: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
+    ];
 
   const modePreviewSrc: Record<SingleModeId, string> = {
     hug: previewHug,
@@ -352,11 +422,10 @@ export function MenuOverlay({
                 key={id}
                 type="button"
                 onClick={() => setSelectedMode(id)}
-                className={`w-full rounded-2xl border-2 px-2.5 py-2.5 text-left flex items-center gap-2 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_4px_0_#D92654]'
-                    : 'bg-[#FFF9EE] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#C9AF82]'
-                }`}
+                className={`w-full rounded-2xl border-2 px-2.5 py-2.5 text-left flex items-center gap-2 transition-all cursor-pointer ${active
+                  ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_4px_0_#D92654]'
+                  : 'bg-[#FFF9EE] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#C9AF82]'
+                  }`}
               >
                 <span
                   className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0"
@@ -369,9 +438,8 @@ export function MenuOverlay({
                     {title}
                   </div>
                   <div
-                    className={`text-[9.5px] font-bold truncate hidden sm:block ${
-                      active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
-                    }`}
+                    className={`text-[9.5px] font-bold truncate hidden sm:block ${active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
+                      }`}
                   >
                     {tag}
                   </div>
@@ -415,32 +483,29 @@ export function MenuOverlay({
                       key={id}
                       type="button"
                       onClick={() => onSelectDifficulty(id)}
-                      className={`rounded-2xl border-2 px-2.5 py-2.5 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
-                        active
-                          ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
-                          : 'bg-[#FFFDF8] hover:bg-[#F6E8CC] text-[#2B1B12] border-[#DEC498]'
-                      }`}
+                      className={`rounded-2xl border-2 px-2.5 py-2.5 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${active
+                        ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
+                        : 'bg-[#FFFDF8] hover:bg-[#F6E8CC] text-[#2B1B12] border-[#DEC498]'
+                        }`}
                     >
                       <span className="font-display text-sm sm:text-base font-bold leading-none">
                         {cfg.label}
                       </span>
                       <span
-                        className={`text-xs font-extrabold tabular-nums ${
-                          active ? 'text-[#FDE68A]' : 'text-[#9A4B16]'
-                        }`}
+                        className={`text-xs font-extrabold tabular-nums ${active ? 'text-[#FDE68A]' : 'text-[#9A4B16]'
+                          }`}
                       >
                         {formatDuration(cfg.durationSec)}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold tabular-nums ${
-                          rec.bestElapsedSec !== null
-                            ? active
-                              ? 'text-[#6EE7B7]'
-                              : 'text-[#059669]'
-                            : active
-                              ? 'text-[#D6C3A5]'
-                              : 'text-[#7A5B44]'
-                        }`}
+                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold tabular-nums ${rec.bestElapsedSec !== null
+                          ? active
+                            ? 'text-[#6EE7B7]'
+                            : 'text-[#059669]'
+                          : active
+                            ? 'text-[#D6C3A5]'
+                            : 'text-[#7A5B44]'
+                          }`}
                       >
                         {rec.bestElapsedSec !== null ? (
                           <>
@@ -475,11 +540,10 @@ export function MenuOverlay({
                           type="button"
                           onClick={() => onSelectHugAvatar(opt.id)}
                           title={opt.name}
-                          className={`w-10 h-10 sm:w-11 sm:h-11 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${
-                            active
-                              ? 'scale-110 ring-[3px] ring-[#D92654] ring-offset-2 ring-offset-[#F8EBD0]'
-                              : 'hover:scale-105 opacity-90 hover:opacity-100'
-                          }`}
+                          className={`w-10 h-10 sm:w-11 sm:h-11 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${active
+                            ? 'scale-110 ring-[3px] ring-[#D92654] ring-offset-2 ring-offset-[#F8EBD0]'
+                            : 'hover:scale-105 opacity-90 hover:opacity-100'
+                            }`}
                         >
                           <CastAvatar
                             characterId={opt.id}
@@ -550,18 +614,16 @@ export function MenuOverlay({
                   <button
                     type="button"
                     onClick={() => setTagRole('tag_runner')}
-                    className={`flex-1 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${
-                      tagRole === 'tag_runner' ? 'bg-[#059669] text-white border-[#2B1B12] shadow-[0_2px_0_#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                    }`}
+                    className={`flex-1 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${tagRole === 'tag_runner' ? 'bg-[#059669] text-white border-[#2B1B12] shadow-[0_2px_0_#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                      }`}
                   >
                     Runner
                   </button>
                   <button
                     type="button"
                     onClick={() => setTagRole('tag_chaser')}
-                    className={`flex-1 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${
-                      tagRole === 'tag_chaser' ? 'bg-[#DC2626] text-white border-[#2B1B12] shadow-[0_2px_0_#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                    }`}
+                    className={`flex-1 py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${tagRole === 'tag_chaser' ? 'bg-[#DC2626] text-white border-[#2B1B12] shadow-[0_2px_0_#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                      }`}
                   >
                     Taya
                   </button>
@@ -573,9 +635,8 @@ export function MenuOverlay({
                       key={sec}
                       type="button"
                       onClick={() => setTagDuration(sec)}
-                      className={`flex-1 py-1.5 rounded-xl border-2 text-[11px] font-extrabold cursor-pointer ${
-                        tagDuration === sec ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
-                      }`}
+                      className={`flex-1 py-1.5 rounded-xl border-2 text-[11px] font-extrabold cursor-pointer ${tagDuration === sec ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]' : 'bg-[#FFFDF8] border-[#DEC498]'
+                        }`}
                     >
                       {sec / 60}m
                     </button>
@@ -599,11 +660,10 @@ export function MenuOverlay({
                         type="button"
                         onClick={() => setTagChar(c.id)}
                         title={c.name}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${
-                          selected
-                            ? 'scale-110 ring-[3px] ring-[#2563EB] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(37,99,235,0.4)]'
-                            : 'hover:scale-105 opacity-90 hover:opacity-100'
-                        }`}
+                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                          ? 'scale-110 ring-[3px] ring-[#2563EB] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(37,99,235,0.4)]'
+                          : 'hover:scale-105 opacity-90 hover:opacity-100'
+                          }`}
                       >
                         <CastAvatar
                           characterId={c.id}
@@ -644,22 +704,20 @@ export function MenuOverlay({
                 <button
                   type="button"
                   onClick={() => setPpSide('b')}
-                  className={`py-2 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${
-                    ppSide === 'b'
-                      ? 'bg-[#2563EB] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
-                      : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
-                  }`}
+                  className={`py-2 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${ppSide === 'b'
+                    ? 'bg-[#2563EB] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
+                    }`}
                 >
                   Runners (Deliver Pizza)
                 </button>
                 <button
                   type="button"
                   onClick={() => setPpSide('a')}
-                  className={`py-2 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${
-                    ppSide === 'a'
-                      ? 'bg-[#DC2626] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
-                      : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
-                  }`}
+                  className={`py-2 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${ppSide === 'a'
+                    ? 'bg-[#DC2626] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
+                    }`}
                 >
                   Defenders (L1 / CTR / L2)
                 </button>
@@ -677,11 +735,10 @@ export function MenuOverlay({
                         key={sz}
                         type="button"
                         onClick={() => setPpRunnerSize(sz)}
-                        className={`py-1.5 rounded-lg border-2 text-[11px] font-extrabold cursor-pointer ${
-                          ppRunnerSize === sz
-                            ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
-                            : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
-                        }`}
+                        className={`py-1.5 rounded-lg border-2 text-[11px] font-extrabold cursor-pointer ${ppRunnerSize === sz
+                          ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
+                          : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
+                          }`}
                       >
                         {sz === 2 ? 'Duo (You + 1 AI)' : 'Trio (You + 2 AI)'}
                       </button>
@@ -706,11 +763,10 @@ export function MenuOverlay({
                         type="button"
                         onClick={() => setPpChar(c.id)}
                         title={c.name}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${
-                          selected
-                            ? 'scale-110 ring-[3px] ring-[#EA580C] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(234,88,12,0.4)]'
-                            : 'hover:scale-105 opacity-90 hover:opacity-100'
-                        }`}
+                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                          ? 'scale-110 ring-[3px] ring-[#EA580C] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(234,88,12,0.4)]'
+                          : 'hover:scale-105 opacity-90 hover:opacity-100'
+                          }`}
                       >
                         <CastAvatar
                           characterId={c.id}
@@ -750,22 +806,20 @@ export function MenuOverlay({
                 <button
                   type="button"
                   onClick={() => setDonutSide('a')}
-                  className={`py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${
-                    donutSide === 'a'
-                      ? 'bg-[#6B3A1E] text-[#FDE68A] border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
-                      : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
-                  }`}
+                  className={`py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${donutSide === 'a'
+                    ? 'bg-[#6B3A1E] text-[#FDE68A] border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
+                    }`}
                 >
                   Choco Donuts
                 </button>
                 <button
                   type="button"
                   onClick={() => setDonutSide('b')}
-                  className={`py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${
-                    donutSide === 'b'
-                      ? 'bg-[#DB2777] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
-                      : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
-                  }`}
+                  className={`py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer ${donutSide === 'b'
+                    ? 'bg-[#DB2777] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
+                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498]'
+                    }`}
                 >
                   Strawberry Donuts
                 </button>
@@ -787,11 +841,10 @@ export function MenuOverlay({
                         type="button"
                         onClick={() => setDonutChar(c.id)}
                         title={c.name}
-                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${
-                          selected
-                            ? 'scale-110 ring-[3px] ring-[#DB2777] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(219,39,119,0.4)]'
-                            : 'hover:scale-105 opacity-90 hover:opacity-100'
-                        }`}
+                        className={`w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                          ? 'scale-110 ring-[3px] ring-[#DB2777] ring-offset-2 ring-offset-[#F8EBD0] drop-shadow-[0_3px_6px_rgba(219,39,119,0.4)]'
+                          : 'hover:scale-105 opacity-90 hover:opacity-100'
+                          }`}
                       >
                         <CastAvatar
                           characterId={c.id}

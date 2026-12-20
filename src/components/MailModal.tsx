@@ -1,4 +1,4 @@
-import { Bell, CheckCircle2, Gift, Mail, Megaphone, Sparkles, X } from 'lucide-react';
+import { Bell, CheckCircle2, Gift, Mail, Megaphone, X } from 'lucide-react';
 
 export interface HouseMailItem {
   id: string;
@@ -7,16 +7,18 @@ export interface HouseMailItem {
   dateLabel: string;
   body: string;
   rewardHint?: string;
+  rewardCoins?: number;
 }
 
 export const HOUSE_ANNOUNCEMENT_MAILS: HouseMailItem[] = [
   {
-    id: 'kuya-future-rewards-info',
-    tag: 'Future Rewards',
-    title: "Kuya's Announcement Rewards & Drops",
-    dateLabel: 'House Mailbox',
-    body: 'Abangan dito sa Mail ang mga special PBB House announcements, seasonal Coins giveaways, at exclusive Housemate Skin drops mula kay Kuya!',
-    rewardHint: 'Future Announcement Rewards Ready',
+    id: 'multiplayer-server-unstable-notice',
+    tag: 'Heads-up',
+    title: 'Multiplayer Update',
+    dateLabel: 'Kuya Notice',
+    body: 'Hey guys! Our online multiplayer is acting up a bit right now, so you might want to play single-player for now while we fix it. Thanks for bearing with us—more updates soon!',
+    rewardHint: '5,000 Coins for returning players',
+    rewardCoins: 5000,
   },
   {
     id: 'kuya-welcome-update',
@@ -30,6 +32,7 @@ export const HOUSE_ANNOUNCEMENT_MAILS: HouseMailItem[] = [
 interface MailModalProps {
   open: boolean;
   readIds: string[];
+  claimedRewardIds?: string[];
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
   onClose: () => void;
@@ -38,6 +41,7 @@ interface MailModalProps {
 export function MailModal({
   open,
   readIds,
+  claimedRewardIds = [],
   onMarkAllRead,
   onMarkRead,
   onClose,
@@ -98,22 +102,6 @@ export function MailModal({
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
-          {/* Future Announcement Rewards Banner */}
-          <div className="rounded-2xl bg-gradient-to-r from-[#FEF3C7] via-[#FDE68A]/70 to-[#FFE4EC] border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_rgba(43,27,18,0.16)] p-3.5 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0">
-              <Gift className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A4B16]">
-                <Sparkles className="w-3.5 h-3.5 text-[#D97706]" />
-                <span>Announcement Rewards Inbox</span>
-              </div>
-              <p className="mt-0.5 text-xs sm:text-sm font-bold text-[#2B1B12] leading-snug">
-                Claimable Kuya rewards, bonus coins, and special event announcements will be delivered right here soon!
-              </p>
-            </div>
-          </div>
-
           {/* Mail Cards */}
           <div className="space-y-2.5">
             {HOUSE_ANNOUNCEMENT_MAILS.map((item) => {
@@ -123,20 +111,18 @@ export function MailModal({
                   key={item.id}
                   type="button"
                   onClick={() => onMarkRead(item.id)}
-                  className={`w-full text-left rounded-2xl border-[2.5px] p-3.5 transition-all cursor-pointer ${
-                    isRead
-                      ? 'bg-[#FFFDF8] border-[#DEC498] opacity-90'
-                      : 'bg-[#FFFBF0] border-[#2B1B12] shadow-[0_4px_0_rgba(43,27,18,0.14)]'
-                  }`}
+                  className={`w-full text-left rounded-2xl border-[2.5px] p-3.5 transition-all cursor-pointer ${isRead
+                    ? 'bg-[#FFFDF8] border-[#DEC498] opacity-90'
+                    : 'bg-[#FFFBF0] border-[#2B1B12] shadow-[0_4px_0_rgba(43,27,18,0.14)]'
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold uppercase tracking-wider ${
-                          item.rewardHint
-                            ? 'bg-[#FFE4EC] border-[#E83663] text-[#9F1239]'
-                            : 'bg-[#DBEAFE] border-[#244EC2] text-[#1E3A8A]'
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold uppercase tracking-wider ${item.rewardHint
+                          ? 'bg-[#FFE4EC] border-[#E83663] text-[#9F1239]'
+                          : 'bg-[#DBEAFE] border-[#244EC2] text-[#1E3A8A]'
+                          }`}
                       >
                         <Megaphone className="w-3 h-3" />
                         <span>{item.tag}</span>
@@ -166,12 +152,24 @@ export function MailModal({
                     {item.body}
                   </p>
 
-                  {item.rewardHint && (
+                  {item.rewardCoins ? (
+                    claimedRewardIds.includes(item.id) ? (
+                      <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#D1FAE5] border border-[#059669] text-[11px] font-extrabold text-[#065F46]">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+                        <span>{item.rewardHint ?? 'Reward'} — Claimed</span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] border border-[#D97706] text-[11px] font-extrabold text-[#92400E]">
+                        <Gift className="w-3.5 h-3.5 text-[#D97706]" />
+                        <span>Tap to claim {item.rewardHint ?? `${item.rewardCoins.toLocaleString()} coins`}</span>
+                      </div>
+                    )
+                  ) : item.rewardHint ? (
                     <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] border border-[#D97706] text-[11px] font-extrabold text-[#92400E]">
                       <Gift className="w-3.5 h-3.5 text-[#D97706]" />
                       <span>{item.rewardHint}</span>
                     </div>
-                  )}
+                  ) : null}
                 </button>
               );
             })}
