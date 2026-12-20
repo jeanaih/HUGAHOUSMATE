@@ -1177,6 +1177,23 @@ export function App() {
       };
       persistCareerStats(nextStats);
 
+      // Sync single-player stats to Firestore (if signed in)
+      const signedInUid = mpUserRef.current?.uid ?? null;
+      if (signedInUid) {
+        void recordMatchStatsToFirestore(signedInUid, {
+          coins: Math.max(0, coinsEarned),
+          totalHugs: huggedCount,
+          gehleeHugs: gehleeHugged ? 1 : 0,
+          wins: won ? 1 : 0,
+          matchesPlayed: 1,
+          bonksLanded: jeoHits,
+          tagsMade: 0,
+          pizzaDeliveries: 0,
+          donutCaptures: 0,
+          donutKings: 0,
+        }).catch(() => { });
+      }
+
       const newlyUnlockedBadges: AchievementTier[] = [];
       for (const track of ACHIEVEMENT_TRACKS) {
         const beforeVal = getTrackStatValue(prevStats, track);
