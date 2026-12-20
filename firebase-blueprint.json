@@ -102,6 +102,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "playerCode": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Optional short friend code (HH-XXXX-XXXX) derived from uid."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

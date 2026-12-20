@@ -23,6 +23,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type Firestore,
 } from 'firebase/firestore';
 import {
@@ -74,6 +75,7 @@ export interface CloudPlayerProfile {
   pizzaDeliveries: number;
   donutCaptures: number;
   donutKings: number;
+  playerCode?: string;
   equippedSkins?: Record<string, string>;
   customCharactersJson?: string;
   customCharacters?: CustomCharacterInventory;
@@ -287,12 +289,31 @@ function toCloudProfile(uid: string, data: Record<string, unknown>): CloudPlayer
       typeof data.donutKings === 'number' && Number.isFinite(data.donutKings)
         ? Math.max(0, Math.floor(data.donutKings))
         : 0,
+    playerCode:
+      typeof data.playerCode === 'string' && data.playerCode.length <= 16
+        ? data.playerCode
+        : undefined,
     customCharactersJson:
       typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
     customCharacters: parseCustomInventory(
       typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
     ),
   };
+}
+
+// Deterministic short friend code derived from the Firebase uid (HH-XXXX-XXXX).
+const PLAYER_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function generatePlayerCode(uid: string): string {
+  let hash = 0;
+  for (let i = 0; i < uid.length; i++) {
+    hash = (hash * 31 + uid.charCodeAt(i)) >>> 0;
+  }
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    hash = (hash * 1103515245 + 12345) >>> 0;
+    code += PLAYER_CODE_ALPHABET[hash % PLAYER_CODE_ALPHABET.length];
+  }
+  return `HH-${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
 export async function ensureCloudPlayerProfile(
@@ -365,6 +386,7 @@ export async function ensureCloudPlayerProfile(
         pizzaDeliveries: Math.max(0, Math.floor(localFallback.pizzaDeliveries || 0)),
         donutCaptures: Math.max(0, Math.floor(localFallback.donutCaptures || 0)),
         donutKings: Math.max(0, Math.floor(localFallback.donutKings || 0)),
+        playerCode: generatePlayerCode(user.uid),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -373,6 +395,7 @@ export async function ensureCloudPlayerProfile(
     }
 
     const existing = toCloudProfile(user.uid, profileSnap.data() as Record<string, unknown>);
+    const rawProfileData = profileSnap.data() as Record<string, unknown>;
     const statKeys = [
       'coins',
       'totalHugs',
@@ -407,12 +430,22 @@ export async function ensureCloudPlayerProfile(
 
     const localCustomJson = customInventoryToJson(localFallback.customInventory);
     const needsCustomChars = !existing.customCharactersJson && Boolean(localCustomJson);
+    const needsPlayerCode = !existing.playerCode;
+    // Backfill stat fields missing from legacy docs — Firestore rules require
+    // all schema fields present on every write, so absent keys would fail.
+    const missingStatKeys = statKeys.filter((key) => rawProfileData[key] === undefined);
 
-    if (!statsChanged && !needsCustomChars) {
+    if (!statsChanged && !needsCustomChars && !needsPlayerCode && missingStatKeys.length === 0) {
       return existing;
     }
 
     const updateBody: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    for (const key of missingStatKeys) {
+      updateBody[key] = mergedStats[key] ?? 0;
+    }
+    if (needsPlayerCode) {
+      updateBody.playerCode = generatePlayerCode(user.uid);
+    }
     if (statsChanged) {
       for (const key of statKeys) {
         if (mergedStats[key] !== existing[key]) updateBody[key] = mergedStats[key];
@@ -580,4 +613,105 @@ export async function fetchGlobalLeaderboard(
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Mail broadcasts + per-user claims
+// ---------------------------------------------------------------------------
+
+export interface MailBroadcast {
+  id: string;
+  title: string;
+  body: string;
+  tag: string;
+  rewardCoins: number;
+  createdAtMs: number;
+}
+
+export async function fetchMailBroadcasts(): Promise<MailBroadcast[]> {
+  const path = 'mailBroadcasts';
+  try {
+    const q = query(collection(db, 'mailBroadcasts'), orderBy('createdAt', 'desc'), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const ts = data.createdAt as { toMillis?: () => number } | undefined;
+      return {
+        id: d.id,
+        title: typeof data.title === 'string' ? data.title.slice(0, 80) : 'Mail',
+        body: typeof data.body === 'string' ? data.body.slice(0, 2000) : '',
+        tag: typeof data.tag === 'string' ? data.tag.slice(0, 24) : 'Kuya',
+        rewardCoins:
+          typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
+            ? Math.max(0, Math.floor(data.rewardCoins))
+            : 0,
+        createdAtMs: ts?.toMillis?.() ?? 0,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchClaimedMailIds(uid: string): Promise<string[]> {
+  const path = `mailClaims (uid=${uid})`;
+  try {
+    const q = query(
+      collection(db, 'mailClaims'),
+      where('uid', '==', uid),
+      limit(200),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => (d.data() as { mailId?: unknown }).mailId)
+      .filter((id): id is string => typeof id === 'string');
+  } catch (error) {
+    // Missing index / permission issues shouldn't break mail — return empty.
+    console.warn('fetchClaimedMailIds failed:', error);
+    return [];
+  }
+}
+
+/**
+ * Claim a broadcast mail reward once per user.
+ * Writes an idempotent mailClaims receipt, then increments cloud coins.
+ * Returns true if the reward was granted by THIS call.
+ */
+export async function claimBroadcastMailReward(
+  uid: string,
+  mailId: string,
+  coins: number,
+): Promise<boolean> {
+  const safeCoins = Math.max(0, Math.floor(coins));
+  if (safeCoins <= 0) return false;
+
+  // 1. Idempotency check — already claimed?
+  const existingQ = query(
+    collection(db, 'mailClaims'),
+    where('uid', '==', uid),
+    where('mailId', '==', mailId),
+    limit(1),
+  );
+  const existing = await getDocs(existingQ);
+  if (!existing.empty) return false;
+
+  // 2. Write the claim receipt first (create-only per rules).
+  await addDoc(collection(db, 'mailClaims'), {
+    uid,
+    mailId,
+    claimedAt: serverTimestamp(),
+  });
+
+  // 3. Credit coins on the public profile (rules allow owner coin updates).
+  //    Claim receipt already exists — don't fail the claim if the profile doc
+  //    is missing/mid-creation; the coin delta is best-effort here.
+  try {
+    await updateDoc(doc(db, 'playerProfiles', uid), {
+      coins: increment(safeCoins),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.warn('claimBroadcastMailReward: coin credit failed:', error);
+  }
+  return true;
 }

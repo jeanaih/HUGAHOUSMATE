@@ -81,6 +81,7 @@ service cloud.firestore {
         && (!('pizzaDeliveries' in data) || isNonNegInt(data.pizzaDeliveries))
         && (!('donutCaptures' in data) || isNonNegInt(data.donutCaptures))
         && (!('donutKings' in data) || isNonNegInt(data.donutKings))
+        && (!('playerCode' in data) || (data.playerCode is string && data.playerCode.size() <= 16))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -132,6 +133,7 @@ service cloud.firestore {
           'pizzaDeliveries',
           'donutCaptures',
           'donutKings',
+          'playerCode',
           'updatedAt'
         ]);
       allow delete: if false;
@@ -150,7 +152,31 @@ service cloud.firestore {
         && request.resource.data.message.size() >= 1
         && request.resource.data.message.size() <= 500
         && request.resource.data.createdAt == request.time;
-      allow read, update, delete: if false;
+      allow read: if isAuthenticated()
+        && request.auth.token.email == 'jeanaih016@gmail.com';
+      allow update, delete: if false;
+    }
+
+    // Admin-sent broadcast mails — anyone signed in can read; only admin email can write
+    match /mailBroadcasts/{id} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated()
+        && request.auth.token.email == 'jeanaih016@gmail.com';
+    }
+
+    // Per-user mail claim receipts — owner writes once, owner/admin reads
+    match /mailClaims/{id} {
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['uid', 'mailId', 'claimedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.mailId is string
+        && request.resource.data.mailId.size() >= 1
+        && request.resource.data.mailId.size() <= 64
+        && request.resource.data.claimedAt == request.time;
+      allow read: if isAuthenticated()
+        && (resource.data.uid == request.auth.uid
+            || request.auth.token.email == 'jeanaih016@gmail.com');
+      allow update, delete: if false;
     }
 
     // Explicit catch-all default deny

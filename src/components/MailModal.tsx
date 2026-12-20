@@ -33,8 +33,10 @@ interface MailModalProps {
   open: boolean;
   readIds: string[];
   claimedRewardIds?: string[];
+  items?: HouseMailItem[];
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
+  onClaimItem?: (item: HouseMailItem) => void;
   onClose: () => void;
 }
 
@@ -42,13 +44,15 @@ export function MailModal({
   open,
   readIds,
   claimedRewardIds = [],
+  items = HOUSE_ANNOUNCEMENT_MAILS,
   onMarkAllRead,
   onMarkRead,
+  onClaimItem,
   onClose,
 }: MailModalProps) {
   if (!open) return null;
 
-  const unreadCount = HOUSE_ANNOUNCEMENT_MAILS.filter((m) => !readIds.includes(m.id)).length;
+  const unreadCount = items.filter((m) => !readIds.includes(m.id)).length;
 
   return (
     <div
@@ -104,7 +108,7 @@ export function MailModal({
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
           {/* Mail Cards */}
           <div className="space-y-2.5">
-            {HOUSE_ANNOUNCEMENT_MAILS.map((item) => {
+            {items.map((item) => {
               const isRead = readIds.includes(item.id);
               return (
                 <button
@@ -158,6 +162,18 @@ export function MailModal({
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
                         <span>{item.rewardHint ?? 'Reward'} — Claimed</span>
                       </div>
+                    ) : onClaimItem ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onClaimItem(item);
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#D97706] text-[11px] font-extrabold text-[#92400E] cursor-pointer"
+                      >
+                        <Gift className="w-3.5 h-3.5 text-[#D97706]" />
+                        <span>Tap to claim {item.rewardHint ?? `${item.rewardCoins.toLocaleString()} coins`}</span>
+                      </button>
                     ) : (
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FEF3C7] border border-[#D97706] text-[11px] font-extrabold text-[#92400E]">
                         <Gift className="w-3.5 h-3.5 text-[#D97706]" />

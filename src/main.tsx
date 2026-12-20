@@ -1,4 +1,5 @@
 import './index.css';
+import { Analytics } from '@vercel/analytics/react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
@@ -87,7 +88,7 @@ if (import.meta.env.PROD) {
         }
       }
     })
-    .catch(() => {});
+    .catch(() => { });
 }
 
 const rootEl = document.getElementById('root');
@@ -96,6 +97,7 @@ if (rootEl) {
     createRoot(rootEl).render(
       <ErrorBoundary>
         <App />
+        <Analytics />
       </ErrorBoundary>,
     );
   } catch (err) {

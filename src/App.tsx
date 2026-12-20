@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import {
   enterFullscreenLandscape,
@@ -15,7 +15,7 @@ import {
   type ShopCharacterTab,
   type TouchControlsMode,
 } from './components/IntroScreens';
-import { HOUSE_ANNOUNCEMENT_MAILS, MailModal } from './components/MailModal';
+import { HOUSE_ANNOUNCEMENT_MAILS, MailModal, type HouseMailItem } from './components/MailModal';
 import { MenuOverlay, type MenuView } from './components/MenuOverlay';
 import { MiniGameOverlay } from './components/MiniGameOverlay';
 import { MultiplayerGameOverlay } from './components/MultiplayerGameOverlay';
@@ -102,7 +102,11 @@ import type {
   SkinInventory,
 } from './game/types';
 import {
+  claimBroadcastMailReward,
   ensureCloudPlayerProfile,
+  fetchClaimedMailIds,
+  fetchCloudPlayerProfile,
+  fetchMailBroadcasts,
   recordMatchStatsToFirestore,
   signInWithGooglePopup,
   signOutFirebase,
@@ -473,6 +477,8 @@ export function App() {
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [readMailIds, setReadMailIds] = useState<string[]>(() => loadReadMailIds());
   const [claimedMailRewardIds, setClaimedMailRewardIds] = useState<string[]>(() => loadClaimedMailRewardIds());
+  const [broadcastMailItems, setBroadcastMailItems] = useState<HouseMailItem[]>([]);
+  const [claimedBroadcastIds, setClaimedBroadcastIds] = useState<string[]>([]);
   const [showSingleMiniModal, setShowSingleMiniModal] = useState<boolean>(false);
   const [singleMiniInitialMode, setSingleMiniInitialMode] = useState<LocalMiniGameMode>('pasa_picha');
   const [singleMiniSnapshot, setSingleMiniSnapshot] = useState<MultiplayerSnapshot | null>(null);
@@ -684,6 +690,79 @@ export function App() {
     setClaimedMailRewardIds(nextClaimed);
     sound.playPickup();
   }, []);
+
+  // Load admin-sent broadcast mails + this user's claim receipts (signed-in only)
+  useEffect(() => {
+    const uid = mpUser?.uid;
+    if (!uid) {
+      setBroadcastMailItems([]);
+      setClaimedBroadcastIds([]);
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([fetchMailBroadcasts(), fetchClaimedMailIds(uid)])
+      .then(([broadcasts, claimedIds]) => {
+        if (cancelled) return;
+        setBroadcastMailItems(
+          broadcasts.map((b) => ({
+            id: `bc-${b.id}`,
+            tag: b.tag || 'Kuya',
+            title: b.title,
+            dateLabel: b.createdAtMs
+              ? new Date(b.createdAtMs).toLocaleDateString()
+              : 'Mail',
+            body: b.body,
+            rewardHint: b.rewardCoins > 0 ? `${b.rewardCoins.toLocaleString()} Coins` : undefined,
+            rewardCoins: b.rewardCoins,
+          })),
+        );
+        setClaimedBroadcastIds(claimedIds.map((id) => `bc-${id}`));
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [mpUser?.uid]);
+
+  const allMailItems = useMemo(
+    () => [...broadcastMailItems, ...HOUSE_ANNOUNCEMENT_MAILS],
+    [broadcastMailItems],
+  );
+
+  const claimMailItem = useCallback(
+    (item: HouseMailItem) => {
+      sound.playClick();
+      if (!item.id.startsWith('bc-')) {
+        claimMailReward(item.id);
+        return;
+      }
+      const uid = mpUserRef.current?.uid;
+      const coins = item.rewardCoins ?? 0;
+      if (!uid || coins <= 0) return;
+      const docId = item.id.slice(3);
+      void claimBroadcastMailReward(uid, docId, coins)
+        .then(async (granted) => {
+          if (!granted) return;
+          const prev = playerProfileRef.current;
+          const next: PlayerProfile = { ...prev, coins: prev.coins + coins };
+          playerProfileRef.current = next;
+          setPlayerProfile(next);
+          savePlayerProfile(next);
+          setClaimedBroadcastIds((prevIds) =>
+            prevIds.includes(item.id) ? prevIds : [...prevIds, item.id],
+          );
+          sound.playPickup();
+          try {
+            const prof = await fetchCloudPlayerProfile(uid);
+            if (prof) setCloudProfile(prof);
+          } catch {
+            // ignore
+          }
+        })
+        .catch(() => { });
+    },
+    [claimMailReward],
+  );
 
   const handleEquipSkin = useCallback((housemateId: string, skinId: string | null) => {
     const currentInv = skinInventoryRef.current;
@@ -2081,7 +2160,7 @@ export function App() {
             customCharacters={customInventory.characters}
             hugAvatarId={hugAvatarId}
             unreadMailCount={
-              HOUSE_ANNOUNCEMENT_MAILS.filter((m) => !readMailIds.includes(m.id)).length
+              allMailItems.filter((m) => !readMailIds.includes(m.id)).length
             }
             showNewbieInfoTip={showNewbieInfoTip}
             onDismissNewbieTip={() => {
@@ -2247,7 +2326,9 @@ export function App() {
         <MailModal
           open={showMail}
           readIds={readMailIds}
-          claimedRewardIds={claimedMailRewardIds}
+          claimedRewardIds={[...claimedMailRewardIds, ...claimedBroadcastIds]}
+          items={allMailItems}
+          onClaimItem={claimMailItem}
           onMarkRead={(id) => {
             sound.playClick();
             claimMailReward(id);
@@ -2260,10 +2341,10 @@ export function App() {
           }}
           onMarkAllRead={() => {
             sound.playClick();
-            for (const m of HOUSE_ANNOUNCEMENT_MAILS) {
+            for (const m of allMailItems) {
               claimMailReward(m.id);
             }
-            const allIds = HOUSE_ANNOUNCEMENT_MAILS.map((m) => m.id);
+            const allIds = allMailItems.map((m) => m.id);
             setReadMailIds(allIds);
             saveReadMailIds(allIds);
           }}

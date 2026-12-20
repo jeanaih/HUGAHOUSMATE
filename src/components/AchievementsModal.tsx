@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Copy,
   Gamepad2,
   Globe,
   Heart,
@@ -431,6 +432,23 @@ export function AchievementsModal({
                         <h3 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#2B1B12] leading-tight truncate">
                           {displayName}
                         </h3>
+
+                        {cloudProfile?.playerCode && (
+                          <button
+                            type="button"
+                            title="Copy Player Code"
+                            onClick={() => {
+                              void navigator.clipboard
+                                ?.writeText(cloudProfile.playerCode ?? '')
+                                .then(() => sound.playClick())
+                                .catch(() => { });
+                            }}
+                            className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#2B1B12] text-[#FDE68A] border border-[#FDE68A]/50 text-[11px] font-extrabold tracking-wider cursor-pointer hover:bg-[#3d2a1c]"
+                          >
+                            <span>{cloudProfile.playerCode}</span>
+                            <Copy className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
 
                       <button

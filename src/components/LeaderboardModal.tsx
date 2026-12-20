@@ -189,72 +189,78 @@ export function LeaderboardModal({
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   onClick={() => setLbMetric('wins')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'wins'
+                  title="Wins"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'wins'
                     ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Trophy className="w-3.5 h-3.5" />
+                  <Trophy className="w-3 h-3" />
                   <span>Wins</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLbMetric('totalHugs')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'totalHugs'
+                  title="Most Hugs"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'totalHugs'
                     ? 'bg-[#D92654] text-white border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Heart className="w-3.5 h-3.5" />
-                  <span>Most Hugs</span>
+                  <Heart className="w-3 h-3" />
+                  <span>Hugs</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLbMetric('gehleeHugs')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'gehleeHugs'
+                  title="Gehlee Hugs"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'gehleeHugs'
                     ? 'bg-[#D97706] text-white border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Gehlee Hugs</span>
+                  <Sparkles className="w-3 h-3" />
+                  <span>Gehlee</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLbMetric('pizzaDeliveries')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'pizzaDeliveries'
+                  title="Pizza Deliveries"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'pizzaDeliveries'
                     ? 'bg-[#EA580C] text-white border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Pizza className="w-3.5 h-3.5" />
+                  <Pizza className="w-3 h-3" />
                   <span>Pizza</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLbMetric('donutCaptures')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'donutCaptures'
+                  title="Donut Captures"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'donutCaptures'
                     ? 'bg-[#EC4899] text-white border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Donut className="w-3.5 h-3.5" />
-                  <span>Donuts</span>
+                  <Donut className="w-3 h-3" />
+                  <span>Donut</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLbMetric('bonksLanded')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-bold border-2 cursor-pointer ${lbMetric === 'bonksLanded'
+                  title="Jeo Bonks"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-display text-[10px] sm:text-[11px] font-bold border-2 cursor-pointer whitespace-nowrap ${lbMetric === 'bonksLanded'
                     ? 'bg-[#7C3AED] text-white border-[#2B1B12]'
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
                     }`}
                 >
-                  <Hand className="w-3.5 h-3.5" />
-                  <span>Jeo Bonks</span>
+                  <Hand className="w-3 h-3" />
+                  <span>Bonks</span>
                 </button>
               </div>
 
