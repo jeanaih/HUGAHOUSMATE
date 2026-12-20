@@ -16,7 +16,6 @@ import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 import { RankTierIcon } from './RankBadgeCard';
 
 type LeaderboardMetric = 'wins' | 'totalHugs' | 'gehleeHugs';
-type LeaderboardSource = 'global' | 'live';
 
 interface LeaderboardModalProps {
   open: boolean;
@@ -31,13 +30,6 @@ interface LeaderboardModalProps {
   onClose: () => void;
   onOpenProfile?: () => void;
   onGoogleSignIn: () => void;
-}
-
-function getServerUrl(): string {
-  const configuredUrl = (
-    import.meta.env.VITE_MULTIPLAYER_SERVER_URL as string | undefined
-  )?.trim();
-  return configuredUrl ? configuredUrl.replace(/\/+$/, '') : window.location.origin;
 }
 
 export function LeaderboardModal({
@@ -55,68 +47,22 @@ export function LeaderboardModal({
   onGoogleSignIn,
 }: LeaderboardModalProps) {
   const [lbMetric, setLbMetric] = useState<LeaderboardMetric>('wins');
-  const [lbSource, setLbSource] = useState<LeaderboardSource>(() => (user ? 'global' : 'live'));
   const [leaderboard, setLeaderboard] = useState<CloudPlayerProfile[]>([]);
   const [lbLoading, setLbLoading] = useState<boolean>(false);
   const [inspectedProfile, setInspectedProfile] = useState<CloudPlayerProfile | null>(null);
 
   const playableCast = buildPlayableCastList(customCharacters);
 
-  useEffect(() => {
-    if (user && lbSource === 'live') {
-      setLbSource('global');
-    } else if (!user && lbSource === 'global') {
-      setLbSource('live');
-    }
-  }, [user, lbSource]);
-
   const loadLeaderboard = useCallback(
-    async (
-      metric: LeaderboardMetric,
-      source: LeaderboardSource = user ? 'global' : 'live',
-      forceRefresh = false,
-    ) => {
+    async (metric: LeaderboardMetric, forceRefresh = false) => {
+      if (!user) {
+        setLeaderboard([]);
+        return;
+      }
       setLbLoading(true);
       try {
-        if (source === 'global' && user) {
-          const rows = await fetchGlobalLeaderboard(metric, 50, forceRefresh);
-          setLeaderboard(rows);
-        } else {
-          const res = await fetch(
-            `${getServerUrl()}/api/leaderboard?metric=${encodeURIComponent(metric)}&limit=50`,
-            { cache: 'no-store' },
-          );
-          if (!res.ok) throw new Error('Leaderboard unavailable');
-          const data = (await res.json()) as {
-            rows?: Array<{
-              uid: string;
-              displayName: string;
-              favoriteCharacter: string;
-              equippedSkins?: Record<string, string>;
-              wins: number;
-              totalHugs: number;
-              gehleeHugs: number;
-              matchesPlayed: number;
-              tagsMade: number;
-              bonksLanded: number;
-            }>;
-          };
-          const mapped: CloudPlayerProfile[] = (data.rows ?? []).map((r) => ({
-            uid: r.uid,
-            displayName: r.displayName,
-            favoriteCharacter: r.favoriteCharacter,
-            equippedSkinsJson: JSON.stringify(r.equippedSkins ?? {}),
-            equippedSkins: r.equippedSkins ?? {},
-            coins: 0,
-            totalHugs: r.totalHugs,
-            gehleeHugs: r.gehleeHugs,
-            wins: r.wins,
-            matchesPlayed: r.matchesPlayed,
-            bonksLanded: r.bonksLanded,
-            tagsMade: r.tagsMade,
-          }));
-          setLeaderboard(mapped);
-        }
+        const rows = await fetchGlobalLeaderboard(metric, 50, forceRefresh);
+        setLeaderboard(rows);
       } catch {
         setLeaderboard([]);
       } finally {
@@ -127,14 +73,15 @@ export function LeaderboardModal({
   );
 
   useEffect(() => {
-    if (open) {
-      void loadLeaderboard(lbMetric, user ? lbSource : 'live');
+    if (open && user) {
+      void loadLeaderboard(lbMetric);
+    } else if (open) {
+      setLeaderboard([]);
     }
-  }, [open, user, lbMetric, lbSource, loadLeaderboard]);
+  }, [open, user, lbMetric, loadLeaderboard]);
 
   if (!open) return null;
 
-  const effectiveSource: LeaderboardSource = user ? lbSource : 'live';
   const callerUid = user?.uid || localUid;
   const callerIdx = leaderboard.findIndex((r) => r.uid === callerUid);
   const callerRankLabel = callerIdx >= 0 ? `#${callerIdx + 1}` : 'Top 50+';
@@ -180,19 +127,32 @@ export function LeaderboardModal({
                 Top 50 Leaderboard
               </h2>
               <p className="text-[11px] font-bold text-[#6E513E]">
-                {effectiveSource === 'global' ? 'Global Housemate Ranks' : 'Live Server Standings'}
+                Top 50 Global Housemate Ranks
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Leaderboard"
-            className="w-9 h-9 rounded-full bg-[#FFFDF8] hover:bg-[#FEE2E2] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4 stroke-[2.5]" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                aria-label="Edit Profile"
+                title="Edit Profile"
+                className="w-9 h-9 rounded-full bg-[#FFFDF8] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Leaderboard"
+              className="w-9 h-9 rounded-full bg-[#FFFDF8] hover:bg-[#FEE2E2] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+            >
+              <X className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -236,38 +196,12 @@ export function LeaderboardModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {user && (
-                  <div className="inline-flex rounded-xl border-2 border-[#D7BD8E] bg-[#FFFDF8] p-0.5 text-[11px] font-extrabold">
-                    <button
-                      type="button"
-                      onClick={() => setLbSource('global')}
-                      className={`px-2.5 py-1 rounded-lg cursor-pointer ${effectiveSource === 'global'
-                        ? 'bg-[#2B1B12] text-[#FDE68A]'
-                        : 'text-[#6E513E]'
-                        }`}
-                    >
-                      Top 50 Global
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLbSource('live')}
-                      className={`px-2.5 py-1 rounded-lg cursor-pointer ${effectiveSource === 'live'
-                        ? 'bg-[#244EC2] text-white'
-                        : 'text-[#6E513E]'
-                        }`}
-                    >
-                      Live Server
-                    </button>
-                  </div>
-                )}
-                {!user && (
-                  <span className="px-2.5 py-1 rounded-full bg-[#DBEAFE] border border-[#3B82F6] text-[10.5px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
-                    Live Standings · Top 50
-                  </span>
-                )}
+                <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[10.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                  Top 50 Global
+                </span>
                 <button
                   type="button"
-                  onClick={() => void loadLeaderboard(lbMetric, effectiveSource, true)}
+                  onClick={() => void loadLeaderboard(lbMetric, true)}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F3E5CA] border-2 border-[#2B1B12] text-xs font-extrabold cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${lbLoading ? 'animate-spin' : ''}`} />
@@ -295,15 +229,15 @@ export function LeaderboardModal({
 
             {lbLoading ? (
               <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                {effectiveSource === 'global'
-                  ? 'Loading Top 50 Global Housemates...'
-                  : 'Loading Live Server Standings...'}
+                Loading Top 50 Global Housemates...
+              </div>
+            ) : !user ? (
+              <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
+                Sign in with Google to view the Top 50 Global Leaderboard!
               </div>
             ) : leaderboard.length === 0 ? (
               <div className="py-10 text-center text-sm font-bold text-[#6E513E]">
-                {effectiveSource === 'global'
-                  ? 'No leaderboard records yet. Play a match to claim #1 in the Top 50!'
-                  : 'No completed live matches on this server yet. Start a round to appear here!'}
+                No leaderboard records yet. Play a match to claim #1 in the Top 50!
               </div>
             ) : (
               <div className="max-h-[44vh] overflow-y-auto pr-1 space-y-1.5">
@@ -419,17 +353,6 @@ export function LeaderboardModal({
                   </div>
                 </div>
               </div>
-
-              {onOpenProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#FEF3C7] text-[#2B1B12] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-xs font-extrabold cursor-pointer shrink-0"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit Profile</span>
-                </button>
-              )}
             </div>
           </div>
         </div>
