@@ -4,6 +4,7 @@ import {
   Gamepad2,
   HelpCircle,
   Heart,
+  HeartHandshake,
   Mail,
   Palette,
   Pizza,
@@ -36,6 +37,8 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { RankTierIcon } from './RankBadgeCard';
 
 const TIKTOK_URL = 'https://www.tiktok.com/@urcreep';
+const DONATION_PHONE = '09632596261';
+const DONATION_QR_SRC = '/assets/GCash-MyQR-20122026104446.PNG.jpg';
 
 function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -122,6 +125,9 @@ export function MenuOverlay({
   // Individual Dowee Donut Dama setup state
   const [donutSide, setDonutSide] = useState<'a' | 'b'>('a'); // a = Choco, b = Strawberry
   const [donutChar, setDonutChar] = useState<string>('mikee');
+
+  const [showDonation, setShowDonation] = useState<boolean>(false);
+  const [donationCopied, setDonationCopied] = useState<boolean>(false);
 
   const playableCast = buildPlayableCastList(customCharacters);
   const claimableCount = getClaimableTiers(careerStats).length;
@@ -286,6 +292,15 @@ export function MenuOverlay({
           >
             <HelpCircle className={`w-7 h-7 ${showNewbieInfoTip ? 'animate-pulse' : ''}`} />
           </button>
+          <button
+            type="button"
+            onClick={() => setShowDonation(true)}
+            aria-label="Support the dev"
+            title="Support the dev"
+            className="ui-btn cursor-pointer bg-transparent border-none p-0 text-[#059669] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
+          >
+            <HeartHandshake className="w-6 h-6" />
+          </button>
           <a
             href={TIKTOK_URL}
             target="_blank"
@@ -297,6 +312,68 @@ export function MenuOverlay({
             <TikTokIcon className="w-6 h-6" />
           </a>
         </div>
+
+        {/* Donation / GCash QR Modal */}
+        {showDonation && (
+          <div
+            className="absolute inset-0 z-40 flex items-center justify-center bg-[#18110C]/70 backdrop-blur-[3px] p-4 animate-backdrop-in"
+            onClick={() => setShowDonation(false)}
+          >
+            <div
+              className="w-full max-w-xs rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.5)] overflow-hidden animate-pop-in"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* QR image as the modal's main body */}
+              <div className="relative bg-white">
+                <img
+                  src={DONATION_QR_SRC}
+                  alt="GCash QR Code"
+                  className="w-full h-64 sm:h-72 object-contain"
+                />
+                <div className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#059669] text-white text-[10px] font-extrabold border border-[#2B1B12]">
+                  <HeartHandshake className="w-3 h-3" />
+                  <span>GCash</span>
+                </div>
+              </div>
+
+              <div className="p-4 text-center">
+                <h2 className="font-display text-xl font-bold text-[#2B1B12] leading-tight">
+                  Support the Dev! 💚
+                </h2>
+                <p className="mt-1 text-xs font-bold text-[#5A3F2D] leading-relaxed">
+                  Scan the QR or send via GCash. Salamat sa suporta!
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(DONATION_PHONE)
+                      .then(() => {
+                        setDonationCopied(true);
+                        window.setTimeout(() => setDonationCopied(false), 1600);
+                      })
+                      .catch(() => { });
+                  }}
+                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                >
+                  <span className="tabular-nums">{DONATION_PHONE}</span>
+                  <span className="text-[11px] font-extrabold opacity-90">
+                    {donationCopied ? '✓ Copied!' : 'Tap to copy'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDonation(false)}
+                  className="mt-2.5 w-full px-4 py-2 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] font-display text-sm font-bold border-2 border-[#2B1B12] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* New Player Welcome / How-to-Play Modal */}
         {showNewbieInfoTip && (
