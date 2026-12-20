@@ -20,6 +20,7 @@ import { MenuOverlay, type MenuView } from './components/MenuOverlay';
 import { MiniGameOverlay } from './components/MiniGameOverlay';
 import { MultiplayerGameOverlay } from './components/MultiplayerGameOverlay';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { Analytics } from '@vercel/analytics/react';
 import { PauseOverlay, ResultOverlay } from './components/ResultOverlay';
 import { TouchControls } from './components/TouchControls';
 
@@ -2440,6 +2441,7 @@ export function App() {
         </Suspense>
 
         <OfflineIndicator />
+        <Analytics />
       </main>
     </div>
   );
