@@ -1062,7 +1062,9 @@ export function App() {
         gehleeHugs: me.gehleeHugs,
         wins: me.won ? 1 : 0,
         matchesPlayed: 1,
-        bonksLanded: me.bonks,
+        // In donut mode `bonks` carries dama-king promotions, not Jeo bonks —
+        // keep those out of the Jeo Bonks leaderboard metric.
+        bonksLanded: res.mode === 'dowee_donut' ? 0 : me.bonks,
         tagsMade: me.tags,
         pizzaDeliveries: res.mode === 'pasa_picha' ? me.hugs : 0,
         donutCaptures: res.mode === 'dowee_donut' ? me.tags : 0,

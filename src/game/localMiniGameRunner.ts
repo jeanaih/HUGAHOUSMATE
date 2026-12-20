@@ -120,6 +120,7 @@ export class LocalMiniGameRunner {
   private donutAiTimer = 0;
   private selectedDonutId: string | null = null;
   private donutManualFlip: boolean | null = null;
+  private donutKingsCount = 0;
 
   private keys = new Set<string>();
   private joyX = 0;
@@ -139,6 +140,7 @@ export class LocalMiniGameRunner {
     this.status = 'playing';
     this.selectedDonutId = null;
     this.donutManualFlip = null;
+    this.donutKingsCount = 0;
     this.burstSeq = 1;
     this.worldTime = 0;
     this.uiSyncAcc = 0;
@@ -591,7 +593,7 @@ export class LocalMiniGameRunner {
           ? this.pasaPicha?.units.find((u) => u.controllerUid === LOCAL_UID)?.deliveries ?? 0
           : 0,
       gehleeHugs: 0,
-      bonks: 0,
+      bonks: mode === 'dowee_donut' ? this.donutKingsCount : 0,
       tags:
         mode === 'pasa_picha'
           ? this.pasaPicha?.defendersScore ?? 0
@@ -1057,6 +1059,8 @@ export class LocalMiniGameRunner {
     if (res.promoted) {
       if (activeTeam === 'choco') dd.chocoScore += 2;
       else dd.strawberryScore += 2;
+      // "Dama King" promotion by the local player counts as a donut king (bonk stat)
+      if (dd.activePlayerUid === LOCAL_UID) this.donutKingsCount += 1;
     }
     dd.lastMove = {
       pieceId: move.pieceId,
