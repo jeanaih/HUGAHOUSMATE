@@ -184,9 +184,6 @@ export function MenuOverlay({
             <p className="mt-1 sm:mt-1.5 font-display text-sm sm:text-lg font-bold text-[#5A3F2D]">
               Hi, <span className="text-[#2B1B12]">{playerName}</span>!
             </p>
-            <p className="mt-1 sm:mt-2 text-[10px] sm:text-xs font-bold text-[#6E513E] px-2">
-              💡 Tap to fullscreen • Open in Chrome for better experience
-            </p>
           </div>
 
           {/* Full-Body 18-Cast Group Photo (No circles, no names, Jeo beside Gehlee, Primo beside Victoria) */}
