@@ -323,15 +323,15 @@ export function MenuOverlay({
             onClick={() => setShowDonation(false)}
           >
             <div
-              className="w-full max-w-xs rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.5)] overflow-hidden animate-pop-in"
+              className="w-full max-w-xs max-h-[calc(100dvh-1.5rem)] rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.5)] overflow-y-auto animate-pop-in flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               {/* QR image as the modal's main body */}
-              <div className="relative bg-white">
+              <div className="relative bg-white shrink-0">
                 <img
                   src={DONATION_QR_SRC}
                   alt="GCash QR Code"
-                  className="w-full h-64 sm:h-72 object-contain"
+                  className="w-full h-[clamp(12rem,48dvh,24rem)] object-contain"
                 />
                 <div className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#059669] text-white text-[10px] font-extrabold border border-[#2B1B12]">
                   <HeartHandshake className="w-3 h-3" />
