@@ -15,6 +15,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../game/config';
@@ -193,6 +194,18 @@ export function MultiplayerGameOverlay({
       : null;
   const nearbyFrozenAlly = Boolean(nearbyFrozenPlayer);
 
+  const isTagRescuerRunner = Boolean(
+    snapshot.mode === 'tag' &&
+      !isNoSaveTag &&
+      localPlayer?.role === 'tag_runner' &&
+      localPlayer.isRescuer,
+  );
+  const hideTagPrimaryTouchButton = Boolean(
+    snapshot.mode === 'tag' &&
+      localPlayer?.role === 'tag_runner' &&
+      !isTagRescuerRunner,
+  );
+
   const primaryActionLabel =
     snapshot.mode === 'tambay'
       ? localPlayer?.activeSpotId
@@ -205,7 +218,7 @@ export function MultiplayerGameOverlay({
             ? `Crack ${(nearbyFrozenPlayer.freezeCracks ?? 0)}/3`
             : localPlayer?.role === 'tag_chaser'
               ? 'Tag!'
-              : 'Run'
+              : 'Save'
         : localPlayer?.role === 'jeo_guard'
           ? 'Bonk!'
           : localPlayer?.role === 'tag_chaser'
@@ -541,30 +554,52 @@ export function MultiplayerGameOverlay({
         )}
       </div>
 
-      {/* Vertical Frameless Tag/Habulan Stamina Bar — Center-Right, NO BG, NO TEXT */}
-      {snapshot.mode === 'tag' && localPlayer && snapshot.status === 'playing' && (
-        <div
-          aria-label="Stamina"
-          className="pointer-events-none fixed right-[max(0.65rem,env(safe-area-inset-right))] sm:right-[max(1rem,env(safe-area-inset-right))] top-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
-        >
-          <div className="relative w-2.5 sm:w-3 h-28 sm:h-36 rounded-full bg-black/25 overflow-hidden flex flex-col justify-end drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)] ring-1 ring-white/35">
-            <div
-              className={`w-full rounded-full transition-all duration-100 ${
-                localPlayer.turboTimer > 0
-                  ? 'bg-[#FACC15]'
-                  : localPlayer.staminaExhausted
-                    ? 'bg-[#EF4444] animate-pulse'
-                    : localPlayer.stamina > 50
-                      ? 'bg-[#10B981]'
-                      : localPlayer.stamina > 25
-                        ? 'bg-[#F59E0B]'
-                        : 'bg-[#EF4444]'
+      {/* Vertical Tag/Habulan Stamina Bar — Center-Right */}
+      {snapshot.mode === 'tag' && localPlayer && snapshot.status === 'playing' && (() => {
+        const staminaPct = Math.max(0, Math.min(100, Math.round(localPlayer.stamina ?? 100)));
+        const isTurbo = (localPlayer.turboTimer ?? 0) > 0;
+        const isExhausted = Boolean(localPlayer.staminaExhausted) && !isTurbo;
+        return (
+          <div
+            aria-label={`Stamina ${staminaPct}%`}
+            className="pointer-events-none fixed right-[max(0.65rem,env(safe-area-inset-right))] sm:right-[max(1rem,env(safe-area-inset-right))] top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1"
+          >
+            <div className="relative w-3 sm:w-3.5 h-32 sm:h-40 rounded-full bg-[#2B1B12]/75 border-2 border-[#FFF9EE]/85 overflow-hidden flex flex-col justify-end shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
+              {isExhausted && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 right-0 h-[2px] bg-white/80 z-10"
+                  style={{ bottom: '42%' }}
+                />
+              )}
+              <div
+                className={`w-full rounded-full transition-[height,background-color] duration-75 ${
+                  isTurbo
+                    ? 'bg-[#FACC15]'
+                    : isExhausted
+                      ? 'bg-[#EF4444] animate-pulse'
+                      : staminaPct > 50
+                        ? 'bg-[#10B981]'
+                        : staminaPct > 25
+                          ? 'bg-[#F59E0B]'
+                          : 'bg-[#EF4444]'
+                }`}
+                style={{ height: `${staminaPct}%` }}
+              />
+            </div>
+            <Zap
+              aria-hidden="true"
+              className={`w-3.5 h-3.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${
+                isTurbo
+                  ? 'text-[#FACC15] fill-[#FACC15]'
+                  : isExhausted
+                    ? 'text-[#EF4444] fill-[#EF4444] animate-pulse'
+                    : 'text-[#34D399] fill-[#34D399]'
               }`}
-              style={{ height: `${Math.max(0, Math.min(100, Math.round(localPlayer.stamina)))}%` }}
             />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Mobile & iPad Touch Pad + Right-Side Action Strip (Push, Clean, GEHLEEYAH!) */}
       {showTouchPad && snapshot.status === 'playing' && (
@@ -572,6 +607,7 @@ export function MultiplayerGameOverlay({
           <TouchControls
             canHugNow={canUsePrimary}
             actionLabel={primaryActionLabel}
+            hidePrimaryAction={hideTagPrimaryTouchButton}
             onJoystick={onJoystick}
             onSprintChange={onSprintChange}
             onHug={onAction}

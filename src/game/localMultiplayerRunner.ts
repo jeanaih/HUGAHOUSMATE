@@ -3,6 +3,7 @@ import {
   COFFEE_SPAWN_SPOTS,
   COIN_GEHLEE_HUG,
   COIN_PER_HUG,
+  getOptimalCanvasDpr,
   HOUSEMATE_PROFILES,
   HOUSEMATE_SPAWN_SLOTS,
   HUG_CATCH_DURATION,
@@ -2398,7 +2399,7 @@ export class LocalMultiplayerRunner {
     if (!this.canvas || !this.ctx) return;
     const safeW = Math.max(240, Math.floor(width));
     const safeH = Math.max(240, Math.floor(height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getOptimalCanvasDpr();
     this.viewW = safeW;
     this.viewH = safeH;
     this.canvas.width = Math.floor(safeW * dpr);

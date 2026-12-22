@@ -208,9 +208,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Client error reports — write-only for signed-in users; read via Firebase Console only
+    // Client error reports — write-only for signed-in users; read via Admin only
     match /clientErrors/{id} {
       allow create: if isAuthenticated()
+        && isValidId(id)
         && request.resource.data.keys().hasOnly(['uid', 'operationType', 'path', 'message', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.operationType is string
@@ -221,28 +222,177 @@ service cloud.firestore {
         && request.resource.data.message.size() >= 1
         && request.resource.data.message.size() <= 500
         && request.resource.data.createdAt == request.time;
-      allow read: if isAuthenticated()
-        && request.auth.token.email == 'jeanaih016@gmail.com';
+      allow read: if isAdmin();
       allow update, delete: if false;
     }
 
-    // Admin-sent broadcast mails — anyone signed in can read; only admin email can write
+    // Admin-sent broadcast mails — anyone signed in can read; only verified admin can write
     match /mailBroadcasts/{id} {
       allow read: if isAuthenticated();
-      allow create, update, delete: if isAuthenticated()
-        && request.auth.token.email == 'jeanaih016@gmail.com';
+      allow create, update, delete: if isAdmin();
     }
 
-    // Targeted per-player mail inbox — owner reads own inbox; admin writes/deletes
+    // Redeem Code helpers — strictly validated promo codes & anti-forgery mail delivery
+    function isValidRedeemCode(code) {
+      return code is string
+        && code.size() >= 3
+        && code.size() <= 32
+        && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidRedeemCodeDoc(data, code) {
+      return data.keys().hasAll([
+          'code',
+          'title',
+          'body',
+          'tag',
+          'rewardCoins',
+          'rewardSkinId',
+          'rewardSkinName',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'title',
+          'body',
+          'tag',
+          'rewardCoins',
+          'rewardSkinId',
+          'rewardSkinName',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidRedeemCode(data.code)
+        && data.code == code
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 24
+        && isNonNegInt(data.rewardCoins) && data.rewardCoins <= 1000000
+        && data.rewardSkinId is string && data.rewardSkinId.size() <= 64
+        && data.rewardSkinName is string && data.rewardSkinName.size() <= 80
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRedeemClaim(data, claimId) {
+      return data.keys().hasAll(['uid', 'code', 'claimedAt'])
+        && data.keys().hasOnly(['uid', 'code', 'claimedAt'])
+        && isValidId(data.uid)
+        && isValidRedeemCode(data.code)
+        && claimId == data.uid + '_' + data.code
+        && data.claimedAt == request.time;
+    }
+
+    function isValidRedeemInboxMail(data, id) {
+      return data.keys().hasAll([
+          'title',
+          'body',
+          'tag',
+          'rewardCoins',
+          'rewardSkinId',
+          'rewardSkinName',
+          'redeemCode',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'body',
+          'tag',
+          'rewardCoins',
+          'rewardSkinId',
+          'rewardSkinName',
+          'redeemCode',
+          'createdAt'
+        ])
+        && isValidRedeemCode(data.redeemCode)
+        && id == 'redeem_' + data.redeemCode
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 24
+        && isNonNegInt(data.rewardCoins) && data.rewardCoins <= 1000000
+        && data.rewardSkinId is string && data.rewardSkinId.size() <= 64
+        && data.rewardSkinName is string && data.rewardSkinName.size() <= 80
+        && data.createdAt == request.time;
+    }
+
+    function matchesRedeemFields(data, codeDoc) {
+      return codeDoc.active == true
+        && data.title == codeDoc.title
+        && data.body == codeDoc.body
+        && data.tag == codeDoc.tag
+        && data.rewardCoins == codeDoc.rewardCoins
+        && data.rewardSkinId == codeDoc.rewardSkinId
+        && data.rewardSkinName == codeDoc.rewardSkinName;
+    }
+
+    function matchesActiveRedeemCode(data) {
+      let codePath = /databases/$(database)/documents/redeemCodes/$(data.redeemCode);
+      return exists(codePath)
+        && matchesRedeemFields(data, get(codePath).data);
+    }
+
+    // Promo redeem codes — signed-in players can only GET an exact code (never list/scrape); admin manages all
+    match /redeemCodes/{code} {
+      allow get: if isAuthenticated() && isValidRedeemCode(code);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidRedeemCode(code)
+        && isValidRedeemCodeDoc(request.resource.data, code)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidRedeemCode(code)
+        && isValidRedeemCodeDoc(request.resource.data, code)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'tag',
+          'rewardCoins',
+          'rewardSkinId',
+          'rewardSkinName',
+          'active',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidRedeemCode(code);
+    }
+
+    // Per-account redeem receipts ({uid}_{CODE}) — atomic with inbox mail delivery
+    match /redeemClaims/{claimId} {
+      allow get: if isAuthenticated()
+        && isValidId(claimId)
+        && (isAdmin() || claimId.matches('^' + request.auth.uid + '_[A-Z0-9_\\-]{3,32}$'));
+      allow list: if isAdmin();
+      allow create: if isValidId(claimId)
+        && isValidRedeemClaim(request.resource.data, claimId)
+        && isVerifiedOwner(request.resource.data.uid)
+        && exists(/databases/$(database)/documents/redeemCodes/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/redeemCodes/$(request.resource.data.code)).data.active == true
+        && existsAfter(/databases/$(database)/documents/playerMail/$(request.auth.uid)/inbox/$('redeem_' + request.resource.data.code));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+
+    // Targeted per-player mail inbox — owner reads own inbox; admin writes/deletes;
+    // verified owner can atomically create a redeem_{CODE} mail ONLY when matching an active redeemCode + redeemClaim
     match /playerMail/{uid}/inbox/{id} {
       allow read: if isAuthenticated()
-        && (request.auth.uid == uid
-            || request.auth.token.email == 'jeanaih016@gmail.com');
-      allow create, update, delete: if isAuthenticated()
-        && request.auth.token.email == 'jeanaih016@gmail.com';
+        && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (isVerifiedOwner(uid)
+            && isValidId(id)
+            && isValidRedeemInboxMail(request.resource.data, id)
+            && existsAfter(/databases/$(database)/documents/redeemClaims/$(uid + '_' + request.resource.data.redeemCode))
+            && matchesActiveRedeemCode(request.resource.data));
+      allow update, delete: if isAdmin();
     }
 
-    // Per-user mail claim receipts — owner writes once, owner/admin reads/deletes
+    // Per-user mail claim receipts — owner writes once, owner/admin reads, admin deletes
     match /mailClaims/{id} {
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['uid', 'mailId', 'claimedAt'])
@@ -252,10 +402,8 @@ service cloud.firestore {
         && request.resource.data.mailId.size() <= 64
         && request.resource.data.claimedAt == request.time;
       allow read: if isAuthenticated()
-        && (resource.data.uid == request.auth.uid
-            || request.auth.token.email == 'jeanaih016@gmail.com');
-      allow delete: if isAuthenticated()
-        && request.auth.token.email == 'jeanaih016@gmail.com';
+        && (resource.data.uid == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
       allow update: if false;
     }
 

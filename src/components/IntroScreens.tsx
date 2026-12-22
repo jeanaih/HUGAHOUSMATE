@@ -1379,14 +1379,46 @@ interface RouletteSegment {
 }
 
 const ROLETA_SPIN_COST = 1000;
-const ROLETA_GRAND_SKIN_ID = 'anthony-ending-fairy';
+// Daily 8:00 AM Philippine Time (UTC+8 = 00:00 UTC) Grand Prize rotation:
+// Day 0: Anthony Ending Fairy -> Day 1: Gehlee Ball Night -> Day 2: Gehlee Unicorn -> Day 3: Gehlee Princess
+const ROLETA_GRAND_ROTATION = [
+  'anthony-ending-fairy',
+  'gehlee-ball-night',
+  'gehlee-unicorn',
+  'gehlee-princess',
+] as const;
+// Anchor: Dec 22, 2026 08:00 AM PHT (= Dec 22, 2026 00:00:00 UTC)
+const ROLETA_ROTATION_ANCHOR_UTC_MS = Date.UTC(2026, 11, 22, 0, 0, 0);
+const ROLETA_DAY_MS = 24 * 60 * 60 * 1000;
+
+function getRoletaGrandRotation(nowMs: number) {
+  const len = ROLETA_GRAND_ROTATION.length;
+  const elapsedDays = Math.floor((nowMs - ROLETA_ROTATION_ANCHOR_UTC_MS) / ROLETA_DAY_MS);
+  const index = ((elapsedDays % len) + len) % len;
+  const nextIndex = (index + 1) % len;
+  const nextResetMs = ROLETA_ROTATION_ANCHOR_UTC_MS + (elapsedDays + 1) * ROLETA_DAY_MS;
+  return {
+    index,
+    activeSkinId: ROLETA_GRAND_ROTATION[index],
+    nextSkinId: ROLETA_GRAND_ROTATION[nextIndex],
+    msUntilNext: Math.max(0, nextResetMs - nowMs),
+  };
+}
+
+function formatRoletaCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 // Total weight = 100% (Common 39%: 14% / 13% / 12% · Rare Saga 36%: 9% each · Epic Items 24%: 8% each · Grand 1%)
 const ROLETA_SEGMENTS: RouletteSegment[] = [
   {
     id: 'grand',
     shortLabel: 'GRAND',
-    fullLabel: 'Ending Fairy',
+    fullLabel: 'Grand Prize',
     weight: 1,
     coins: 100,
     isGrandPrize: true,
@@ -1647,6 +1679,7 @@ export function ShopModal({
   const [previewPayload, setPreviewPayload] = useState<PreviewModalPayload | null>(null);
   const [buyLockKey, setBuyLockKey] = useState<string | null>(null);
   const [prizeCycleIdx, setPrizeCycleIdx] = useState(0);
+  const [roletaNowMs, setRoletaNowMs] = useState(() => Date.now());
   const buyLockTimerRef = useRef<number | null>(null);
   const spinTimersRef = useRef<number[]>([]);
   const roletaSectionRef = useRef<HTMLElement | null>(null);
@@ -1671,6 +1704,15 @@ export function ShopModal({
     const id = window.setInterval(() => {
       setPrizeCycleIdx((prev) => (prev + 1) % 12);
     }, 1250);
+    return () => window.clearInterval(id);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    setRoletaNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setRoletaNowMs(Date.now());
+    }, 1000);
     return () => window.clearInterval(id);
   }, [open]);
 
@@ -1702,7 +1744,17 @@ export function ShopModal({
 
   const ownedSet = new Set(skinInventory.ownedSkinIds);
   const allBaseProfiles = [...HOUSEMATE_PROFILES, ...NPC_PROFILES, ...SHOP_HOUSEMATE_PROFILES];
-  const grandSkin = SHOP_SKINS.find((s) => s.id === ROLETA_GRAND_SKIN_ID);
+  const roletaRotation = getRoletaGrandRotation(roletaNowMs);
+  const activeGrandSkinId = roletaRotation.activeSkinId;
+  const grandSkin = SHOP_SKINS.find((s) => s.id === activeGrandSkinId);
+  const nextGrandSkin = SHOP_SKINS.find((s) => s.id === roletaRotation.nextSkinId);
+  const roletaCountdown = formatRoletaCountdown(roletaRotation.msUntilNext);
+
+  const getDaysUntilSkinInRoleta = (skinId: string): number => {
+    const pos = ROLETA_GRAND_ROTATION.indexOf(skinId as (typeof ROLETA_GRAND_ROTATION)[number]);
+    if (pos === -1) return -1;
+    return (pos - roletaRotation.index + ROLETA_GRAND_ROTATION.length) % ROLETA_GRAND_ROTATION.length;
+  };
 
   const rollSingleOutcome = (alreadyOwnedGrand: boolean): { segIdx: number; outcome: CrateRewardOutcome } => {
     const roll = Math.random() * 100;
@@ -1773,12 +1825,12 @@ export function ShopModal({
     setCrateReveals(null);
     sound.playClick();
 
-    // Pre-roll outcomes (if Ending Fairy is pulled mid-batch, later pulls convert to 5k jackpot)
-    let hasGrand = ownedSet.has(ROLETA_GRAND_SKIN_ID);
+    // Pre-roll outcomes (if today's Grand Prize is pulled mid-batch, later pulls convert to 5k jackpot)
+    let hasGrand = ownedSet.has(activeGrandSkinId);
     const rolled: Array<{ segIdx: number; outcome: CrateRewardOutcome }> = [];
     for (let i = 0; i < count; i++) {
       const res = rollSingleOutcome(hasGrand);
-      if (res.outcome.skinUnlocked?.id === ROLETA_GRAND_SKIN_ID) {
+      if (res.outcome.skinUnlocked?.id === activeGrandSkinId) {
         hasGrand = true;
       }
       rolled.push(res);
@@ -1991,7 +2043,7 @@ export function ShopModal({
             border: '#D97706',
             bg: 'linear-gradient(155deg, #FDE047 0%, #FDE68A 50%, #FECDD3 100%)',
             labelColor: '#92400E',
-            ariaLabel: 'Preview Grand Prize Ending Fairy skin (1%)',
+            ariaLabel: `Preview Grand Prize ${grandSkin.name} skin (1%)`,
             icon: grandPreviewProfile ? (
               <div className="relative flex items-center justify-center">
                 <Crown className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 text-[#B45309] fill-[#FACC15] z-10" />
@@ -2007,7 +2059,7 @@ export function ShopModal({
                 owned: ownedSet.has(grandSkin.id),
                 equipped: skinInventory.equippedByHousemate[grandSkin.housemateId] === grandSkin.id,
                 canAfford: false,
-                oddsText: '1% · Limited Grand Prize',
+                oddsText: '1% · Today’s Grand Prize (Refreshes 8 AM)',
               }),
           },
         ]
@@ -2018,6 +2070,17 @@ export function ShopModal({
     const meta = SKIN_RARITY_META[skin.rarity];
     const isLimitedEvent = skin.rarity === 'limited' && !skin.spinOnly;
     const canAfford = coins >= skin.price && !skin.spinOnly && !isLimitedEvent;
+    const roletaDaysWait = getDaysUntilSkinInRoleta(skin.id);
+    const isTodayRoleta = roletaDaysWait === 0;
+    const roletaOddsText = skin.spinOnly
+      ? isTodayRoleta
+        ? '1% · Today’s Roleta Grand Prize'
+        : roletaDaysWait === 1
+          ? '1% · Roleta Grand Prize (Tomorrow 8 AM)'
+          : roletaDaysWait > 1
+            ? `1% · Roleta Grand Prize (In ${roletaDaysWait} days · 8 AM)`
+            : '1% · Roleta Spin Only'
+      : undefined;
     return (
       <div
         key={skin.id}
@@ -2031,7 +2094,7 @@ export function ShopModal({
             owned: isPurchased,
             equipped: skinInventory.equippedByHousemate[skin.housemateId] === skin.id,
             canAfford: coins >= skin.price && !isLimitedEvent,
-            oddsText: skin.spinOnly ? '1% · Roleta Spin Only' : undefined,
+            oddsText: roletaOddsText,
           });
         }}
         onKeyDown={(e) => {
@@ -2044,7 +2107,7 @@ export function ShopModal({
               owned: isPurchased,
               equipped: skinInventory.equippedByHousemate[skin.housemateId] === skin.id,
               canAfford: coins >= skin.price && !isLimitedEvent,
-              oddsText: skin.spinOnly ? '1% · Roleta Spin Only' : undefined,
+              oddsText: roletaOddsText,
             });
           }
         }}
@@ -2073,7 +2136,7 @@ export function ShopModal({
           <div className="mt-1 relative w-full h-24 sm:h-28 flex items-center justify-center">
             {skin.spinOnly && !isPurchased && (
               <span className="absolute top-0.5 right-0 px-1.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[8px] font-black uppercase tracking-wider text-[#92400E] z-20">
-                Spin
+                {isTodayRoleta ? 'Today' : 'Roleta'}
               </span>
             )}
             {renderSkinPreview(skin.housemateId, skin.id, 'w-16 h-20 sm:w-20 sm:h-24')}
@@ -2099,10 +2162,25 @@ export function ShopModal({
               sound.playClick();
               scrollToRoleta();
             }}
-            className="mt-2 w-full h-8 rounded-xl text-[11px] font-black border-2 border-[#B45309] bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] inline-flex items-center justify-center gap-1 shadow-[0_2px_0_#B45309] cursor-pointer hover:brightness-105"
+            className={`mt-2 w-full h-8 rounded-xl text-[10.5px] font-black border-2 inline-flex items-center justify-center gap-1 cursor-pointer hover:brightness-105 ${
+              isTodayRoleta
+                ? 'border-[#B45309] bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] shadow-[0_2px_0_#B45309]'
+                : 'border-[#D97706] bg-[#FEF3C7] text-[#92400E] shadow-[0_2px_0_#D9770666]'
+            }`}
           >
-            <Dices className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Spin Only</span>
+            {isTodayRoleta ? (
+              <>
+                <Dices className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Spin Only</span>
+              </>
+            ) : (
+              <>
+                <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {roletaDaysWait === 1 ? 'Tomorrow 8 AM' : `In ${roletaDaysWait}d · 8 AM`}
+                </span>
+              </>
+            )}
           </button>
         ) : isLimitedEvent ? (
           <div className="mt-2 w-full h-8 rounded-xl bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] text-[#92400E] text-[11px] font-black border-2 border-[#D97706] shadow-[0_2px_0_#B4530966] inline-flex items-center justify-center gap-1 tracking-wider">
@@ -2319,8 +2397,28 @@ export function ShopModal({
                   </div>
                 </div>
 
-                {/* Right: 4 Compact Minimal Colored Rarity Boxes directly ABOVE the Spin buttons */}
-                <div className="flex flex-col gap-2.5 min-w-0">
+                {/* Right: Daily Grand Prize Banner + 4 Compact Rarity Boxes + Spin Buttons */}
+                <div className="flex flex-col gap-2 min-w-0">
+                  {grandSkin && (
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-[11px] font-bold text-[#5A3F2D]">
+                      <div className="inline-flex items-center gap-1.5 min-w-0">
+                        <Crown className="w-3.5 h-3.5 text-[#D97706] fill-[#FACC15] shrink-0" />
+                        <span className="font-display font-bold text-[#2B1B12] truncate">
+                          {grandSkin.name}
+                        </span>
+                        {nextGrandSkin && (
+                          <span className="text-[10.5px] font-bold text-[#7A5E4B] truncate hidden sm:inline">
+                            · Next: {nextGrandSkin.name}
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#B45309] tabular-nums whitespace-nowrap">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span>8 AM · {roletaCountdown}</span>
+                      </span>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-4 gap-2">
                     {roletaRarityBoxes.map((box) => (
                       <button

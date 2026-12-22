@@ -25,6 +25,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import {
@@ -1124,6 +1125,121 @@ export async function claimBroadcastMailReward(
     }
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Redeem Codes (Profile -> atomic House Mail inbox delivery)
+// ---------------------------------------------------------------------------
+
+export interface RedeemGiftCodeResult {
+  ok: boolean;
+  code?: string;
+  title?: string;
+  rewardCoins?: number;
+  rewardSkinName?: string;
+  error?: string;
+}
+
+const REDEEM_CODE_REGEX = /^[A-Z0-9_-]{3,32}$/;
+
+/**
+ * Redeem a promo code for a Google-signed-in account.
+ * Atomically records redeemClaims/{uid}_{CODE} (1 claim per account per code)
+ * and delivers the exact reward mail into playerMail/{uid}/inbox/redeem_{CODE}.
+ */
+export async function redeemGiftCode(
+  uid: string,
+  rawCode: string,
+): Promise<RedeemGiftCodeResult> {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) {
+    return { ok: false, error: 'Mag-type o mag-paste muna ng redeem code.' };
+  }
+  if (!REDEEM_CODE_REGEX.test(code)) {
+    return {
+      ok: false,
+      error: 'Invalid code format. Letters, numbers, "-" o "_" lang (3–32 characters).',
+    };
+  }
+
+  try {
+    const codeRef = doc(db, 'redeemCodes', code);
+    let codeSnap;
+    try {
+      codeSnap = await getDocFromServer(codeRef);
+    } catch {
+      codeSnap = await getDoc(codeRef);
+    }
+
+    if (!codeSnap.exists()) {
+      return { ok: false, error: 'Invalid o hindi makita ang redeem code na ito.' };
+    }
+
+    const data = codeSnap.data() as Record<string, unknown>;
+    if (data.active !== true) {
+      return { ok: false, error: 'Expired o naka-pause na ang code na ito.' };
+    }
+
+    const claimId = `${uid}_${code}`;
+    const claimRef = doc(db, 'redeemClaims', claimId);
+    let claimSnap;
+    try {
+      claimSnap = await getDocFromServer(claimRef);
+    } catch {
+      claimSnap = await getDoc(claimRef);
+    }
+
+    if (claimSnap.exists()) {
+      return { ok: false, error: 'Na-redeem mo na ang code na ito! I-check ang Mail mo.' };
+    }
+
+    const title = typeof data.title === 'string' ? data.title : 'Redeem Reward';
+    const body = typeof data.body === 'string' ? data.body : 'Enjoy your reward!';
+    const tag = typeof data.tag === 'string' ? data.tag : 'Reward';
+    const rewardCoins =
+      typeof data.rewardCoins === 'number' && Number.isFinite(data.rewardCoins)
+        ? Math.max(0, Math.floor(data.rewardCoins))
+        : 0;
+    const rewardSkinId = typeof data.rewardSkinId === 'string' ? data.rewardSkinId : '';
+    const rewardSkinName = typeof data.rewardSkinName === 'string' ? data.rewardSkinName : '';
+
+    const inboxRef = doc(db, 'playerMail', uid, 'inbox', `redeem_${code}`);
+    const batch = writeBatch(db);
+    batch.set(claimRef, {
+      uid,
+      code,
+      claimedAt: serverTimestamp(),
+    });
+    batch.set(inboxRef, {
+      title,
+      body,
+      tag,
+      rewardCoins,
+      rewardSkinId,
+      rewardSkinName,
+      redeemCode: code,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    return {
+      ok: true,
+      code,
+      title,
+      rewardCoins,
+      rewardSkinName: rewardSkinName || undefined,
+    };
+  } catch (err) {
+    const errCode = (err as { code?: string })?.code ?? '';
+    if (errCode === 'permission-denied') {
+      return {
+        ok: false,
+        error: 'Hindi ma-redeem ang code (baka na-claim na o kailangan ng verified Google account).',
+      };
+    }
+    console.warn('redeemGiftCode failed:', err);
+    return { ok: false, error: 'May error sa connection. Subukan ulit maya-maya.' };
+  }
 }
 
 export type ShipVoteId =

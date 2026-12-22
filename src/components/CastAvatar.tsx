@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import {
   applyEquippedSkinToProfile,
+  getOptimalCanvasDpr,
   HOUSEMATE_PROFILES,
   NPC_PROFILES,
 } from '../game/config';
@@ -13,9 +14,32 @@ import { drawCustomChibi } from '../game/customCharacterRenderer';
 import {
   findShopHousemateProfile,
   resolveActiveCastId,
+  SHOP_HOUSEMATE_PROFILES,
   type HousemateRosterState,
 } from '../game/newHousemates';
+import type { HousemateProfile } from '../game/types';
 import { HousematePortrait, JeoPortrait, RonniePortrait } from './CharacterAvatar';
+
+const ALL_CAST_BASE_MAP = new Map<string, HousemateProfile>(
+  [...HOUSEMATE_PROFILES, ...NPC_PROFILES, ...SHOP_HOUSEMATE_PROFILES].map((p) => [p.id, p]),
+);
+const SKINNED_PROFILE_CACHE = new Map<string, HousemateProfile>();
+
+function getCachedSkinnedProfile(characterId: string, skinId?: string): HousemateProfile {
+  const base =
+    ALL_CAST_BASE_MAP.get(characterId) ??
+    findShopHousemateProfile(characterId) ??
+    HOUSEMATE_PROFILES[0];
+  const key = `${base.id}:${skinId ?? ''}`;
+  let skinned = SKINNED_PROFILE_CACHE.get(key);
+  if (!skinned) {
+    skinned = skinId
+      ? applyEquippedSkinToProfile(base, { [base.id]: skinId })
+      : base;
+    SKINNED_PROFILE_CACHE.set(key, skinned);
+  }
+  return skinned;
+}
 
 export interface PlayableCastOption {
   id: string;
@@ -63,7 +87,7 @@ export function buildPlayableCastList(
   return [...customs, ...activeBase];
 }
 
-export function CustomChibiPortrait({
+export const CustomChibiPortrait = memo(function CustomChibiPortrait({
   config,
   className = 'w-10 h-10',
   direction = 'front',
@@ -79,10 +103,10 @@ export function CustomChibiPortrait({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getOptimalCanvasDpr();
     const size = 96;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
 
@@ -108,7 +132,7 @@ export function CustomChibiPortrait({
       className={`block shrink-0 ${className}`}
     />
   );
-}
+});
 
 interface CastAvatarProps {
   characterId: string;
@@ -119,45 +143,56 @@ interface CastAvatarProps {
   className?: string;
 }
 
-export function CastAvatar({
-  characterId,
-  equippedSkins,
-  customAvatar,
-  customCharacters,
-  frameless = false,
-  className = 'w-10 h-10',
-}: CastAvatarProps) {
-  const resolvedCustom =
-    customAvatar ??
-    (isCustomCharacterId(characterId)
-      ? customCharacters?.find((c) => c.id === characterId) ?? {
-          ...createDefaultCustomConfig(0),
-          id: characterId,
-          name: 'Custom',
-        }
-      : undefined);
+export const CastAvatar = memo(
+  function CastAvatar({
+    characterId,
+    equippedSkins,
+    customAvatar,
+    customCharacters,
+    frameless = false,
+    className = 'w-10 h-10',
+  }: CastAvatarProps) {
+    const resolvedCustom =
+      customAvatar ??
+      (isCustomCharacterId(characterId)
+        ? customCharacters?.find((c) => c.id === characterId) ?? {
+            ...createDefaultCustomConfig(0),
+            id: characterId,
+            name: 'Custom',
+          }
+        : undefined);
 
-  if (resolvedCustom) {
-    return <CustomChibiPortrait config={resolvedCustom} className={className} />;
-  }
-  if (characterId === 'ronnie') {
-    return <RonniePortrait skinId={equippedSkins?.ronnie} frameless={frameless} className={className} />;
-  }
-  if (characterId === 'jeo') {
-    return <JeoPortrait skinId={equippedSkins?.jeo} frameless={frameless} className={className} />;
-  }
-  const base =
-    HOUSEMATE_PROFILES.find((h) => h.id === characterId) ??
-    NPC_PROFILES.find((n) => n.id === characterId) ??
-    findShopHousemateProfile(characterId) ??
-    HOUSEMATE_PROFILES[0];
-  const skinned = applyEquippedSkinToProfile(base, equippedSkins);
-  return (
-    <HousematePortrait
-      profile={skinned}
-      goldOutline={skinned.id === 'gehlee'}
-      frameless={frameless}
-      className={className}
-    />
-  );
-}
+    if (resolvedCustom) {
+      return <CustomChibiPortrait config={resolvedCustom} className={className} />;
+    }
+    if (characterId === 'ronnie') {
+      return <RonniePortrait skinId={equippedSkins?.ronnie} frameless={frameless} className={className} />;
+    }
+    if (characterId === 'jeo') {
+      return <JeoPortrait skinId={equippedSkins?.jeo} frameless={frameless} className={className} />;
+    }
+    const skinned = getCachedSkinnedProfile(characterId, equippedSkins?.[characterId]);
+    return (
+      <HousematePortrait
+        profile={skinned}
+        goldOutline={skinned.id === 'gehlee'}
+        frameless={frameless}
+        className={className}
+      />
+    );
+  },
+  (prev, next) => {
+    if (
+      prev.characterId !== next.characterId ||
+      prev.frameless !== next.frameless ||
+      prev.className !== next.className
+    ) {
+      return false;
+    }
+    if (prev.customAvatar !== next.customAvatar) return false;
+    if (isCustomCharacterId(prev.characterId) && prev.customCharacters !== next.customCharacters) {
+      return false;
+    }
+    return prev.equippedSkins?.[prev.characterId] === next.equippedSkins?.[next.characterId];
+  },
+);

@@ -1,5 +1,5 @@
 import { isCustomCharacterId, type CustomCharacterConfig } from './customCharacter';
-import { HOUSEMATE_PROFILES, NPC_PROFILES } from './config';
+import { getOptimalCanvasDpr, HOUSEMATE_PROFILES, NPC_PROFILES } from './config';
 import {
   applyDonutMove,
   countDonuts,
@@ -342,7 +342,7 @@ export class LocalMiniGameRunner {
     if (!this.canvas || !this.ctx) return;
     const safeW = Math.max(240, Math.floor(width));
     const safeH = Math.max(240, Math.floor(height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getOptimalCanvasDpr();
     this.viewW = safeW;
     this.viewH = safeH;
     this.canvas.width = Math.floor(safeW * dpr);

@@ -64,7 +64,51 @@ const UPDATE_NOTICE_SEEN_KEY = 'hh_seen_update_notice_dec2026';
 
 const TIKTOK_URL = 'https://www.tiktok.com/@urcreep';
 const DONATION_PHONE = '09632596261';
-const DONATION_QR_SRC = '/assets/GCash-MyQR-20122026104446.PNG.jpg';
+
+type DonationChannelId = 'gcash' | 'maribank' | 'maya';
+
+interface DonationChannel {
+  id: DonationChannelId;
+  label: string;
+  qrSrc: string;
+  hint: string;
+  phone?: string;
+  activeTabClass: string;
+  badgeClass: string;
+  frameBorderClass: string;
+}
+
+const DONATION_CHANNELS: DonationChannel[] = [
+  {
+    id: 'gcash',
+    label: 'GCash',
+    qrSrc: '/assets/aistudio/image_a22217ac.png',
+    hint: 'Scan the GCash QR (InstaPay / QRPh) or copy the number below.',
+    phone: DONATION_PHONE,
+    activeTabClass: 'bg-[#007DFE] text-white border-[#0056B3] shadow-[0_2px_0_#004799]',
+    badgeClass: 'bg-[#007DFE] text-white border-white/60',
+    frameBorderClass: 'border-[#007DFE]',
+  },
+  {
+    id: 'maribank',
+    label: 'MariBank',
+    qrSrc: '/assets/aistudio/image_7cfdcbae.png',
+    hint: 'Scan the MariBank QR (works via InstaPay / QRPh from any bank or e-wallet).',
+    activeTabClass: 'bg-[#EA580C] text-white border-[#9A3412] shadow-[0_2px_0_#9A3412]',
+    badgeClass: 'bg-[#EA580C] text-white border-[#FDE68A]/70',
+    frameBorderClass: 'border-[#EA580C]',
+  },
+  {
+    id: 'maya',
+    label: 'Maya',
+    qrSrc: '/assets/aistudio/image_2c364632.png',
+    hint: 'Scan the Maya QR (InstaPay / QRPh) or copy the number below.',
+    phone: DONATION_PHONE,
+    activeTabClass: 'bg-[#059669] text-white border-[#065F46] shadow-[0_2px_0_#065F46]',
+    badgeClass: 'bg-[#059669] text-white border-[#A7F3D0]/70',
+    frameBorderClass: 'border-[#059669]',
+  },
+];
 
 function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -554,7 +598,10 @@ export function MenuOverlay({
   const [sagaStage, setSagaStage] = useState<SagaStageId>('moves');
 
   const [showDonation, setShowDonation] = useState<boolean>(false);
+  const [donationChannel, setDonationChannel] = useState<DonationChannelId>('gcash');
   const [donationCopied, setDonationCopied] = useState<boolean>(false);
+  const activeDonation =
+    DONATION_CHANNELS.find((c) => c.id === donationChannel) ?? DONATION_CHANNELS[0];
   const [showUpdateNotice, setShowUpdateNotice] = useState<boolean>(false);
   const [hasSeenUpdateNotice, setHasSeenUpdateNotice] = useState<boolean>(() => {
     try {
@@ -862,7 +909,7 @@ export function MenuOverlay({
           </a>
         </div>
 
-        {/* Donation / GCash QR Modal — Full Screen Mobile & Left-QR Landscape UI */}
+        {/* Donation / QR Modal (GCash · MariBank · Maya) — Full Screen Mobile & Left-QR Landscape UI */}
         {showDonation && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2218]/80 backdrop-blur-[3px] p-0 [@media(min-width:768px)_and_(min-height:540px)]:p-4 animate-backdrop-in"
@@ -872,7 +919,7 @@ export function MenuOverlay({
               role="dialog"
               aria-modal="true"
               aria-labelledby="support-dev-title"
-              className="relative w-full h-dvh [@media(min-width:768px)_and_(min-height:540px)]:h-auto [@media(min-width:768px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:768px)_and_(min-height:540px)]:max-w-2xl rounded-none [@media(min-width:768px)_and_(min-height:540px)]:rounded-3xl border-0 [@media(min-width:768px)_and_(min-height:540px)]:border-[3.5px] border-[#14532D] bg-[#FFFDF7] shadow-[0_8px_0_#0D3A1F,0_24px_48px_rgba(0,0,0,0.55)] overflow-hidden animate-pop-in flex flex-col [@media(orientation:landscape)]:grid [@media(orientation:landscape)]:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] [@media(orientation:landscape)]:grid-rows-[minmax(0,1fr)]"
+              className="relative w-full h-dvh [@media(min-width:768px)_and_(min-height:540px)]:h-auto [@media(min-width:768px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:768px)_and_(min-height:540px)]:max-w-2xl rounded-none [@media(min-width:768px)_and_(min-height:540px)]:rounded-3xl border-0 [@media(min-width:768px)_and_(min-height:540px)]:border-[3.5px] border-[#14532D] bg-[#FFFDF7] shadow-[0_8px_0_#0D3A1F,0_24px_48px_rgba(0,0,0,0.55)] overflow-hidden animate-pop-in flex flex-col [@media(orientation:landscape)]:grid [@media(orientation:landscape)]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] [@media(orientation:landscape)]:grid-rows-[minmax(0,1fr)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Portrait Top Ribbon Header (hidden in landscape where header sits cleanly in right column) */}
@@ -881,9 +928,11 @@ export function MenuOverlay({
                 <Snowflake className="pointer-events-none w-4 h-4 text-[#FDE68A]/45 absolute right-14 top-1" />
                 <div className="relative flex items-center gap-2 text-[#FFF9EE]">
                   <Gift className="w-4 h-4 text-[#FDE047]" />
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#14532D] text-[#FDE68A] text-[10.5px] font-black border border-[#FDE68A]/60">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${activeDonation.badgeClass}`}
+                  >
                     <Sparkles className="w-2.5 h-2.5" />
-                    <span>GCash</span>
+                    <span>{activeDonation.label} · QRPh</span>
                   </span>
                 </div>
                 <button
@@ -896,20 +945,24 @@ export function MenuOverlay({
                 </button>
               </div>
 
-              {/* LEFT PANEL (Landscape) / CENTER TOP (Portrait): QR Code */}
-              <div className="relative flex-1 min-h-0 flex items-center justify-center bg-gradient-to-br from-[#ECFDF5] via-[#FFFDF7] to-[#FEF2F2] p-4 pl-[max(1rem,env(safe-area-inset-left))] [@media(orientation:landscape)]:p-3 [@media(orientation:landscape)]:pl-[max(0.85rem,env(safe-area-inset-left))] sm:p-5 border-b-[3px] [@media(orientation:landscape)]:border-b-0 [@media(orientation:landscape)]:border-r-[3px] border-[#14532D]/20 overflow-hidden">
+              {/* LEFT PANEL (Landscape) / CENTER TOP (Portrait): Active QR Code */}
+              <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#ECFDF5] via-[#FFFDF7] to-[#FEF2F2] p-4 pl-[max(1rem,env(safe-area-inset-left))] [@media(orientation:landscape)]:p-3 [@media(orientation:landscape)]:pl-[max(0.85rem,env(safe-area-inset-left))] sm:p-5 border-b-[3px] [@media(orientation:landscape)]:border-b-0 [@media(orientation:landscape)]:border-r-[3px] border-[#14532D]/20 overflow-hidden">
                 <Snowflake className="pointer-events-none w-7 h-7 text-[#14532D]/10 absolute top-3 left-3 rotate-12" />
                 <Snowflake className="pointer-events-none w-6 h-6 text-[#DC2626]/10 absolute bottom-3 right-3 -rotate-12" />
-                <div className="relative h-full max-h-full aspect-square max-w-full rounded-2xl bg-white p-2 sm:p-2.5 border-2 border-dashed border-[#D97706] shadow-inner flex items-center justify-center">
+                <div
+                  className={`relative h-full max-h-[290px] [@media(orientation:landscape)]:max-h-full aspect-square max-w-full rounded-2xl bg-white p-2 sm:p-2.5 border-2 border-dashed shadow-inner flex items-center justify-center transition-colors ${activeDonation.frameBorderClass}`}
+                >
                   <img
-                    src={DONATION_QR_SRC}
-                    alt="GCash QR Code"
+                    key={activeDonation.id}
+                    src={activeDonation.qrSrc}
+                    alt={`${activeDonation.label} InstaPay QR Code`}
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-contain rounded-xl select-none"
                   />
                 </div>
               </div>
 
-              {/* RIGHT PANEL (Landscape) / BOTTOM (Portrait): Header + Message + Copy + Close */}
+              {/* RIGHT PANEL (Landscape) / BOTTOM (Portrait): Header + Filter Tabs + Message + Actions */}
               <div className="shrink-0 [@media(orientation:landscape)]:flex-1 [@media(orientation:landscape)]:min-h-0 [@media(orientation:landscape)]:flex [@media(orientation:landscape)]:flex-col bg-[#FFFDF7] overflow-y-auto overscroll-contain">
                 {/* Landscape Right-Side Festive Header */}
                 <div className="hidden [@media(orientation:landscape)]:flex relative shrink-0 bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#B91C1C] px-4 py-2.5 pr-[max(1rem,env(safe-area-inset-right))] border-b-[3px] border-[#14532D] items-center justify-between overflow-hidden">
@@ -917,9 +970,11 @@ export function MenuOverlay({
                   <Snowflake className="pointer-events-none w-4 h-4 text-[#FDE68A]/45 absolute right-14 top-1" />
                   <div className="relative flex items-center gap-2 text-[#FFF9EE]">
                     <Gift className="w-4 h-4 text-[#FDE047]" />
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#14532D] text-[#FDE68A] text-[10.5px] font-black border border-[#FDE68A]/60">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${activeDonation.badgeClass}`}
+                    >
                       <Sparkles className="w-2.5 h-2.5" />
-                      <span>GCash</span>
+                      <span>{activeDonation.label} · QRPh</span>
                     </span>
                   </div>
                   <button
@@ -932,7 +987,7 @@ export function MenuOverlay({
                   </button>
                 </div>
 
-                {/* Warm Christmas Copy + Actions */}
+                {/* Warm Christmas Copy + Payment Channel Filter + Actions */}
                 <div className="flex-1 flex flex-col justify-center px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(orientation:landscape)]:py-3 [@media(orientation:landscape)]:pr-[max(1rem,env(safe-area-inset-right))] sm:p-5 text-center">
                   <h2
                     id="support-dev-title"
@@ -940,34 +995,67 @@ export function MenuOverlay({
                   >
                     Merry Christmas! Support the Dev
                   </h2>
-                  <p className="mt-1.5 text-xs sm:text-sm [@media(max-height:420px)]:text-[11.5px] font-bold text-[#5A3F2D] leading-relaxed">
-                    Scan the QR or send via GCash. Salamat sa suporta ngayong Pasko!
+
+                  {/* Channel Filter Tabs: GCash · MariBank · Maya */}
+                  <div
+                    role="tablist"
+                    aria-label="Select payment channel"
+                    className="mt-2.5 grid grid-cols-3 gap-1.5"
+                  >
+                    {DONATION_CHANNELS.map((ch) => {
+                      const active = ch.id === activeDonation.id;
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => {
+                            setDonationChannel(ch.id);
+                            setDonationCopied(false);
+                          }}
+                          className={`py-1.5 px-2 rounded-xl font-display text-xs sm:text-[13px] font-bold border-2 transition-all cursor-pointer whitespace-nowrap ${
+                            active
+                              ? ch.activeTabClass
+                              : 'bg-[#FFF9EE] text-[#5A3F2D] border-[#2B1B12]/20 hover:border-[#2B1B12]/50 hover:text-[#2B1B12]'
+                          }`}
+                        >
+                          {ch.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="mt-2 text-xs sm:text-[13px] [@media(max-height:420px)]:text-[11px] font-bold text-[#5A3F2D] leading-relaxed">
+                    {activeDonation.hint} Salamat sa suporta ngayong Pasko!
                   </p>
 
-                  <div className="mt-3 sm:mt-4 flex flex-col [@media(min-width:380px)]:flex-row items-stretch [@media(min-width:380px)]:items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard
-                          ?.writeText(DONATION_PHONE)
-                          .then(() => {
-                            setDonationCopied(true);
-                            window.setTimeout(() => setDonationCopied(false), 1600);
-                          })
-                          .catch(() => { });
-                      }}
-                      className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-gradient-to-b from-[#15803D] to-[#14532D] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#0D3A1F] shadow-[0_3px_0_#0D3A1F] cursor-pointer active:translate-y-0.5"
-                    >
-                      <span className="tabular-nums truncate">{DONATION_PHONE}</span>
-                      <span className="shrink-0 text-[10px] font-extrabold text-[#FDE68A]">
-                        {donationCopied ? '✓ Copied!' : 'Copy'}
-                      </span>
-                    </button>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    {activeDonation.phone && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard
+                            ?.writeText(activeDonation.phone!)
+                            .then(() => {
+                              setDonationCopied(true);
+                              window.setTimeout(() => setDonationCopied(false), 1600);
+                            })
+                            .catch(() => { });
+                        }}
+                        className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#15803D] to-[#14532D] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#0D3A1F] shadow-[0_3px_0_#0D3A1F] cursor-pointer active:translate-y-0.5 whitespace-nowrap"
+                      >
+                        <span className="tabular-nums">{activeDonation.phone}</span>
+                        <span className="shrink-0 text-[10px] font-extrabold text-[#FDE68A]">
+                          {donationCopied ? '✓ Copied!' : 'Copy'}
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
                       onClick={() => setShowDonation(false)}
-                      className="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#DC2626] to-[#B91C1C] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#7F1D1D] shadow-[0_3px_0_#7F1D1D] cursor-pointer active:translate-y-0.5"
+                      className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-b from-[#DC2626] to-[#B91C1C] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#7F1D1D] shadow-[0_3px_0_#7F1D1D] cursor-pointer active:translate-y-0.5 whitespace-nowrap"
                     >
                       Close
                     </button>

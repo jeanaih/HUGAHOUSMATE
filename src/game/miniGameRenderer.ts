@@ -68,17 +68,20 @@ function drawPbbEyeEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.restore();
 }
 
-/**
- * Shared INDOOR PBB Activity Area Studio Arena (warm studio walls, spotlight beams,
- * polished hardwood/rubber court surround, indoor bleacher railings, cheering cast chibis).
- */
-function drawIndoorActivityRoom(
-  ctx: CanvasRenderingContext2D,
-  worldW: number,
-  worldH: number,
-  time: number,
-  castRenderer?: HouseRenderer,
-): void {
+const studioBackdropCache = new Map<string, HTMLCanvasElement>();
+
+function ensureIndoorStudioBackdrop(worldW: number, worldH: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${worldW}x${worldH}`;
+  const cached = studioBackdropCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = worldW;
+  canvas.height = worldH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
   // Deep warm studio outer backdrop
   ctx.fillStyle = '#3B2C22';
   ctx.fillRect(0, 0, worldW, worldH);
@@ -124,7 +127,7 @@ function drawIndoorActivityRoom(
     ctx.stroke();
   }
 
-  // Soft overhead studio spotlight pools (adds rich indoor atmosphere)
+  // Soft overhead studio spotlight pools (baked once into static backdrop)
   for (const [lx, ly, rad] of [
     [worldW * 0.25, 190, 180],
     [worldW * 0.75, 190, 180],
@@ -208,6 +211,50 @@ function drawIndoorActivityRoom(
     }
   }
 
+  // Indoor Studio Camera / Potted studio plant accents in bottom corners
+  for (const [px, py] of [
+    [42, worldH - 46],
+    [worldW - 42, worldH - 46],
+  ]) {
+    roundRect(ctx, px - 14, py, 28, 22, 5);
+    ctx.fillStyle = '#C27D48';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = '#4F8F45';
+    for (const [ox, oy, rr] of [
+      [-8, -6, 11],
+      [8, -6, 11],
+      [0, -14, 12],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(px + ox, py + oy, rr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  studioBackdropCache.set(key, canvas);
+  return canvas;
+}
+
+/**
+ * Shared INDOOR PBB Activity Area Studio Arena (warm studio walls, spotlight beams,
+ * polished hardwood/rubber court surround, indoor bleacher railings, cheering cast chibis).
+ */
+function drawIndoorActivityRoom(
+  ctx: CanvasRenderingContext2D,
+  worldW: number,
+  worldH: number,
+  time: number,
+  castRenderer?: HouseRenderer,
+): void {
+  const backdrop = ensureIndoorStudioBackdrop(worldW, worldH);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0);
+  }
+
   // Indoor Housemate spectators along left & right bleachers
   const spectatorCast: Array<[string, number, number, 'left' | 'right']> = [
     ['daniela', 42, 206, 'right'],
@@ -236,30 +283,6 @@ function drawIndoorActivityRoom(
       ctx.restore();
     }
   });
-
-  // Indoor Studio Camera / Potted studio plant accents in bottom corners
-  for (const [px, py] of [
-    [42, worldH - 46],
-    [worldW - 42, worldH - 46],
-  ]) {
-    roundRect(ctx, px - 14, py, 28, 22, 5);
-    ctx.fillStyle = '#C27D48';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = '#4F8F45';
-    for (const [ox, oy, rr] of [
-      [-8, -6, 11],
-      [8, -6, 11],
-      [0, -14, 12],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(px + ox, py + oy, rr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
 }
 
 function drawScoreboard(

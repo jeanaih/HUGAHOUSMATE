@@ -15,6 +15,7 @@ import {
   DONUT_INVISIBLE_DURATION,
   GEHLEE_BOTHERED_LINES,
   GEHLEE_SING_LINES,
+  getOptimalCanvasDpr,
   GROUP_TAMBAYAN_LINES,
   HOUSE_JOKE_REACTIONS,
   HOUSE_OBSTACLES,
@@ -1499,7 +1500,7 @@ export class GameEngine {
   public resize(width: number, height: number, isTouch: boolean): void {
     const safeW = Math.max(240, Math.floor(width));
     const safeH = Math.max(240, Math.floor(height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getOptimalCanvasDpr();
 
     this.viewW = safeW;
     this.viewH = safeH;

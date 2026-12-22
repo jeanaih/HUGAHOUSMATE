@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { io, type Socket } from 'socket.io-client';
 import {
+  getOptimalCanvasDpr,
   INITIAL_DOORS,
   PLAYER_RUN_SPEED,
   PLAYER_TURBO_MULT,
@@ -437,7 +438,7 @@ export class MultiplayerClient {
     if (!this.canvas || !this.ctx) return;
     const safeW = Math.max(240, Math.floor(width));
     const safeH = Math.max(240, Math.floor(height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getOptimalCanvasDpr();
     this.viewW = safeW;
     this.viewH = safeH;
     this.canvas.width = Math.floor(safeW * dpr);
@@ -818,7 +819,10 @@ export class MultiplayerClient {
           !p.isOut
         ) {
           const mag = Math.hypot(input.moveX, input.moveY);
-          const sprinting = input.sprint && mag > 0.1 && !p.staminaExhausted;
+          const sprinting =
+            (p.turboTimer > 0 || input.sprint) &&
+            mag > 0.1 &&
+            (p.turboTimer > 0 || !p.staminaExhausted);
           let speed = sprinting ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
           if (p.turboTimer > 0) speed *= PLAYER_TURBO_MULT;
           if (p.role === 'ronnie_hugger') speed *= 1.07;

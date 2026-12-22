@@ -1,4 +1,5 @@
 import {
+  getOptimalCanvasDpr,
   HOUSEMATE_PROFILES,
   NAV_EDGES,
   NAV_NODES,
@@ -457,7 +458,7 @@ export class LocalTagRunner {
   public resize(width: number, height: number): void {
     this.viewW = Math.max(320, Math.floor(width));
     this.viewH = Math.max(240, Math.floor(height));
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = getOptimalCanvasDpr();
     if (!this.canvas) return;
     this.canvas.width = Math.floor(this.viewW * this.dpr);
     this.canvas.height = Math.floor(this.viewH * this.dpr);
@@ -1152,7 +1153,10 @@ export class LocalTagRunner {
       tagMode: this.tagMode,
       activityEventUnlocked: false,
       announcement: this.announcement,
-      players: this.players,
+      players: this.players.map((p) => ({
+        ...p,
+        bubble: p.bubble ? { ...p.bubble } : null,
+      })),
       doors: this.doors.map((d) => ({
         id: d.id,
         openAmount: d.openAmount,
@@ -1364,7 +1368,7 @@ export class LocalTagRunner {
     }
 
     this.snapTimer += dt;
-    if (this.snapTimer >= 0.08) {
+    if (this.snapTimer >= 0.05) {
       this.snapTimer = 0;
       this.emitSnapshot();
     }

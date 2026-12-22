@@ -16,7 +16,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../game/config';
 import type { CustomCharacterConfig } from '../game/customCharacter';
 import type {
@@ -86,7 +86,14 @@ export function MiniGameOverlay({
   const [chatDraft, setChatDraft] = useState('');
   const [hasUnreadChat, setHasUnreadChat] = useState(false);
   const [sprintHeld, setSprintHeld] = useState(false);
+  const [activeAxisDir, setActiveAxisDir] = useState<'left' | 'right' | 'up' | 'down' | null>(null);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const sprintPointerIdRef = useRef<number | null>(null);
+  const axisPointerIdRef = useRef<number | null>(null);
+  const onJoystickRef = useRef(onJoystick);
+  onJoystickRef.current = onJoystick;
+  const onSprintChangeRef = useRef(onSprintChange);
+  onSprintChangeRef.current = onSprintChange;
   const lastSeenChatIdRef = useRef<string | null>(
     chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : null,
   );
@@ -147,11 +154,105 @@ export function MiniGameOverlay({
     });
   };
 
-  const holdAxis = (dx: number, dy: number) => onJoystick(dx, dy);
-  const releaseAxis = () => onJoystick(0, 0);
+  const releaseSprintHold = useCallback(() => {
+    sprintPointerIdRef.current = null;
+    setSprintHeld(false);
+    onSprintChangeRef.current(false);
+  }, []);
+
+  const releaseAxis = useCallback(() => {
+    axisPointerIdRef.current = null;
+    setActiveAxisDir(null);
+    onJoystickRef.current(0, 0);
+  }, []);
+
+  const startSprintHold = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (sprintPointerIdRef.current !== null) return;
+    sprintPointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore unsupported capture
+    }
+    setSprintHeld(true);
+    onSprintChangeRef.current(true);
+  }, []);
+
+  const endSprintHold = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      if (sprintPointerIdRef.current !== e.pointerId) return;
+      releaseSprintHold();
+    },
+    [releaseSprintHold],
+  );
+
+  const startAxisHold = useCallback(
+    (
+      e: React.PointerEvent<HTMLButtonElement>,
+      dx: number,
+      dy: number,
+      dir: 'left' | 'right' | 'up' | 'down',
+    ) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (axisPointerIdRef.current !== null && axisPointerIdRef.current !== e.pointerId) return;
+      axisPointerIdRef.current = e.pointerId;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore unsupported capture
+      }
+      setActiveAxisDir(dir);
+      onJoystickRef.current(dx, dy);
+    },
+    [],
+  );
+
+  const endAxisHold = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      if (axisPointerIdRef.current !== e.pointerId) return;
+      releaseAxis();
+    },
+    [releaseAxis],
+  );
+
+  // Register global pointer release listeners once on mount so snapshot updates
+  // never drop active Dash/Run/D-Pad holds on mobile.
+  useEffect(() => {
+    const onGlobalPointerUp = (e: PointerEvent) => {
+      if (sprintPointerIdRef.current === e.pointerId) {
+        releaseSprintHold();
+      }
+      if (axisPointerIdRef.current === e.pointerId) {
+        releaseAxis();
+      }
+    };
+    const onWindowBlur = () => {
+      releaseSprintHold();
+      releaseAxis();
+    };
+    window.addEventListener('pointerup', onGlobalPointerUp);
+    window.addEventListener('pointercancel', onGlobalPointerUp);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('pointerup', onGlobalPointerUp);
+      window.removeEventListener('pointercancel', onGlobalPointerUp);
+      window.removeEventListener('blur', onWindowBlur);
+      onSprintChangeRef.current(false);
+      onJoystickRef.current(0, 0);
+    };
+  }, [releaseAxis, releaseSprintHold]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between pl-[max(0.65rem,env(safe-area-inset-left))] pr-[max(0.65rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none">
+    <div
+      data-touch-controls="true"
+      onContextMenu={(e) => e.preventDefault()}
+      className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between pl-[max(0.65rem,env(safe-area-inset-left))] pr-[max(0.65rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none"
+    >
       {/* Top Floating HUD — Timer & Turn moved to TOP-RIGHT so center banner is 100% clear! */}
       <div className="relative z-30 flex items-start justify-between gap-2">
         {/* Top-Left: Scoreboard + Room Code + Multiplayer Chat Drawer */}
@@ -496,23 +597,10 @@ export function MiniGameOverlay({
                     <button
                       type="button"
                       aria-label="Hold to charge, release to dash"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        setSprintHeld(true);
-                        onSprintChange(true);
-                      }}
-                      onPointerUp={() => {
-                        setSprintHeld(false);
-                        onSprintChange(false);
-                      }}
-                      onPointerLeave={() => {
-                        setSprintHeld(false);
-                        onSprintChange(false);
-                      }}
-                      onPointerCancel={() => {
-                        setSprintHeld(false);
-                        onSprintChange(false);
-                      }}
+                      onPointerDown={startSprintHold}
+                      onPointerUp={endSprintHold}
+                      onPointerCancel={endSprintHold}
+                      onLostPointerCapture={endSprintHold}
                       className={`w-[70px] h-[70px] sm:w-[78px] sm:h-[78px] md:w-[90px] md:h-[90px] rounded-full border-[3px] border-white font-display font-bold text-xs sm:text-sm md:text-base text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${isDashing
                         ? 'bg-[#0284C7] scale-105 shadow-[0_0_16px_rgba(56,189,248,0.85)]'
                         : isFull && isCharging
@@ -534,34 +622,36 @@ export function MiniGameOverlay({
           ) : isDefender ? (
             <div className="flex items-end justify-between gap-3 pb-1">
               {/* Defender Arrow Pad bottom-left */}
-              <div className="pointer-events-auto flex items-center gap-2">
+              <div className="pointer-events-auto flex items-center gap-2 touch-none">
                 {defenderAxis === 'h' ? (
                   <>
                     <button
                       type="button"
                       aria-label="Move Left"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        holdAxis(-1, 0);
-                      }}
-                      onPointerUp={releaseAxis}
-                      onPointerLeave={releaseAxis}
-                      onPointerCancel={releaseAxis}
-                      className="w-16 h-16 rounded-2xl bg-[#FFF9EE]/92 active:bg-[#FDE047] border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer"
+                      onPointerDown={(e) => startAxisHold(e, -1, 0, 'left')}
+                      onPointerUp={endAxisHold}
+                      onPointerCancel={endAxisHold}
+                      onLostPointerCapture={endAxisHold}
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer transition-transform duration-75 ${
+                        activeAxisDir === 'left'
+                          ? 'bg-[#FDE047] translate-y-1 shadow-[0_1px_0_#2B1B12]'
+                          : 'bg-[#FFF9EE]/92 shadow-[0_4px_0_#2B1B12]'
+                      }`}
                     >
                       <ChevronLeft className="w-9 h-9" />
                     </button>
                     <button
                       type="button"
                       aria-label="Move Right"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        holdAxis(1, 0);
-                      }}
-                      onPointerUp={releaseAxis}
-                      onPointerLeave={releaseAxis}
-                      onPointerCancel={releaseAxis}
-                      className="w-16 h-16 rounded-2xl bg-[#FFF9EE]/92 active:bg-[#FDE047] border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer"
+                      onPointerDown={(e) => startAxisHold(e, 1, 0, 'right')}
+                      onPointerUp={endAxisHold}
+                      onPointerCancel={endAxisHold}
+                      onLostPointerCapture={endAxisHold}
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer transition-transform duration-75 ${
+                        activeAxisDir === 'right'
+                          ? 'bg-[#FDE047] translate-y-1 shadow-[0_1px_0_#2B1B12]'
+                          : 'bg-[#FFF9EE]/92 shadow-[0_4px_0_#2B1B12]'
+                      }`}
                     >
                       <ChevronRight className="w-9 h-9" />
                     </button>
@@ -571,28 +661,30 @@ export function MiniGameOverlay({
                     <button
                       type="button"
                       aria-label="Move Up"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        holdAxis(0, -1);
-                      }}
-                      onPointerUp={releaseAxis}
-                      onPointerLeave={releaseAxis}
-                      onPointerCancel={releaseAxis}
-                      className="w-16 h-14 rounded-2xl bg-[#FFF9EE]/92 active:bg-[#FDE047] border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer"
+                      onPointerDown={(e) => startAxisHold(e, 0, -1, 'up')}
+                      onPointerUp={endAxisHold}
+                      onPointerCancel={endAxisHold}
+                      onLostPointerCapture={endAxisHold}
+                      className={`w-16 h-14 rounded-2xl border-[3px] border-[#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer transition-transform duration-75 ${
+                        activeAxisDir === 'up'
+                          ? 'bg-[#FDE047] translate-y-1 shadow-[0_1px_0_#2B1B12]'
+                          : 'bg-[#FFF9EE]/92 shadow-[0_4px_0_#2B1B12]'
+                      }`}
                     >
                       <ChevronUp className="w-9 h-9" />
                     </button>
                     <button
                       type="button"
                       aria-label="Move Down"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        holdAxis(0, 1);
-                      }}
-                      onPointerUp={releaseAxis}
-                      onPointerLeave={releaseAxis}
-                      onPointerCancel={releaseAxis}
-                      className="w-16 h-14 rounded-2xl bg-[#FFF9EE]/92 active:bg-[#FDE047] border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer"
+                      onPointerDown={(e) => startAxisHold(e, 0, 1, 'down')}
+                      onPointerUp={endAxisHold}
+                      onPointerCancel={endAxisHold}
+                      onLostPointerCapture={endAxisHold}
+                      className={`w-16 h-14 rounded-2xl border-[3px] border-[#2B1B12] flex items-center justify-center text-[#2B1B12] touch-none cursor-pointer transition-transform duration-75 ${
+                        activeAxisDir === 'down'
+                          ? 'bg-[#FDE047] translate-y-1 shadow-[0_1px_0_#2B1B12]'
+                          : 'bg-[#FFF9EE]/92 shadow-[0_4px_0_#2B1B12]'
+                      }`}
                     >
                       <ChevronDown className="w-9 h-9" />
                     </button>
@@ -617,23 +709,10 @@ export function MiniGameOverlay({
                   <button
                     type="button"
                     aria-label="Sprint"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      setSprintHeld(true);
-                      onSprintChange(true);
-                    }}
-                    onPointerUp={() => {
-                      setSprintHeld(false);
-                      onSprintChange(false);
-                    }}
-                    onPointerLeave={() => {
-                      setSprintHeld(false);
-                      onSprintChange(false);
-                    }}
-                    onPointerCancel={() => {
-                      setSprintHeld(false);
-                      onSprintChange(false);
-                    }}
+                    onPointerDown={startSprintHold}
+                    onPointerUp={endSprintHold}
+                    onPointerCancel={endSprintHold}
+                    onLostPointerCapture={endSprintHold}
                     className={`w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-full border-[3px] border-white font-display font-bold text-xs text-white flex flex-col items-center justify-center gap-0.5 touch-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${sprintHeld
                       ? 'bg-[#047857] translate-y-1 scale-95 shadow-[0_2px_0_#064E3B]'
                       : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
@@ -658,7 +737,10 @@ export function MiniGameOverlay({
                           key={lid}
                           type="button"
                           disabled={otherHuman}
-                          onClick={() => onSwitchLine(lid)}
+                          onClick={() => {
+                            releaseAxis();
+                            onSwitchLine(lid);
+                          }}
                           className={`px-2.5 py-2 rounded-2xl border-[2.5px] font-display text-xs font-bold shadow-[0_3px_0_#2B1B12] transition-all ${mine
                             ? 'bg-[#FACC15] text-[#2B1B12] border-[#2B1B12] -translate-y-0.5 cursor-default'
                             : otherHuman

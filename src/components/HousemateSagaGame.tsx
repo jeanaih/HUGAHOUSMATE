@@ -501,7 +501,8 @@ export function HousemateSagaGame({
   >(null);
   const [idleNonce, setIdleNonce] = useState(0);
 
-  const swipeStartRef = useRef<{ r: number; c: number; x: number; y: number } | null>(null);
+  const swipeStartRef = useRef<{ r: number; c: number; x: number; y: number; pointerId: number } | null>(null);
+  const suppressNextClickRef = useRef(false);
   const reportedRef = useRef(false);
   const scoreRef = useRef(0);
   scoreRef.current = score;
@@ -1566,7 +1567,7 @@ export function HousemateSagaGame({
             </div>
 
             {/* 8×8 Frameless Chibi Heads + Upgraded Sponsor Power-Ups Layer */}
-            <div className="relative z-10 w-full h-full grid grid-cols-8 grid-rows-8">
+            <div className="relative z-10 w-full h-full grid grid-cols-8 grid-rows-8 touch-none select-none">
               {board.map((row, r) =>
                 row.map((cell, c) => {
                   const key = `${r},${c}`;
@@ -1588,29 +1589,65 @@ export function HousemateSagaGame({
                     <button
                       key={cell.uid}
                       type="button"
-                      onClick={() => handleTileTap(r, c)}
+                      onClick={() => {
+                        if (suppressNextClickRef.current) {
+                          suppressNextClickRef.current = false;
+                          return;
+                        }
+                        handleTileTap(r, c);
+                      }}
                       onPointerDown={(e) => {
                         markPlayerActive();
+                        suppressNextClickRef.current = false;
                         if (busy || gameOver || showPreStart || armedBooster) return;
-                        swipeStartRef.current = { r, c, x: e.clientX, y: e.clientY };
+                        swipeStartRef.current = {
+                          r,
+                          c,
+                          x: e.clientX,
+                          y: e.clientY,
+                          pointerId: e.pointerId,
+                        };
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // ignore unsupported capture
+                        }
                       }}
                       onPointerMove={(e) => {
                         const start = swipeStartRef.current;
-                        if (!start || start.r !== r || start.c !== c || busy || showPreStart || armedBooster) return;
+                        if (
+                          !start ||
+                          start.pointerId !== e.pointerId ||
+                          start.r !== r ||
+                          start.c !== c ||
+                          busy ||
+                          showPreStart ||
+                          armedBooster
+                        ) {
+                          return;
+                        }
                         const dx = e.clientX - start.x;
                         const dy = e.clientY - start.y;
-                        if (Math.hypot(dx, dy) < 18) return;
+                        if (Math.hypot(dx, dy) < 16) return;
                         swipeStartRef.current = null;
+                        suppressNextClickRef.current = true;
                         if (Math.abs(dx) >= Math.abs(dy)) {
                           void attemptSwap(r, c, r, c + (dx > 0 ? 1 : -1));
                         } else {
                           void attemptSwap(r, c, r + (dy > 0 ? 1 : -1), c);
                         }
                       }}
-                      onPointerUp={() => {
-                        swipeStartRef.current = null;
+                      onPointerUp={(e) => {
+                        if (swipeStartRef.current?.pointerId === e.pointerId) {
+                          swipeStartRef.current = null;
+                        }
                       }}
-                      className={`relative w-full h-full flex items-center justify-center p-0.5 bg-transparent border-0 focus:outline-none cursor-pointer transition-transform duration-150 ${
+                      onPointerCancel={(e) => {
+                        if (swipeStartRef.current?.pointerId === e.pointerId) {
+                          swipeStartRef.current = null;
+                        }
+                      }}
+                      className={`relative w-full h-full flex items-center justify-center p-0.5 bg-transparent border-0 focus:outline-none cursor-pointer touch-none transition-transform duration-150 ${
                         cell.isNew ? 'saga-fall-in' : ''
                       } ${isReversingTile ? 'saga-invalid-shake' : ''} ${
                         isPopping

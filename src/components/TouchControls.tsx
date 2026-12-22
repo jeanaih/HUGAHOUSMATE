@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Hammer, Heart, Zap } from 'lucide-react';
 
 interface TouchControlsProps {
@@ -6,6 +6,7 @@ interface TouchControlsProps {
   actionLabel?: string;
   actionKind?: 'hug' | 'bonk';
   actionCooldown?: number;
+  hidePrimaryAction?: boolean;
   onJoystick: (dx: number, dy: number) => void;
   onSprintChange: (held: boolean) => void;
   onHug: () => void;
@@ -17,7 +18,7 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-export function FloatingJoystick({
+export const FloatingJoystick = memo(function FloatingJoystick({
   onJoystick,
 }: {
   onJoystick: (dx: number, dy: number) => void;
@@ -27,6 +28,8 @@ export function FloatingJoystick({
   const knobRef = useRef<HTMLDivElement | null>(null);
   const joystickCenterRef = useRef<{ cx: number; cy: number; maxDist: number } | null>(null);
   const joystickPointerIdRef = useRef<number | null>(null);
+  const onJoystickRef = useRef(onJoystick);
+  onJoystickRef.current = onJoystick;
   const [joystickPos, setJoystickPos] = useState<{ x: number; y: number } | null>(null);
 
   const joystickActive = joystickPos !== null;
@@ -57,7 +60,7 @@ export function FloatingJoystick({
 
       if (dist <= 0.5) {
         setKnobOffset(0, 0);
-        onJoystick(0, 0);
+        onJoystickRef.current(0, 0);
         return;
       }
 
@@ -69,14 +72,14 @@ export function FloatingJoystick({
       setKnobOffset(dirX * clamped, dirY * clamped);
 
       if (rawRatio < DEADZONE) {
-        onJoystick(0, 0);
+        onJoystickRef.current(0, 0);
         return;
       }
 
       const scaled = (rawRatio - DEADZONE) / (1 - DEADZONE);
-      onJoystick(dirX * scaled, dirY * scaled);
+      onJoystickRef.current(dirX * scaled, dirY * scaled);
     },
-    [onJoystick, setKnobOffset],
+    [setKnobOffset],
   );
 
   const resetJoystick = useCallback(() => {
@@ -84,9 +87,11 @@ export function FloatingJoystick({
     joystickCenterRef.current = null;
     setJoystickPos(null);
     setKnobOffset(0, 0);
-    onJoystick(0, 0);
-  }, [onJoystick, setKnobOffset]);
+    onJoystickRef.current(0, 0);
+  }, [setKnobOffset]);
 
+  // Register global pointer listeners ONCE on mount so parent state updates
+  // (like 12Hz/25Hz Tag snapshots or pressing Run) never reset active joystick movement.
   useEffect(() => {
     const onGlobalPointerMove = (e: PointerEvent) => {
       if (joystickPointerIdRef.current !== e.pointerId) return;
@@ -111,9 +116,9 @@ export function FloatingJoystick({
       window.removeEventListener('pointercancel', onGlobalPointerUp);
       window.removeEventListener('resize', onWindowResize);
       window.removeEventListener('blur', onWindowBlur);
-      onJoystick(0, 0);
+      onJoystickRef.current(0, 0);
     };
-  }, [onJoystick, resetJoystick, updateFromClient]);
+  }, [resetJoystick, updateFromClient]);
 
   return (
     <div
@@ -123,6 +128,7 @@ export function FloatingJoystick({
       onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (joystickPointerIdRef.current !== null) return;
         const zoneEl = zoneRef.current;
         const baseEl = baseRef.current;
         if (!zoneEl || !baseEl) return;
@@ -207,33 +213,39 @@ export function FloatingJoystick({
       </div>
     </div>
   );
-}
+});
 
-export function TouchControls({
+export const TouchControls = memo(function TouchControls({
   canHugNow,
   actionLabel = 'Hug',
   actionKind = 'hug',
   actionCooldown = 0,
+  hidePrimaryAction = false,
   onJoystick,
   onSprintChange,
   onHug,
 }: TouchControlsProps) {
   const sprintPointerIdRef = useRef<number | null>(null);
   const hugPointerIdRef = useRef<number | null>(null);
+  const onSprintChangeRef = useRef(onSprintChange);
+  onSprintChangeRef.current = onSprintChange;
+  const onHugRef = useRef(onHug);
+  onHugRef.current = onHug;
   const [sprinting, setSprinting] = useState(false);
   const [hugPressed, setHugPressed] = useState(false);
 
   const releaseSprint = useCallback(() => {
     sprintPointerIdRef.current = null;
     setSprinting(false);
-    onSprintChange(false);
-  }, [onSprintChange]);
+    onSprintChangeRef.current(false);
+  }, []);
 
   const releaseHug = useCallback(() => {
     hugPointerIdRef.current = null;
     setHugPressed(false);
   }, []);
 
+  // Register once on mount so parent snapshot updates never reset active Sprint holds.
   useEffect(() => {
     const onGlobalPointerUp = (e: PointerEvent) => {
       if (sprintPointerIdRef.current === e.pointerId) {
@@ -257,9 +269,9 @@ export function TouchControls({
       window.removeEventListener('pointerup', onGlobalPointerUp);
       window.removeEventListener('pointercancel', onGlobalPointerUp);
       window.removeEventListener('blur', onWindowBlur);
-      onSprintChange(false);
+      onSprintChangeRef.current(false);
     };
-  }, [onSprintChange, releaseHug, releaseSprint]);
+  }, [releaseHug, releaseSprint]);
 
   return (
     <div
@@ -269,12 +281,14 @@ export function TouchControls({
     >
       <FloatingJoystick onJoystick={onJoystick} />
 
-      {/* Bottom-right Sprint + Hug Buttons (ergonomic thumb arc for phone & tablet) */}
+      {/* Bottom-right Sprint + Action Buttons (ergonomic thumb arc for phone & tablet) */}
       <div className="pointer-events-auto absolute right-[max(1rem,env(safe-area-inset-right))] sm:right-[max(1.5rem,env(safe-area-inset-right))] md:right-[max(2rem,env(safe-area-inset-right))] lg:right-[max(2.5rem,env(safe-area-inset-right))] bottom-[max(0.85rem,env(safe-area-inset-bottom))] md:bottom-[max(1.35rem,env(safe-area-inset-bottom))] lg:bottom-[max(1.65rem,env(safe-area-inset-bottom))] flex items-end gap-2.5 sm:gap-3.5 md:gap-4 touch-none select-none">
         <button
           type="button"
           onPointerDown={(e) => {
             e.preventDefault();
+            e.stopPropagation();
+            if (sprintPointerIdRef.current !== null) return;
             sprintPointerIdRef.current = e.pointerId;
             try {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -282,13 +296,15 @@ export function TouchControls({
               // ignore unsupported capture
             }
             setSprinting(true);
-            onSprintChange(true);
+            onSprintChangeRef.current(true);
           }}
           onPointerUp={(e) => {
+            e.stopPropagation();
             if (sprintPointerIdRef.current !== e.pointerId) return;
             releaseSprint();
           }}
           onPointerCancel={(e) => {
+            e.stopPropagation();
             if (sprintPointerIdRef.current !== e.pointerId) return;
             releaseSprint();
           }}
@@ -297,7 +313,11 @@ export function TouchControls({
               releaseSprint();
             }
           }}
-          className={`mb-0.5 md:mb-1 w-14 h-14 sm:w-16 sm:h-16 md:w-[74px] md:h-[74px] lg:w-20 lg:h-20 rounded-full border-[3px] border-white font-display font-bold text-xs sm:text-sm md:text-[15px] text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${
+          className={`${
+            hidePrimaryAction
+              ? 'w-[72px] h-[72px] sm:w-20 sm:h-20 md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 border-4 text-sm sm:text-base md:text-lg'
+              : 'mb-0.5 md:mb-1 w-14 h-14 sm:w-16 sm:h-16 md:w-[74px] md:h-[74px] lg:w-20 lg:h-20 border-[3px] text-xs sm:text-sm md:text-[15px]'
+          } rounded-full border-white font-display font-bold text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${
             sprinting
               ? 'bg-[#047857] translate-y-1 scale-95 shadow-[0_2px_0_#064E3B]'
               : 'bg-[#059669] shadow-[0_5px_0_#064E3B]'
@@ -305,63 +325,72 @@ export function TouchControls({
           aria-pressed={sprinting}
           aria-label="Hold to run"
         >
-          <Zap className="w-4 h-4 md:w-5 md:h-5 fill-white shrink-0" aria-hidden="true" />
+          <Zap
+            className={`${hidePrimaryAction ? 'w-5 h-5 md:w-6 md:h-6' : 'w-4 h-4 md:w-5 md:h-5'} fill-white shrink-0`}
+            aria-hidden="true"
+          />
           <span>Run</span>
         </button>
 
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            hugPointerIdRef.current = e.pointerId;
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              // ignore unsupported capture
-            }
-            setHugPressed(true);
-            onHug();
-          }}
-          onPointerUp={(e) => {
-            if (hugPointerIdRef.current !== e.pointerId) return;
-            releaseHug();
-          }}
-          onPointerCancel={(e) => {
-            if (hugPointerIdRef.current !== e.pointerId) return;
-            releaseHug();
-          }}
-          onLostPointerCapture={(e) => {
-            if (hugPointerIdRef.current === e.pointerId) {
+        {!hidePrimaryAction && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (hugPointerIdRef.current !== null) return;
+              hugPointerIdRef.current = e.pointerId;
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore unsupported capture
+              }
+              setHugPressed(true);
+              onHugRef.current();
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              if (hugPointerIdRef.current !== e.pointerId) return;
               releaseHug();
-            }
-          }}
-          className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color,opacity] duration-100 ease-out ${
-            actionKind === 'bonk'
-              ? actionCooldown > 0
-                ? 'bg-[#64748B] opacity-85 shadow-[0_4px_0_#334155]'
+            }}
+            onPointerCancel={(e) => {
+              e.stopPropagation();
+              if (hugPointerIdRef.current !== e.pointerId) return;
+              releaseHug();
+            }}
+            onLostPointerCapture={(e) => {
+              if (hugPointerIdRef.current === e.pointerId) {
+                releaseHug();
+              }
+            }}
+            className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color,opacity] duration-100 ease-out ${
+              actionKind === 'bonk'
+                ? actionCooldown > 0
+                  ? 'bg-[#64748B] opacity-85 shadow-[0_4px_0_#334155]'
+                  : hugPressed
+                    ? 'bg-[#1E40AF] translate-y-1 scale-95 shadow-[0_2px_0_#172554]'
+                    : canHugNow
+                      ? 'bg-[#2563EB] scale-105 shadow-[0_6px_0_#172554,0_0_0_6px_rgba(59,130,246,0.42)]'
+                      : 'bg-[#244EC2] shadow-[0_6px_0_#172554]'
                 : hugPressed
-                  ? 'bg-[#1E40AF] translate-y-1 scale-95 shadow-[0_2px_0_#172554]'
+                  ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
                   : canHugNow
-                    ? 'bg-[#2563EB] scale-105 shadow-[0_6px_0_#172554,0_0_0_6px_rgba(59,130,246,0.42)]'
-                    : 'bg-[#244EC2] shadow-[0_6px_0_#172554]'
-              : hugPressed
-                ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
-                : canHugNow
-                  ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
-                  : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
-          }`}
-          aria-label={actionKind === 'bonk' ? 'Swing mop to bonk Ronnie' : 'Hug nearby housemate'}
-        >
-          {actionKind === 'bonk' ? (
-            <Hammer className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 shrink-0" aria-hidden="true" />
-          ) : (
-            <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
-          )}
-          <span className="truncate max-w-[78px]">
-            {actionKind === 'bonk' && actionCooldown > 0 ? `${actionCooldown.toFixed(1)}s` : actionLabel}
-          </span>
-        </button>
+                    ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
+                    : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
+            }`}
+            aria-label={actionKind === 'bonk' ? 'Swing mop to bonk Ronnie' : actionLabel}
+          >
+            {actionKind === 'bonk' ? (
+              <Hammer className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 shrink-0" aria-hidden="true" />
+            ) : (
+              <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate max-w-[78px]">
+              {actionKind === 'bonk' && actionCooldown > 0 ? `${actionCooldown.toFixed(1)}s` : actionLabel}
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );
-}
+});

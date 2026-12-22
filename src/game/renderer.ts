@@ -147,6 +147,25 @@ export class HouseRenderer {
     return canvas;
   }
 
+  /** Blit only the visible camera slice of the static house canvas to save mobile GPU bandwidth. */
+  private drawVisibleBackground(
+    ctx: CanvasRenderingContext2D,
+    visMinX: number,
+    visMaxX: number,
+    visMinY: number,
+    visMaxY: number,
+  ): void {
+    const bg = this.ensureBackground();
+    const sx = Math.max(0, Math.floor(visMinX));
+    const sy = Math.max(0, Math.floor(visMinY + WORLD_TOP_OFFSET));
+    const ex = Math.min(bg.width, Math.ceil(visMaxX));
+    const ey = Math.min(bg.height, Math.ceil(visMaxY + WORLD_TOP_OFFSET));
+    const sw = ex - sx;
+    const sh = ey - sy;
+    if (sw <= 0 || sh <= 0) return;
+    ctx.drawImage(bg, sx, sy, sw, sh, sx, sy - WORLD_TOP_OFFSET, sw, sh);
+  }
+
   private fillWoodPlanks(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -769,12 +788,19 @@ export class HouseRenderer {
     ctx.fillRect(0, 0, viewW, viewH);
 
     const { camera, shakeX, shakeY } = state;
+    const cullMargin = 190;
+    const invScale = 1 / Math.max(0.25, camera.scale);
+    const visMinX = (0 - (camera.offsetX + shakeX)) * invScale - cullMargin;
+    const visMaxX = (viewW - (camera.offsetX + shakeX)) * invScale + cullMargin;
+    const visMinY = (0 - (camera.offsetY + shakeY)) * invScale - cullMargin;
+    const visMaxY = (viewH - (camera.offsetY + shakeY)) * invScale + cullMargin;
+
     ctx.save();
     ctx.translate(camera.offsetX + shakeX, camera.offsetY + shakeY);
     ctx.scale(camera.scale, camera.scale);
 
-    // 1. Static cached blueprint house floor & walls
-    ctx.drawImage(this.ensureBackground(), 0, -WORLD_TOP_OFFSET);
+    // 1. Static cached blueprint house floor & walls (clipped to visible camera rect)
+    this.drawVisibleBackground(ctx, visMinX, visMaxX, visMinY, visMaxY);
 
     // 2. Ground rings & telegraphs
     this.drawGroundIndicators(ctx, state);
@@ -784,6 +810,14 @@ export class HouseRenderer {
     const items: DrawItem[] = [];
 
     for (const obs of HOUSE_OBSTACLES) {
+      if (
+        obs.x + obs.w < visMinX ||
+        obs.x > visMaxX ||
+        obs.y + obs.h < visMinY ||
+        obs.y > visMaxY
+      ) {
+        continue;
+      }
       const isBed = obs.kind === 'bed-boy' || obs.kind === 'bed-girl';
       items.push({
         sortY: obs.walkOver
@@ -829,14 +863,26 @@ export class HouseRenderer {
     // Y-sorted 2.5D horizontal walls, bathroom wall fixtures, private room dark floors & 2.5D doors
     this.push25DWallsAndDoorsToSortItems(ctx, state, items);
 
-    if (state.coffee.active) {
+    if (
+      state.coffee.active &&
+      state.coffee.x >= visMinX &&
+      state.coffee.x <= visMaxX &&
+      state.coffee.y >= visMinY &&
+      state.coffee.y <= visMaxY
+    ) {
       items.push({
         sortY: state.coffee.y + 8,
         draw: () => this.drawCoffeePickup(ctx, state.coffee, state.time),
       });
     }
 
-    if (state.rarePickup.active) {
+    if (
+      state.rarePickup.active &&
+      state.rarePickup.x >= visMinX &&
+      state.rarePickup.x <= visMaxX &&
+      state.rarePickup.y >= visMinY &&
+      state.rarePickup.y <= visMaxY
+    ) {
       items.push({
         sortY: state.rarePickup.y + 8,
         draw: () => this.drawRarePickup(ctx, state.rarePickup, state.time),
@@ -844,6 +890,9 @@ export class HouseRenderer {
     }
 
     for (const hm of state.housemates) {
+      if (hm.x < visMinX || hm.x > visMaxX || hm.y < visMinY || hm.y > visMaxY) {
+        continue;
+      }
       // Hide characters inside closed dark Confession / Activity Area / occupied CR stalls so heads never peek above walls
       if (
         hm.inPrivateRoom === 'confession' ||
@@ -871,23 +920,32 @@ export class HouseRenderer {
 
     if (state.jeo.droppedMopPos) {
       const dm = state.jeo.droppedMopPos;
-      const canSteal =
-        !state.isAttract &&
-        !state.player.hasMop &&
-        (Boolean(state.jeo.isHuggingGehlee && !state.jeo.mopStolen) || Boolean(state.jeo.mopStolen));
-      const nearSteal =
-        canSteal && Math.hypot(state.player.x - dm.x, state.player.y - dm.y) <= 78;
-      const promptText = state.jeo.mopStolen ? 'PICK UP MOP [E]' : 'STEAL MOP [E]';
-      items.push({
-        sortY: dm.y - 1,
-        draw: () => this.drawDroppedMop(ctx, dm.x, dm.y, canSteal, state.time, nearSteal, promptText),
-      });
+      if (dm.x >= visMinX && dm.x <= visMaxX && dm.y >= visMinY && dm.y <= visMaxY) {
+        const canSteal =
+          !state.isAttract &&
+          !state.player.hasMop &&
+          (Boolean(state.jeo.isHuggingGehlee && !state.jeo.mopStolen) || Boolean(state.jeo.mopStolen));
+        const nearSteal =
+          canSteal && Math.hypot(state.player.x - dm.x, state.player.y - dm.y) <= 78;
+        const promptText = state.jeo.mopStolen ? 'PICK UP MOP [E]' : 'STEAL MOP [E]';
+        items.push({
+          sortY: dm.y - 1,
+          draw: () => this.drawDroppedMop(ctx, dm.x, dm.y, canSteal, state.time, nearSteal, promptText),
+        });
+      }
     }
 
-    items.push({
-      sortY: state.jeo.y,
-      draw: () => this.drawJeo(ctx, state.jeo, state.time, state.isAttract, state.jeoSkinId),
-    });
+    if (
+      state.jeo.x >= visMinX &&
+      state.jeo.x <= visMaxX &&
+      state.jeo.y >= visMinY &&
+      state.jeo.y <= visMaxY
+    ) {
+      items.push({
+        sortY: state.jeo.y,
+        draw: () => this.drawJeo(ctx, state.jeo, state.time, state.isAttract, state.jeoSkinId),
+      });
+    }
 
     items.push({
       sortY: state.player.y,
@@ -933,20 +991,27 @@ export class HouseRenderer {
       item.draw();
     }
 
-    // 4. Particles (hearts, dust, sparkles, confetti, bonk, steam)
-    this.drawParticles(ctx, state.particles);
+    // 4. Particles (hearts, dust, sparkles, confetti, bonk, steam) — culled to viewport
+    this.drawParticles(ctx, state.particles, visMinX, visMaxX, visMinY, visMaxY);
 
-    // 5. Speech bubbles & in-range HUG prompts (hide bubbles for housemates hidden inside dark CR/Confession)
+    // 5. Speech bubbles & in-range HUG prompts (hide bubbles for off-screen / dark-room housemates)
     if (!state.isAttract) {
       for (const hm of state.housemates) {
         if (hm.inPrivateRoom !== null) continue;
+        if (hm.x < visMinX || hm.x > visMaxX || hm.y < visMinY || hm.y > visMaxY) continue;
         if (hm.inHugRange && !hm.hugged) {
           this.drawHugPrompt(ctx, hm.x, hm.y - 78, state.time, state.isTouch);
         } else if (hm.bubble) {
           this.drawSpeechBubble(ctx, hm.x, hm.y - 76, hm.bubble);
         }
       }
-      if (state.jeo.bubble) {
+      if (
+        state.jeo.bubble &&
+        state.jeo.x >= visMinX &&
+        state.jeo.x <= visMaxX &&
+        state.jeo.y >= visMinY &&
+        state.jeo.y <= visMaxY
+      ) {
         this.drawSpeechBubble(ctx, state.jeo.x, state.jeo.y - 82, state.jeo.bubble);
       }
       if (state.player.bubble) {
@@ -955,7 +1020,14 @@ export class HouseRenderer {
       if ((state.player.emoteTimer ?? 0) > 0 && state.player.emoteKind) {
         this.drawEmoteBadge(ctx, state.player.x, state.player.y - 98, state.player.emoteKind, state.time);
       }
-      if ((state.jeo.emoteTimer ?? 0) > 0 && state.jeo.emoteKind) {
+      if (
+        (state.jeo.emoteTimer ?? 0) > 0 &&
+        state.jeo.emoteKind &&
+        state.jeo.x >= visMinX &&
+        state.jeo.x <= visMaxX &&
+        state.jeo.y >= visMinY &&
+        state.jeo.y <= visMaxY
+      ) {
         this.drawEmoteBadge(ctx, state.jeo.x, state.jeo.y - 98, state.jeo.emoteKind, state.time);
       }
     }
@@ -23470,8 +23542,16 @@ export class HouseRenderer {
     ctx.restore();
   }
 
-  private drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[]): void {
+  private drawParticles(
+    ctx: CanvasRenderingContext2D,
+    particles: Particle[],
+    visMinX = -Infinity,
+    visMaxX = Infinity,
+    visMinY = -Infinity,
+    visMaxY = Infinity,
+  ): void {
     for (const pt of particles) {
+      if (pt.x < visMinX || pt.x > visMaxX || pt.y < visMinY || pt.y > visMaxY) continue;
       const t = pt.life / pt.maxLife;
       const alpha = Math.max(0, pt.alpha * (1 - t));
       ctx.save();
@@ -23796,8 +23876,8 @@ export class HouseRenderer {
     ctx.translate(camera.offsetX, camera.offsetY);
     ctx.scale(camera.scale, camera.scale);
 
-    // 1. Static cached blueprint house
-    ctx.drawImage(this.ensureBackground(), 0, -WORLD_TOP_OFFSET);
+    // 1. Static cached blueprint house (clipped to visible camera rect)
+    this.drawVisibleBackground(ctx, visMinX, visMaxX, visMinY, visMaxY);
 
     // 2. Interactive furniture proximity glow & player role rings
     if (nearestPrompt) {
@@ -24504,18 +24584,19 @@ export class HouseRenderer {
       };
       this.drawJeo(ctx, dummyJeo, animTime, true, skinId, seatedWave);
     } else {
-      const baseProf =
-        HOUSEMATE_PROFILES.find((h) => h.id === characterId) ??
-        SHOP_HOUSEMATE_PROFILES.find((s) => s.id === characterId) ??
-        NPC_PROFILES.find((n) => n.id === characterId) ??
-        HOUSEMATE_PROFILES[0];
-      const profile = skinId
-        ? applyEquippedSkinToProfile(baseProf, { [baseProf.id]: skinId })
-        : baseProf;
+      const baseProf = ALL_CAST_BASE_MAP.get(characterId) ?? HOUSEMATE_PROFILES[0];
+      const cacheKey = `${baseProf.id}:${skinId ?? ''}`;
+      let profile = this.skinProfileCache.get(cacheKey);
+      if (!profile) {
+        profile = skinId
+          ? applyEquippedSkinToProfile(baseProf, { [baseProf.id]: skinId })
+          : baseProf;
+        this.skinProfileCache.set(cacheKey, profile);
+      }
       const hm: HousemateEntity = {
         index: 0,
         profile,
-        isNpc: NPC_PROFILES.some((n) => n.id === baseProf.id),
+        isNpc: Boolean(baseProf.isNpc),
         x: 0,
         y: 0,
         vx: isMoving ? 80 : 0,

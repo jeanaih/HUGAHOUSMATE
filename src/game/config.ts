@@ -20,6 +20,21 @@ export const WORLD_WIDTH = 1600;
 export const WORLD_HEIGHT = 2160;
 export const WORLD_TOP_OFFSET = 440;
 
+/**
+ * Mobile-aware canvas DPR cap:
+ * High-DPI phones (dpr 2.75–3+) render 4×–9× pixels at full DPR. Capping touch/compact screens
+ * at 1.5 cuts GPU pixel fill rate by ~44% while keeping sprites crisp and preventing mobile lag.
+ */
+export function getOptimalCanvasDpr(maxDesktopDpr = 2): number {
+  if (typeof window === 'undefined') return 1;
+  const raw = window.devicePixelRatio || 1;
+  const isCoarseOrCompact =
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    Math.min(window.innerWidth || 1024, window.innerHeight || 768) <= 520;
+  const cap = isCoarseOrCompact ? Math.min(1.5, maxDesktopDpr) : maxDesktopDpr;
+  return Math.max(1, Math.min(raw, cap));
+}
+
 // Legacy safe fallback bounds for world clamping
 export const WALL_TOP = -320;
 export const WALL_BOTTOM = 2106;
@@ -1856,6 +1871,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     subtitle: 'GEHLEE · LIMITED SKIN',
     description: 'Platinum tiara updo, ruby jewelry, crimson satin ballgown & gold lace ruffles.',
     rarity: 'limited',
+    spinOnly: true,
     price: 10000,
     accent: '#991B1B',
     hair: '#F3E3B3',
@@ -1873,6 +1889,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     subtitle: 'GEHLEE · LIMITED SKIN',
     description: 'Plush unicorn kigurumi with gold horn, rainbow mane, pastel wings, tail & star wand.',
     rarity: 'limited',
+    spinOnly: true,
     price: 10000,
     accent: '#A855F7',
     hair: '#4A3123',
@@ -1908,6 +1925,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     subtitle: 'GEHLEE · LIMITED SKIN',
     description: 'Sheer bow updo, sparkly silver gown, rainbow shawl & open-back blue drape.',
     rarity: 'limited',
+    spinOnly: true,
     price: 10000,
     accent: '#0284C7',
     hair: '#272220',

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import type { HousemateProfile } from '../game/types';
 
 interface RonnieFigureProps {
@@ -244,7 +244,7 @@ export function RonnieFigure({
   );
 }
 
-export function RonniePortrait({
+export const RonniePortrait = memo(function RonniePortrait({
   skinId,
   frameless = false,
   className = 'w-9 h-9',
@@ -303,7 +303,7 @@ export function RonniePortrait({
       {!frameless && <circle cx="32" cy="32" r="30" fill="none" stroke="#244EC2" strokeWidth="3.2" />}
     </svg>
   );
-}
+});
 
 interface HousematePortraitProps {
   profile: HousemateProfile;
@@ -313,13 +313,14 @@ interface HousematePortraitProps {
   className?: string;
 }
 
-export function HousematePortrait({
-  profile,
-  hugged = false,
-  goldOutline = profile.id === 'gehlee',
-  frameless = false,
-  className = 'w-8 h-8',
-}: HousematePortraitProps) {
+export const HousematePortrait = memo(
+  function HousematePortrait({
+    profile,
+    hugged = false,
+    goldOutline = profile.id === 'gehlee',
+    frameless = false,
+    className = 'w-8 h-8',
+  }: HousematePortraitProps) {
   const showPrimoMustache =
     profile.id === 'primo' ||
     profile.hairStyle === 'primo-shaggy' ||
@@ -1828,9 +1829,23 @@ export function HousematePortrait({
       )}
     </svg>
   );
-}
+  },
+  (prev, next) =>
+    prev.hugged === next.hugged &&
+    prev.goldOutline === next.goldOutline &&
+    prev.frameless === next.frameless &&
+    prev.className === next.className &&
+    (prev.profile === next.profile ||
+      (prev.profile.id === next.profile.id &&
+        prev.profile.hairStyle === next.profile.hairStyle &&
+        prev.profile.outfitStyle === next.profile.outfitStyle &&
+        prev.profile.hair === next.profile.hair &&
+        prev.profile.primary === next.profile.primary &&
+        prev.profile.accent === next.profile.accent &&
+        prev.profile.skin === next.profile.skin)),
+);
 
-export function JeoPortrait({
+export const JeoPortrait = memo(function JeoPortrait({
   alert = false,
   skinId,
   frameless = false,
@@ -1949,7 +1964,7 @@ export function JeoPortrait({
       )}
     </svg>
   );
-}
+});
 
 interface JeoFigureProps {
   pose?: 'mop' | 'guard' | 'bonk';

@@ -229,6 +229,99 @@
         "shipId",
         "updatedAt"
       ]
+    },
+    "RedeemCode": {
+      "title": "RedeemCode",
+      "description": "Admin-managed promotional redeem code whose reward is delivered to a signed-in player's House Mail inbox.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_\\-]+$",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "rewardCoins": {
+          "type": "integer",
+          "description": "Coin reward delivered via House Mail (0 to 1,000,000)."
+        },
+        "rewardSkinId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional skin ID reward (empty string if none)."
+        },
+        "rewardSkinName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Display name of the optional skin reward (empty string if none)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this code is currently active and redeemable."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "title",
+        "body",
+        "tag",
+        "rewardCoins",
+        "rewardSkinId",
+        "rewardSkinName",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedeemClaim": {
+      "title": "RedeemClaim",
+      "description": "Immutable per-user redeem receipt (doc ID = {uid}_{CODE}) enforcing 1 claim per signed-in account per code.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_\\-]+$",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "code",
+        "claimedAt"
+      ]
     }
   },
   "firestore": {
@@ -249,6 +342,18 @@
         "$ref": "#/entities/ShipVote"
       },
       "description": "Live community ship voting records (1 active vote document per authenticated user)."
+    },
+    "/redeemCodes/{code}": {
+      "schema": {
+        "$ref": "#/entities/RedeemCode"
+      },
+      "description": "Admin-managed promo redeem codes (single-doc get by exact code for signed-in users, admin-only list and write)."
+    },
+    "/redeemClaims/{claimId}": {
+      "schema": {
+        "$ref": "#/entities/RedeemClaim"
+      },
+      "description": "Immutable per-account redeem receipts keyed by {uid}_{CODE}."
     }
   }
 }

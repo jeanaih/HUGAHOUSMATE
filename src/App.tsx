@@ -4318,6 +4318,10 @@ export function App() {
               onSignOut={() => void handleSignOut()}
               onSaveProfile={handleSaveProfile}
               onClaimRewards={handleStartConfessionClaim}
+              onOpenMail={() => {
+                setShowAchievements(false);
+                setShowMail(true);
+              }}
               onClose={() => setShowAchievements(false)}
             />
           )}

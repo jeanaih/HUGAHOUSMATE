@@ -1358,11 +1358,12 @@ export function JigsawPuzzleGame({
           }
         >
           <div
-            className={
+            onContextMenu={(e) => e.preventDefault()}
+            className={`${
               isPortrait
                 ? 'w-full h-full flex flex-row items-center gap-2 overflow-x-auto overflow-y-hidden [scrollbar-width:none] px-1'
                 : 'w-full flex-1 min-h-0 flex flex-col items-center gap-2 overflow-y-auto overflow-x-hidden [scrollbar-width:none] py-0.5'
-            }
+            } ${dragging ? 'touch-none' : ''}`}
           >
             {unplacedIds.map((id) => {
               const piece = pieceById.get(id);
@@ -1373,9 +1374,10 @@ export function JigsawPuzzleGame({
                 <button
                   key={id}
                   type="button"
+                  onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => handlePiecePointerDown(id, e)}
                   aria-label={`Puzzle piece ${id + 1}`}
-                  className={`relative shrink-0 rounded-xl p-1 flex items-center justify-center cursor-grab active:cursor-grabbing transition-transform duration-150 ${
+                  className={`relative shrink-0 rounded-xl p-1 flex items-center justify-center cursor-grab active:cursor-grabbing select-none transition-transform duration-150 ${
                     isPortrait ? 'w-[74px] h-[74px]' : 'w-[76px] h-[76px] sm:w-[92px] sm:h-[92px]'
                   } ${
                     isDraggingThis
@@ -1389,7 +1391,7 @@ export function JigsawPuzzleGame({
                     src={piece.dataUrl}
                     alt=""
                     draggable={false}
-                    className="w-full h-full object-contain pointer-events-none drop-shadow-[0_2px_4px_rgba(43,27,18,0.34)]"
+                    className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_2px_4px_rgba(43,27,18,0.34)]"
                   />
                 </button>
               );

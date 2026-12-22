@@ -2,13 +2,16 @@ import {
   Award,
   Check,
   ChevronRight,
+  ClipboardPaste,
   Clock,
   Copy,
   Gamepad2,
+  Gift,
   Globe,
   Heart,
   Lock,
   LogOut,
+  Mail,
   Maximize2,
   Pencil,
   Pizza,
@@ -23,8 +26,12 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
-import type { CloudPlayerProfile } from '../lib/firebase';
+import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  redeemGiftCode,
+  type CloudPlayerProfile,
+  type RedeemGiftCodeResult,
+} from '../lib/firebase';
 import {
   ACHIEVEMENT_TRACKS,
   ALL_ACHIEVEMENT_TIERS,
@@ -122,6 +129,7 @@ interface AchievementsModalProps {
   onSignOut?: () => void;
   onSaveProfile?: (patch: { displayName: string; favoriteCharacter: string }) => Promise<void> | void;
   onClaimRewards: (tiers: AchievementTier[]) => void;
+  onOpenMail?: () => void;
   onClose: () => void;
 }
 
@@ -178,6 +186,7 @@ export function AchievementsModal({
   onSignOut,
   onSaveProfile,
   onClaimRewards,
+  onOpenMail,
   onClose,
 }: AchievementsModalProps) {
   const [activeTab, setActiveTab] = useState<ProfileTabId>('profile');
@@ -192,6 +201,11 @@ export function AchievementsModal({
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
+  // Redeem Code state
+  const [redeemInput, setRedeemInput] = useState<string>('');
+  const [redeeming, setRedeeming] = useState<boolean>(false);
+  const [redeemResult, setRedeemResult] = useState<RedeemGiftCodeResult | null>(null);
+
   const trailRef = useRef<HTMLDivElement | null>(null);
   const activeNodeRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0 });
@@ -200,11 +214,50 @@ export function AchievementsModal({
     if (!open) {
       setShowRankTrailModal(false);
       setEditingProfile(false);
+      setRedeemResult(null);
       return;
     }
     setEditName(cloudProfile?.displayName || playerName);
     setEditFavChar(cloudProfile?.favoriteCharacter || favoriteCharacter || 'ronnie');
   }, [open, cloudProfile, playerName, favoriteCharacter]);
+
+  const handleRedeemSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || redeeming) return;
+    const trimmed = redeemInput.trim().toUpperCase();
+    if (!trimmed) {
+      setRedeemResult({ ok: false, error: 'Mag-type o mag-paste muna ng redeem code.' });
+      return;
+    }
+    sound.playClick();
+    setRedeeming(true);
+    setRedeemResult(null);
+    try {
+      const res = await redeemGiftCode(user.uid, trimmed);
+      setRedeemResult(res);
+      if (res.ok) {
+        setRedeemInput('');
+      }
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  const handlePasteCode = async () => {
+    sound.playClick();
+    try {
+      const clip = await navigator.clipboard?.readText();
+      if (clip) {
+        setRedeemInput(clip.trim().toUpperCase().slice(0, 32));
+        setRedeemResult(null);
+      }
+    } catch {
+      setRedeemResult({
+        ok: false,
+        error: 'I-long press o Ctrl+V sa box para i-paste ang code.',
+      });
+    }
+  };
 
   const trailNodes = useMemo(() => buildRankTrailNodes(), []);
   // Unified wins count synced across Menu, Profile, Hub & Leaderboard
@@ -716,6 +769,125 @@ export function AchievementsModal({
                       </div>
                     )}
                   </button>
+                </div>
+
+                {/* Redeem Code Card — rewards go directly to House Mail */}
+                <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] shadow-[0_3px_0_rgba(43,27,18,0.1)] p-3 sm:p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-xl bg-[#FFE4EC] border border-[#F472B6] text-[#BE185D] flex items-center justify-center shrink-0">
+                        <Gift className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-bold text-[#2B1B12] leading-tight">
+                          Redeem Code
+                        </h3>
+                        <p className="text-[10.5px] font-bold text-[#7A5B44] leading-tight">
+                          Paste a gift code — rewards go straight to your House Mail
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {user ? (
+                    <form
+                      onSubmit={(e) => void handleRedeemSubmit(e)}
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+                    >
+                      <div className="relative flex-1 min-w-[170px]">
+                        <input
+                          type="text"
+                          value={redeemInput}
+                          onChange={(e) => {
+                            setRedeemInput(e.target.value.toUpperCase());
+                            if (redeemResult) setRedeemResult(null);
+                          }}
+                          maxLength={32}
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="PASTE OR TYPE CODE"
+                          aria-label="Redeem code"
+                          className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border-2 border-[#2B1B12] text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#2B1B12] placeholder:text-[#A89078] placeholder:font-bold placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[#D92654]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handlePasteCode()}
+                          title="Paste code from clipboard"
+                          aria-label="Paste code from clipboard"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-[#F3E5CA] hover:bg-[#E7D0A5] border border-[#DEC498] text-[#5A3F2D] flex items-center justify-center cursor-pointer"
+                        >
+                          <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={redeeming || !redeemInput.trim()}
+                        className="ui-btn px-4 py-2 rounded-xl bg-[#D92654] hover:bg-[#C41E49] disabled:opacity-50 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        <Gift className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{redeeming ? 'Checking...' : 'Redeem'}</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-[#FBF2E1] border border-[#E2CDA7] px-3 py-2">
+                      <span className="text-[11px] font-bold text-[#6E513E]">
+                        Sign in with Google first to redeem codes and claim rewards in Mail.
+                      </span>
+                      {onGoogleSignIn && (
+                        <button
+                          type="button"
+                          disabled={authLoading}
+                          onClick={onGoogleSignIn}
+                          className="px-3 py-1 rounded-lg bg-[#D92654] hover:bg-[#C41E49] disabled:opacity-60 text-white border border-[#2B1B12] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Globe className="w-3 h-3" aria-hidden="true" />
+                          <span>{authLoading ? 'Signing In...' : 'Sign In Google'}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {redeemResult && (
+                    <div
+                      role="status"
+                      className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs font-extrabold ${
+                        redeemResult.ok
+                          ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                          : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#991B1B]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        {redeemResult.ok ? (
+                          <span>
+                            Code <span className="underline">{redeemResult.code}</span> redeemed!{' '}
+                            {redeemResult.rewardSkinName
+                              ? `${redeemResult.rewardSkinName} `
+                              : ''}
+                            {redeemResult.rewardCoins && redeemResult.rewardCoins > 0
+                              ? `+${redeemResult.rewardCoins.toLocaleString()} coins `
+                              : ''}
+                            sent to your House Mail.
+                          </span>
+                        ) : (
+                          <span>{redeemResult.error}</span>
+                        )}
+                      </div>
+                      {redeemResult.ok && onOpenMail && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            onOpenMail();
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] text-white border border-[#2B1B12] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Mail className="w-3 h-3" aria-hidden="true" />
+                          <span>Open Mail</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Organized Stats: 4 Key Highlights */}
