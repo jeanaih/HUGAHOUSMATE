@@ -585,6 +585,22 @@ export class LocalMiniGameRunner {
         ((winner === 'choco' && this.config?.side === 'a') ||
           (winner === 'strawberry' && this.config?.side === 'b')));
 
+    const playerDeliveries =
+      mode === 'pasa_picha'
+        ? this.pasaPicha?.units.find((u) => u.controllerUid === LOCAL_UID)?.deliveries ?? 0
+        : 0;
+    const playerTagsScore =
+      mode === 'pasa_picha'
+        ? this.pasaPicha?.defendersScore ?? 0
+        : this.config?.side === 'a'
+          ? this.doweeDonut?.chocoScore ?? 0
+          : this.doweeDonut?.strawberryScore ?? 0;
+    const playerKings = mode === 'dowee_donut' ? this.donutKingsCount : 0;
+    const coinsEarned =
+      mode === 'pasa_picha'
+        ? (isWin ? 45 : 15) + Math.min(30, playerDeliveries * 8) + Math.min(20, playerTagsScore * 2)
+        : (isWin ? 50 : 18) + Math.min(25, playerTagsScore * 3) + Math.min(20, playerKings * 5);
+
     const playerRow: MultiplayerMatchResultPlayer = {
       uid: LOCAL_UID,
       displayName: this.config?.displayName ?? 'You',
@@ -597,20 +613,12 @@ export class LocalMiniGameRunner {
           : this.config?.side === 'a'
             ? 'donut_choco'
             : 'donut_strawberry',
-      hugs:
-        mode === 'pasa_picha'
-          ? this.pasaPicha?.units.find((u) => u.controllerUid === LOCAL_UID)?.deliveries ?? 0
-          : 0,
+      hugs: playerDeliveries,
       gehleeHugs: 0,
-      bonks: mode === 'dowee_donut' ? this.donutKingsCount : 0,
-      tags:
-        mode === 'pasa_picha'
-          ? this.pasaPicha?.defendersScore ?? 0
-          : this.config?.side === 'a'
-            ? this.doweeDonut?.chocoScore ?? 0
-            : this.doweeDonut?.strawberryScore ?? 0,
+      bonks: playerKings,
+      tags: playerTagsScore,
       won: isWin,
-      coinsEarned: 0,
+      coinsEarned,
     };
 
     this.emitSnapshot();

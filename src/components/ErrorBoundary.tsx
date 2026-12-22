@@ -18,7 +18,7 @@ function formatFriendlyMessage(raw: string): string {
   } catch {
     // not JSON
   }
-  return raw || 'Something went wrong while running Hug a Housemate.';
+  return raw || 'Something went wrong while running The Housemates.';
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {

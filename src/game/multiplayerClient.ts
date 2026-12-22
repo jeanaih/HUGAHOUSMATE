@@ -37,6 +37,17 @@ import {
   resolveWorldAndObstacles,
 } from './worldPhysics';
 
+export const DEFAULT_MULTIPLAYER_SERVER_URL = 'https://hugserver-production.up.railway.app';
+
+export function getMultiplayerServerUrl(): string {
+  const configuredUrl = (
+    import.meta.env.VITE_MULTIPLAYER_SERVER_URL as string | undefined
+  )?.trim();
+  return configuredUrl
+    ? configuredUrl.replace(/\/+$/, '')
+    : DEFAULT_MULTIPLAYER_SERVER_URL;
+}
+
 export interface MultiplayerClientCallbacks {
   onConnectionChange: (connected: boolean, error?: string | null) => void;
   onRoomsList: (rooms: PublicRoomSummary[]) => void;
@@ -152,10 +163,7 @@ export class MultiplayerClient {
   }
 
   private getServerUrl(): string {
-    const configuredUrl = (
-      import.meta.env.VITE_MULTIPLAYER_SERVER_URL as string | undefined
-    )?.trim();
-    return configuredUrl ? configuredUrl.replace(/\/+$/, '') : window.location.origin;
+    return getMultiplayerServerUrl();
   }
 
   private startKeepAlive(): void {
@@ -278,6 +286,10 @@ export class MultiplayerClient {
   private applySnapshot(snap: MultiplayerSnapshot): void {
     const prevIds = new Set(this.targetPositions.keys());
     const nextIds = new Set<string>();
+    const localUid = this.getLocalUid();
+    const localInput = this.getMovementInput();
+    const localActivelyMoving = Math.hypot(localInput.moveX, localInput.moveY) > 0.1;
+
     for (const p of snap.players) {
       nextIds.add(p.uid);
       this.targetPositions.set(p.uid, { x: p.x, y: p.y });
@@ -286,6 +298,20 @@ export class MultiplayerClient {
       if (existing && Math.hypot(existing.x - p.x, existing.y - p.y) < 110) {
         p.x = existing.x;
         p.y = existing.y;
+      }
+      if (
+        existing &&
+        p.uid === localUid &&
+        localActivelyMoving &&
+        !p.activeSpotId &&
+        p.stunTimer <= 0 &&
+        !p.isFrozen &&
+        !p.isOut
+      ) {
+        p.direction = existing.direction;
+        p.isMoving = existing.isMoving;
+        p.isRunning = existing.isRunning;
+        p.animTime = existing.animTime;
       }
       if (!p.bubble && existing?.bubble && existing.bubble.ttl > 4.0) {
         p.bubble = existing.bubble;
@@ -315,6 +341,10 @@ export class MultiplayerClient {
 
     if (delta.players) {
       const byUid = new Map(nextPlayers.map((p) => [p.uid, p]));
+      const localUid = this.getLocalUid();
+      const localInput = this.getMovementInput();
+      const localActivelyMoving = Math.hypot(localInput.moveX, localInput.moveY) > 0.1;
+
       for (const patch of delta.players) {
         const target = byUid.get(patch.uid);
         if (!target) continue; // wait for next 1s keyframe for brand-new player metadata
@@ -323,11 +353,28 @@ export class MultiplayerClient {
           const dist = Math.hypot(target.x - patch.x, target.y - patch.y);
           const prevX = target.x;
           const prevY = target.y;
+          const prevDir = target.direction;
+          const prevMoving = target.isMoving;
+          const prevRunning = target.isRunning;
+          const prevAnim = target.animTime;
           const prevBubble = target.bubble;
           Object.assign(target, patch);
           if (dist < 110) {
             target.x = prevX;
             target.y = prevY;
+          }
+          if (
+            patch.uid === localUid &&
+            localActivelyMoving &&
+            !target.activeSpotId &&
+            target.stunTimer <= 0 &&
+            !target.isFrozen &&
+            !target.isOut
+          ) {
+            target.direction = prevDir;
+            target.isMoving = prevMoving;
+            target.isRunning = prevRunning;
+            target.animTime = prevAnim;
           }
           if (!('bubble' in patch) && prevBubble && prevBubble.ttl > 4.0) {
             target.bubble = prevBubble;
@@ -358,6 +405,8 @@ export class MultiplayerClient {
       jeoAlert: delta.jeoAlert !== undefined ? delta.jeoAlert : current.jeoAlert,
       pasaPicha: delta.pasaPicha !== undefined ? delta.pasaPicha : current.pasaPicha,
       doweeDonut: delta.doweeDonut !== undefined ? delta.doweeDonut : current.doweeDonut,
+      armWrestling: delta.armWrestling !== undefined ? delta.armWrestling : current.armWrestling,
+      tagMode: delta.tagMode !== undefined ? delta.tagMode : current.tagMode,
     };
 
     this.snapshot = merged;
@@ -408,6 +457,7 @@ export class MultiplayerClient {
     maxPlayers: number;
     tagTargetPlayers?: number;
     tagChaserCount?: number;
+    tagMode?: 'rescue' | 'no_save';
     characterId: string;
     customAvatar?: CustomCharacterConfig;
     displayName: string;
@@ -461,6 +511,7 @@ export class MultiplayerClient {
     isPrivate?: boolean;
     tagTargetPlayers?: number;
     tagChaserCount?: number;
+    tagMode?: 'rescue' | 'no_save';
   }): void {
     this.socket?.emit('room:updateConfig', patch);
   }
@@ -487,6 +538,10 @@ export class MultiplayerClient {
 
   public setTeam(team: 'a' | 'b'): void {
     this.socket?.emit('room:setTeam', { team });
+  }
+
+  public setTagRole(role: 'auto' | 'hero' | 'taya'): void {
+    this.socket?.emit('room:setTagRole', { role });
   }
 
   public launchMiniGame(mode: 'pasa_picha' | 'dowee_donut'): void {
@@ -593,6 +648,14 @@ export class MultiplayerClient {
       sound.playMopClean();
     }
     this.socket?.emit('player:special', { kind });
+  }
+
+  public emitArmStrike(accuracy: 'perfect' | 'good' | 'miss'): void {
+    this.socket?.emit('arm:strike', { accuracy });
+  }
+
+  public emitUseSpeedSoda(): void {
+    this.socket?.emit('player:useSpeedSoda');
   }
 
   public setKey(code: string, down: boolean): void {
@@ -751,6 +814,7 @@ export class MultiplayerClient {
           p.uid === localUid &&
           !p.activeSpotId &&
           p.stunTimer <= 0 &&
+          !p.isFrozen &&
           !p.isOut
         ) {
           const mag = Math.hypot(input.moveX, input.moveY);

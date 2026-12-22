@@ -18,7 +18,7 @@ export function PWAInstallButton() {
         type="button"
         onClick={() => void install()}
         aria-label="Install app"
-        title="Install Hug a Housemate app"
+        title="Install The Housemates app"
         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#D92654] hover:bg-[#C41E49] text-white border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-[11px] lg:text-xs font-extrabold cursor-pointer whitespace-nowrap ui-btn"
       >
         <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -58,7 +58,7 @@ export function PWAInstallButton() {
                 <div className="flex items-center gap-2.5">
                   <img
                     src="/apple-touch-icon.png"
-                    alt="Hug a Housemate icon"
+                    alt="The Housemates icon"
                     className="w-11 h-11 rounded-2xl border-2 border-[#2B1B12] shrink-0"
                   />
                   <div>

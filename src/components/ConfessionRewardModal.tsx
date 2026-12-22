@@ -165,6 +165,7 @@ export function ConfessionRewardModal({
   const charName = customAvatar?.name ?? charMeta?.name ?? 'Ronnie';
   const quotes = getHousemateQuotes(activeCharId, charName);
   const isMangKanor = activeSkinId === 'ronnie-mang-kanor';
+  const isWhiteJacket = activeSkinId === 'ronnie-can-i-have-a-hug';
 
   const [beat, setBeat] = useState<'call' | 'room'>('call');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -427,27 +428,33 @@ export function ConfessionRewardModal({
                   <g transform="translate(10, 6)">
                     {/* Seated Legs & White Sneakers */}
                     <g transform="translate(27, 72)">
-                      <rect x="0" y="0" width="9.5" height="14" rx="4" fill="#254275" stroke="#2B1B12" strokeWidth="2.2" />
+                      <rect x="0" y="0" width="9.5" height="14" rx="4" fill={isWhiteJacket ? '#1F2024' : '#254275'} stroke="#2B1B12" strokeWidth="2.2" />
                       <ellipse cx="4.5" cy="16" rx="7" ry="4" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="2.2" />
                     </g>
                     <g transform="translate(43.5, 72)">
-                      <rect x="0" y="0" width="9.5" height="14" rx="4" fill="#254275" stroke="#2B1B12" strokeWidth="2.2" />
+                      <rect x="0" y="0" width="9.5" height="14" rx="4" fill={isWhiteJacket ? '#1F2024' : '#254275'} stroke="#2B1B12" strokeWidth="2.2" />
                       <ellipse cx="5" cy="16" rx="7" ry="4" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="2.2" />
                     </g>
 
                     {/* Left Resting Arm */}
                     <g transform="translate(25, 53) rotate(18)">
                       <rect
-                        x="-6.5"
+                        x={isWhiteJacket ? '-7.2' : '-6.5'}
                         y="0"
-                        width="9"
+                        width={isWhiteJacket ? '10.2' : '9'}
                         height="16"
-                        rx="4"
-                        fill={isMangKanor ? '#FED7AA' : '#1D4ED8'}
+                        rx="4.5"
+                        fill={isMangKanor ? '#FED7AA' : isWhiteJacket ? '#F8FAFC' : '#1D4ED8'}
                         stroke="#2B1B12"
                         strokeWidth="2.2"
                       />
-                      {!isMangKanor && <rect x="-5.5" y="4.5" width="7" height="4" fill="#60A5FA" />}
+                      {!isMangKanor && !isWhiteJacket && <rect x="-5.5" y="4.5" width="7" height="4" fill="#60A5FA" />}
+                      {isWhiteJacket && (
+                        <>
+                          <line x1="-6" y1="5.2" x2="2" y2="5.2" stroke="#CBD5E1" strokeWidth="1.3" />
+                          <line x1="-6" y1="10.4" x2="2" y2="10.4" stroke="#CBD5E1" strokeWidth="1.3" />
+                        </>
+                      )}
                       <circle cx="-2" cy="17.5" r="4.3" fill="#FED7AA" stroke="#2B1B12" strokeWidth="2" />
                     </g>
 
@@ -456,22 +463,28 @@ export function ConfessionRewardModal({
                       <g className="confession-chibi-wave">
                         <g transform="rotate(-118)">
                           <rect
-                            x="-2.5"
+                            x={isWhiteJacket ? '-3' : '-2.5'}
                             y="0"
-                            width="9"
+                            width={isWhiteJacket ? '10.2' : '9'}
                             height="16"
-                            rx="4"
-                            fill={isMangKanor ? '#FED7AA' : '#1D4ED8'}
+                            rx="4.5"
+                            fill={isMangKanor ? '#FED7AA' : isWhiteJacket ? '#F8FAFC' : '#1D4ED8'}
                             stroke="#2B1B12"
                             strokeWidth="2.2"
                           />
-                          {!isMangKanor && <rect x="-1.5" y="4.5" width="7" height="4" fill="#60A5FA" />}
+                          {!isMangKanor && !isWhiteJacket && <rect x="-1.5" y="4.5" width="7" height="4" fill="#60A5FA" />}
+                          {isWhiteJacket && (
+                            <>
+                              <line x1="-2" y1="5.2" x2="6" y2="5.2" stroke="#CBD5E1" strokeWidth="1.3" />
+                              <line x1="-2" y1="10.4" x2="6" y2="10.4" stroke="#CBD5E1" strokeWidth="1.3" />
+                            </>
+                          )}
                           <circle cx="2" cy="17.5" r="4.3" fill="#FED7AA" stroke="#2B1B12" strokeWidth="2" />
                         </g>
                       </g>
                     </g>
 
-                    {/* Shirtless Mang Kanor Torso OR Original Striped Blue Polo */}
+                    {/* Shirtless Mang Kanor Torso, White Puffer Jacket, OR Original Striped Blue Polo */}
                     {isMangKanor ? (
                       <>
                         <rect x="25" y="48" width="30" height="27" rx="6" fill="#FED7AA" />
@@ -482,6 +495,15 @@ export function ConfessionRewardModal({
                         <path d="M29 57.5 Q32 59.5 35 57.5" fill="none" stroke="#D49A6A" strokeWidth="1.5" strokeLinecap="round" />
                         <path d="M45 57.5 Q48 59.5 51 57.5" fill="none" stroke="#D49A6A" strokeWidth="1.5" strokeLinecap="round" />
                         <ellipse cx="40" cy="62.6" rx="1.1" ry="1.4" fill="#D49A6A" />
+                      </>
+                    ) : isWhiteJacket ? (
+                      <>
+                        <rect x="23.5" y="48" width="33" height="27" rx="7.5" fill="#F8FAFC" stroke="#2B1B12" strokeWidth="2.6" />
+                        <line x1="25.5" y1="56.5" x2="54.5" y2="56.5" stroke="#CBD5E1" strokeWidth="1.6" />
+                        <line x1="25.5" y1="64" x2="54.5" y2="64" stroke="#CBD5E1" strokeWidth="1.6" />
+                        <line x1="40" y1="53.5" x2="40" y2="74" stroke="#94A3B8" strokeWidth="1.6" />
+                        <polygon points="33.5,48 40,55.5 46.5,48" fill="#1F2024" stroke="#2B1B12" strokeWidth="1.6" />
+                        <rect x="25.5" y="70.5" width="29" height="4.5" rx="2" fill="#1F2024" stroke="#2B1B12" strokeWidth="1.6" />
                       </>
                     ) : (
                       <>
@@ -611,60 +633,54 @@ export function ConfessionRewardModal({
             </div>
           </div>
 
-          {/* Bottom-Right Badge Reward Card */}
-          <div className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 lg:bottom-6 lg:right-6 w-[285px] sm:w-[350px] max-w-[calc(100vw-1.25rem)] z-30 animate-pop-in">
-            <div className="rounded-2xl bg-[#FFF9EE]/96 border-[3px] border-[#2B1B12] shadow-[0_6px_0_#2B1B12,0_18px_36px_rgba(0,0,0,0.5)] p-2.5 sm:p-3.5">
-              <div key={activeTier.id} className="flex items-start gap-2.5 sm:gap-3 animate-tab-switch">
+          {/* Minimal Horizontal Bottom Achievement Claim Bar */}
+          <div className="absolute bottom-2.5 inset-x-3 sm:bottom-4 sm:inset-x-6 z-30 flex justify-center animate-pop-in">
+            <div className="w-full max-w-2xl rounded-2xl bg-[#FFF9EE]/96 border-[2.5px] border-[#2B1B12] shadow-[0_5px_0_#2B1B12,0_16px_32px_rgba(0,0,0,0.45)] px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3.5">
+              <div key={activeTier.id} className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 animate-tab-switch">
                 <BadgeCrest
                   trackId={activeTier.trackId}
                   level={activeTier.level}
                   unlocked
                   accent={activeTier.accent}
-                  className="w-11 h-11 sm:w-12 sm:h-12 shrink-0"
+                  className="w-9 h-9 sm:w-11 sm:h-11 shrink-0"
                 />
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#9A4B16] min-w-0">
-                      <Sparkles className="w-3 h-3 text-[#D97706] shrink-0" aria-hidden="true" />
-                      <span className="truncate">Level {activeTier.level}</span>
-                    </div>
-
-                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[11px] sm:text-xs font-extrabold text-[#92400E] tabular-nums shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h2
+                      id="confession-reward-title"
+                      className="font-display text-sm sm:text-base font-bold text-[#2B1B12] leading-tight truncate"
+                    >
+                      {activeTier.title}
+                    </h2>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#FEF3C7] border border-[#D97706] text-[10px] sm:text-[11px] font-extrabold text-[#92400E] tabular-nums shrink-0">
                       <Coins className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
-                      <span>+{activeTier.coinReward}</span>
-                    </div>
+                      +{activeTier.coinReward}
+                    </span>
                   </div>
-
-                  <h2
-                    id="confession-reward-title"
-                    className="mt-0.5 font-display text-base sm:text-xl font-bold text-[#2B1B12] leading-tight"
-                  >
-                    {activeTier.title}
-                  </h2>
-                  <p className="text-[10px] sm:text-xs font-bold text-[#6E513E] leading-tight mt-0.5">
-                    {activeTier.description}
+                  <p className="text-[10px] sm:text-xs font-bold text-[#6E513E] leading-tight truncate mt-0.5">
+                    Lv.{activeTier.level} · {activeTier.description}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-[#E5CFA9] flex items-center justify-end gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {!isLast && (
                   <button
                     type="button"
                     onClick={handleClaimAll}
-                    className="ui-btn px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] font-extrabold text-[11px] sm:text-xs border-2 border-[#2B1B12] cursor-pointer whitespace-nowrap tabular-nums"
+                    className="ui-btn h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] text-[#2B1B12] font-extrabold text-[11px] sm:text-xs border-2 border-[#2B1B12] cursor-pointer whitespace-nowrap tabular-nums"
                   >
-                    Claim All (+{totalBatchCoins})
+                    Claim All
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={handleNextOrClaim}
-                  className={`ui-btn ${isLast ? 'w-full justify-center' : 'flex-1 justify-center'} inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer whitespace-nowrap`}
+                  className="ui-btn h-9 sm:h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer whitespace-nowrap"
                 >
-                  <span>{isLast ? 'Thank You, Kuya!' : 'Next Reward'}</span>
+                  <span>{isLast ? 'Thank You, Kuya!' : 'Next'}</span>
                   {!isLast && <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                 </button>
               </div>

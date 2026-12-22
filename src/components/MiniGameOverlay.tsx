@@ -157,12 +157,14 @@ export function MiniGameOverlay({
         {/* Top-Left: Scoreboard + Room Code + Multiplayer Chat Drawer */}
         <div className="pointer-events-auto flex flex-col gap-1.5 items-start">
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="px-2.5 py-1 rounded-2xl bg-[#FFF9EE]/95 border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-[#D92654]" />
-              <span className="font-display text-xs font-bold text-[#2B1B12]">
-                {isSinglePlayer ? 'SOLO' : snapshot.code}
-              </span>
-            </div>
+            {!isSinglePlayer && (
+              <div className="px-2.5 py-1 rounded-2xl bg-[#FFF9EE]/95 border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#D92654]" />
+                <span className="font-display text-xs font-bold text-[#2B1B12]">
+                  {snapshot.code}
+                </span>
+              </div>
+            )}
 
             {snapshot.mode === 'pasa_picha' && pp && (
               <div className="px-2.5 py-1 rounded-2xl bg-[#2B1B12]/90 border-2 border-[#FFF9EE]/80 text-xs font-extrabold text-white shadow-[0_3px_0_#2B1B12]">
@@ -328,140 +330,102 @@ export function MiniGameOverlay({
         </div>
       </div>
 
-      {/* DOWEE DONUT LEFT (TEAM STRAWBERRY) & RIGHT (TEAM CHOCO) PLAYER TURN PROFILES */}
+      {/* DOWEE DONUT MINIMAL RESPONSIVE BOTTOM-LEFT (STRAWBERRY) & BOTTOM-RIGHT (CHOCO) CIRCULAR PROFILES */}
       {snapshot.mode === 'dowee_donut' && dd && snapshot.status === 'playing' && (
         <>
-          {/* LEFT: TEAM STRAWBERRY */}
-          <div className="pointer-events-none fixed left-[max(0.5rem,env(safe-area-inset-left))] sm:left-[max(0.9rem,env(safe-area-inset-left))] top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2 w-[118px] sm:w-[152px] md:w-[172px]">
-            <div className="px-2.5 py-1 rounded-xl bg-[#BE185D]/95 border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] text-center">
-              <div className="font-display text-[10px] sm:text-xs font-bold tracking-wide text-white uppercase">
-                Strawberry
-              </div>
-              <div className="text-[9.5px] font-extrabold text-[#FCE7F3] tabular-nums">
-                Score: {dd.strawberryScore}
-              </div>
-            </div>
+          {/* BOTTOM-LEFT: TEAM STRAWBERRY (Circular Avatar + Name Only, No BG Card) */}
+          <div className="pointer-events-none fixed left-[max(0.55rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] bottom-[max(0.55rem,env(safe-area-inset-bottom))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex flex-row sm:flex-col items-end sm:items-start gap-2 sm:gap-2.5 [@media(max-height:500px)]:flex-col [@media(max-height:500px)]:items-start [@media(max-height:500px)]:gap-1.5">
             {dd.strawberryRoster.map((r, i) => {
               const active =
                 dd.activeTeam === 'strawberry' &&
                 dd.strawberryTurnIdx % dd.strawberryRoster.length === i;
-              const isMe = r.uid === localUid;
               const rosterSkins =
                 snapshot.players.find((p) => p.uid === r.uid)?.equippedSkins ?? equippedSkins;
               return (
                 <div
                   key={r.uid}
-                  className={`relative flex items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 transition-all duration-200 ${active
-                    ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
-                    : 'bg-[#4A1230]/78 border-[#F472B6]/70 text-white opacity-72 shadow-md'
-                    }`}
+                  className={`flex flex-col items-center gap-1 transition-all duration-200 ${
+                    active ? 'opacity-100 scale-105' : 'opacity-65'
+                  }`}
                 >
-                  <div
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${active
-                      ? 'bg-[#FCE7F3] border-[#DB2777]'
-                      : 'bg-[#831843]/80 border-[#F472B6]/60'
-                      }`}
-                  >
-                    <CastAvatar
-                      characterId={r.characterId}
-                      equippedSkins={rosterSkins}
-                      customAvatar={r.customAvatar}
-                      customCharacters={customCharacters}
-                      className="w-full h-full"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="relative">
                     <div
-                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${active ? 'text-[#2B1B12]' : 'text-white'
-                        }`}
+                      className={`w-11 h-11 sm:w-13 sm:h-13 md:w-14 md:h-14 [@media(max-height:500px)]:w-9 [@media(max-height:500px)]:h-9 rounded-full overflow-hidden border-[2.5px] sm:border-[3px] flex items-center justify-center transition-all ${
+                        active
+                          ? 'bg-[#FCE7F3] border-[#FACC15] ring-[3px] ring-[#FACC15]/85 shadow-[0_0_16px_rgba(250,204,21,0.85)]'
+                          : 'bg-[#831843]/85 border-[#F472B6] shadow-[0_2px_8px_rgba(0,0,0,0.65)]'
+                      }`}
                     >
-                      {r.displayName}
+                      <CastAvatar
+                        characterId={r.characterId}
+                        equippedSkins={rosterSkins}
+                        customAvatar={r.customAvatar}
+                        customCharacters={customCharacters}
+                        className="w-full h-full"
+                      />
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                      <span
-                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${active
-                          ? 'bg-[#EC4899] text-white'
-                          : 'bg-black/25 text-[#FBCFE8]'
-                          }`}
-                      >
-                        P{i + 1}
-                        {isMe ? ' · YOU' : r.isAi ? ' · AI' : ''}
+                    {active && (
+                      <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-[#FACC15] border border-[#2B1B12] text-[9px] font-black leading-none text-[#2B1B12] tabular-nums shadow">
+                        {Math.ceil(dd.turnTimeLeft)}s
                       </span>
-                      {active && (
-                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-[#FACC15] text-[#2B1B12] animate-pulse">
-                          {Math.ceil(dd.turnTimeLeft)}s
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
+                  <span
+                    className={`max-w-[76px] sm:max-w-[96px] truncate text-center font-display text-[11px] sm:text-xs font-bold leading-tight [text-shadow:0_1.5px_3px_rgba(0,0,0,0.95),0_0_2px_rgba(0,0,0,0.95)] ${
+                      active ? 'text-[#FDE047]' : 'text-[#FCE7F3]'
+                    }`}
+                  >
+                    {r.displayName}
+                  </span>
                 </div>
               );
             })}
           </div>
 
-          {/* RIGHT: TEAM CHOCO */}
-          <div className="pointer-events-none fixed right-[max(0.5rem,env(safe-area-inset-right))] sm:right-[max(0.9rem,env(safe-area-inset-right))] top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2 w-[118px] sm:w-[152px] md:w-[172px]">
-            <div className="px-2.5 py-1 rounded-xl bg-[#5C321A]/95 border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] text-center">
-              <div className="font-display text-[10px] sm:text-xs font-bold tracking-wide text-[#FDE68A] uppercase">
-                Team Choco
-              </div>
-              <div className="text-[9.5px] font-extrabold text-[#FEF3C7] tabular-nums">
-                Score: {dd.chocoScore}
-              </div>
-            </div>
+          {/* BOTTOM-RIGHT: TEAM CHOCO (Circular Avatar + Name Only, No BG Card) */}
+          <div className="pointer-events-none fixed right-[max(0.55rem,env(safe-area-inset-right))] sm:right-[max(1rem,env(safe-area-inset-right))] bottom-[max(0.55rem,env(safe-area-inset-bottom))] sm:bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex flex-row-reverse sm:flex-col items-end gap-2 sm:gap-2.5 [@media(max-height:500px)]:flex-col [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-1.5">
             {dd.chocoRoster.map((r, i) => {
               const active =
                 dd.activeTeam === 'choco' &&
                 dd.chocoTurnIdx % dd.chocoRoster.length === i;
-              const isMe = r.uid === localUid;
               const rosterSkins =
                 snapshot.players.find((p) => p.uid === r.uid)?.equippedSkins ?? equippedSkins;
               return (
                 <div
                   key={r.uid}
-                  className={`relative flex flex-row-reverse items-center gap-2 p-1.5 sm:p-2 rounded-2xl border-2 text-right transition-all duration-200 ${active
-                    ? 'bg-[#FFF9EE] border-[#FACC15] ring-2 ring-[#FACC15]/85 scale-[1.06] shadow-[0_0_18px_rgba(250,204,21,0.85)] opacity-100 z-10'
-                    : 'bg-[#361D0F]/80 border-[#D97706]/70 text-white opacity-72 shadow-md'
-                    }`}
+                  className={`flex flex-col items-center gap-1 transition-all duration-200 ${
+                    active ? 'opacity-100 scale-105' : 'opacity-65'
+                  }`}
                 >
-                  <div
-                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center ${active
-                      ? 'bg-[#FEF3C7] border-[#B45309]'
-                      : 'bg-[#451A03]/80 border-[#D97706]/60'
-                      }`}
-                  >
-                    <CastAvatar
-                      characterId={r.characterId}
-                      equippedSkins={rosterSkins}
-                      customAvatar={r.customAvatar}
-                      customCharacters={customCharacters}
-                      className="w-full h-full"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="relative">
                     <div
-                      className={`font-display text-[11px] sm:text-xs font-bold leading-tight break-words ${active ? 'text-[#2B1B12]' : 'text-white'
-                        }`}
+                      className={`w-11 h-11 sm:w-13 sm:h-13 md:w-14 md:h-14 [@media(max-height:500px)]:w-9 [@media(max-height:500px)]:h-9 rounded-full overflow-hidden border-[2.5px] sm:border-[3px] flex items-center justify-center transition-all ${
+                        active
+                          ? 'bg-[#FEF3C7] border-[#FACC15] ring-[3px] ring-[#FACC15]/85 shadow-[0_0_16px_rgba(250,204,21,0.85)]'
+                          : 'bg-[#451A03]/85 border-[#D97706] shadow-[0_2px_8px_rgba(0,0,0,0.65)]'
+                      }`}
                     >
-                      {r.displayName}
+                      <CastAvatar
+                        characterId={r.characterId}
+                        equippedSkins={rosterSkins}
+                        customAvatar={r.customAvatar}
+                        customCharacters={customCharacters}
+                        className="w-full h-full"
+                      />
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center justify-end gap-1">
-                      {active && (
-                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-[#FACC15] text-[#2B1B12] animate-pulse">
-                          {Math.ceil(dd.turnTimeLeft)}s
-                        </span>
-                      )}
-                      <span
-                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${active
-                          ? 'bg-[#78350F] text-[#FDE68A]'
-                          : 'bg-black/25 text-[#FDE68A]'
-                          }`}
-                      >
-                        P{i + 1}
-                        {isMe ? ' · YOU' : r.isAi ? ' · AI' : ''}
+                    {active && (
+                      <span className="absolute -top-1 -left-1 px-1.5 py-0.5 rounded-full bg-[#FACC15] border border-[#2B1B12] text-[9px] font-black leading-none text-[#2B1B12] tabular-nums shadow">
+                        {Math.ceil(dd.turnTimeLeft)}s
                       </span>
-                    </div>
+                    )}
                   </div>
+                  <span
+                    className={`max-w-[76px] sm:max-w-[96px] truncate text-center font-display text-[11px] sm:text-xs font-bold leading-tight [text-shadow:0_1.5px_3px_rgba(0,0,0,0.95),0_0_2px_rgba(0,0,0,0.95)] ${
+                      active ? 'text-[#FDE047]' : 'text-[#FEF3C7]'
+                    }`}
+                  >
+                    {r.displayName}
+                  </span>
                 </div>
               );
             })}
@@ -473,7 +437,7 @@ export function MiniGameOverlay({
       <div className="flex-1" />
 
       {snapshot.mode === 'dowee_donut' && dd && snapshot.status === 'playing' && myDonutTeam && (
-        <div className="pointer-events-none self-center px-3 py-1 rounded-full bg-[#2B1B12]/78 border border-white/25 text-[10px] font-extrabold text-[#A7F3D0] shadow">
+        <div className="pointer-events-none self-center text-[10px] font-extrabold text-[#A7F3D0] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]">
           {donutFlipped ? 'POV: Strawberry Bottom' : 'POV: Choco Bottom'}
         </div>
       )}
@@ -766,30 +730,30 @@ export function MiniGameOverlay({
         )
       )}
 
-      {/* END-OF-MATCH SCOREBOARD */}
+      {/* END-OF-MATCH SCOREBOARD — Mobile Landscape Safe */}
       {snapshot.status === 'ended' && matchResult && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-2 bg-[#221710]/70 backdrop-blur-[2px]">
-          <div className="max-w-lg w-full max-h-[94dvh] overflow-y-auto rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_10px_0_#2B1B12] p-4 sm:p-5 animate-pop-in">
-            <div className="text-center">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] border-2 border-[#D97706] text-xs font-extrabold text-[#92400E] mb-2">
-                <Trophy className="w-4 h-4" />
+        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#221710]/72 backdrop-blur-[2px]">
+          <div className="max-w-lg w-full max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_20px_40px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden animate-pop-in">
+            <div className="shrink-0 px-4 pt-3 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3 text-center border-b-2 border-[#E6D4B3] bg-[#FFF4DC]">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border-2 border-[#D97706] text-[10px] sm:text-xs font-extrabold text-[#92400E] mb-1">
+                <Trophy className="w-3.5 h-3.5" />
                 <span>Activity Complete</span>
               </div>
-              <h3 className="font-display text-2xl font-bold text-[#2B1B12]">
+              <h3 className="font-display text-lg sm:text-2xl font-bold text-[#2B1B12] leading-tight">
                 {matchResult.headline}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm font-bold text-[#6E513E]">
+              <p className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#6E513E] leading-snug">
                 {matchResult.summary}
               </p>
             </div>
 
-            <div className="mt-4 max-h-56 overflow-y-auto space-y-1.5 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3 space-y-1.5">
               {matchResult.players.map((p) => {
                 const matchPlayer = snapshot.players.find((sp) => sp.uid === p.uid);
                 return (
                   <div
                     key={p.uid}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 ${p.uid === localUid
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 ${p.uid === localUid
                       ? 'bg-[#ECFDF5] border-[#059669]'
                       : 'bg-[#FFFDF8] border-[#DEC498]'
                       }`}
@@ -800,14 +764,14 @@ export function MiniGameOverlay({
                         equippedSkins={matchPlayer?.equippedSkins ?? equippedSkins}
                         customAvatar={matchPlayer?.customAvatar}
                         customCharacters={customCharacters}
-                        className="w-8 h-8 shrink-0"
+                        className="w-7 h-7 sm:w-8 sm:h-8 shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1 font-display text-sm font-bold text-[#2B1B12] truncate">
+                        <div className="flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-[#2B1B12] truncate">
                           {p.won && <Crown className="w-3.5 h-3.5 text-[#D97706] shrink-0" />}
                           <span className="truncate">{p.displayName}</span>
                         </div>
-                        <div className="text-[10px] font-bold text-[#6E513E]">
+                        <div className="text-[10px] font-bold text-[#6E513E] truncate">
                           {p.role === 'pp_defender'
                             ? `Defender · Tags ${p.tags}`
                             : p.role === 'pp_runner'
@@ -819,8 +783,8 @@ export function MiniGameOverlay({
                       </div>
                     </div>
                     {!isSinglePlayer && (
-                      <div className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#D97706] shrink-0">
-                        <Coins className="w-4 h-4" />
+                      <div className="inline-flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-[#D97706] shrink-0 tabular-nums">
+                        <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         <span>+{p.coinsEarned}</span>
                       </div>
                     )}
@@ -829,33 +793,35 @@ export function MiniGameOverlay({
               })}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <div className="shrink-0 px-3 py-2.5 sm:px-5 sm:py-3 border-t-2 border-[#E6D4B3] bg-[#FFF4DC] flex flex-wrap items-center justify-center gap-2">
               {isHost ? (
                 <>
                   <button
                     type="button"
                     onClick={onStartAgain}
-                    className="px-5 py-2.5 rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                    className="ui-btn h-9 sm:h-11 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
                   >
                     Play Again
                   </button>
-                  <button
-                    type="button"
-                    onClick={onReturnToLobby}
-                    className="px-5 py-2.5 rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#2B1B12] font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
-                  >
-                    {isSinglePlayer ? 'Change Setup' : 'Return to Lobby'}
-                  </button>
+                  {!isSinglePlayer && (
+                    <button
+                      type="button"
+                      onClick={onReturnToLobby}
+                      className="ui-btn h-9 sm:h-11 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#2B1B12] font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                    >
+                      Return to Lobby
+                    </button>
+                  )}
                 </>
               ) : (
-                <p className="text-xs font-extrabold text-[#6E513E]">
+                <p className="text-[11px] sm:text-xs font-extrabold text-[#6E513E]">
                   Waiting for Host to restart or return to Lobby...
                 </p>
               )}
               <button
                 type="button"
                 onClick={onLeaveRoom}
-                className="px-4 py-2.5 rounded-2xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#991B1B] font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                className="ui-btn h-9 sm:h-11 px-4 rounded-xl sm:rounded-2xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#991B1B] font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
               >
                 {isSinglePlayer ? 'Menu' : 'Leave'}
               </button>

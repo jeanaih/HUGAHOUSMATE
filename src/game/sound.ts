@@ -1,19 +1,36 @@
-const BGM_SRC =
-  '/assets/aistudio/eajhian_-_o_.mp3_-_1797486392377_2026-12-17_13_46_e5dc620d.m4a';
+export type BgmTrack = 'menu' | 'hug_tag' | 'pizza' | 'arm' | 'donut_saga' | 'none';
+
+const BGM_SOURCES: Record<Exclude<BgmTrack, 'none'>, string> = {
+  menu: '/assets/aistudio/Sparse_Square_Wave___Slightly_Faster_ebf83aee.mp3',
+  hug_tag:
+    '/assets/aistudio/eajhian_-_o_.mp3_-_1797486392377_2026-12-17_13_46_e5dc620d.m4a',
+  pizza: '/assets/aistudio/Level_1_Clear_7d252c1e.mp3',
+  arm: '/assets/aistudio/Pixel_Pulse_Loop_11c65763.mp3',
+  donut_saga: '/assets/aistudio/_downloadsuno.com_Cozy-Pixel-Groove_6dcb6527.mp3',
+};
 const JEYOWAH_SFX_SRC = '/assets/aistudio/Vocals__21445_ffec4402.m4a';
+const NATHAN_PST_HUY_SFX_SRC = '/assets/aistudio/audio__vocals___1___cut_1sec__7309e76c.mp3';
+const NATHAN_ALLEN_KALBO_SFX_SRC = '/assets/aistudio/audio__vocals___2___cut_1sec__2ba4f4f5.mp3';
 const BGM_VOLUME_NORMAL = 0.34;
 const BGM_VOLUME_DUCKED = 0.16;
 
 class SoundManager {
   private ctx: AudioContext | null = null;
   private muted = false;
-  private bgm: HTMLAudioElement | null = null;
+  private bgmTracks: Partial<Record<Exclude<BgmTrack, 'none'>, HTMLAudioElement>> = {};
+  private currentBgmTrack: BgmTrack = 'menu';
   private bgmDesired = false;
   private bgmDucked = false;
   private vocalDucking = false;
   private jeyowahAudio: HTMLAudioElement | null = null;
   private jeyowahUnlocked = false;
   private lastJeyowahAt = 0;
+  private nathanAudio: HTMLAudioElement | null = null;
+  private nathanUnlocked = false;
+  private lastNathanAt = 0;
+  private nathanAllenAudio: HTMLAudioElement | null = null;
+  private nathanAllenUnlocked = false;
+  private lastNathanAllenAt = 0;
   private lifecycleBound = false;
   private removeGestureListeners: (() => void) | null = null;
 
@@ -36,13 +53,15 @@ class SoundManager {
     } catch {
       // ignore storage errors
     }
-    if (this.bgm) {
-      this.bgm.muted = value;
+    for (const audio of Object.values(this.bgmTracks)) {
+      if (!audio) continue;
+      audio.muted = value;
       if (value) {
-        this.bgm.pause();
-      } else if (this.bgmDesired && (typeof document === 'undefined' || !document.hidden)) {
-        this.tryPlayBgm();
+        audio.pause();
       }
+    }
+    if (!value && this.bgmDesired && (typeof document === 'undefined' || !document.hidden)) {
+      this.tryPlayBgm();
     }
     if (value) {
       this.stopVoiceLines();
@@ -61,7 +80,52 @@ class SoundManager {
     this.bgmDesired = true;
     this.bindLifecycleListeners();
     this.ensureJeyowahAudio();
+    this.ensureNathanAudio();
+    this.ensureNathanAllenAudio();
     this.tryPlayBgm();
+  }
+
+  public setBgmTrack(track: BgmTrack): void {
+    this.bgmDesired = true;
+    this.bindLifecycleListeners();
+    this.ensureJeyowahAudio();
+    this.ensureNathanAudio();
+    this.ensureNathanAllenAudio();
+
+    if (this.currentBgmTrack === track) {
+      if (track === 'none') {
+        this.pauseAllBgmExcept();
+      } else {
+        this.tryPlayBgm();
+      }
+      return;
+    }
+
+    this.currentBgmTrack = track;
+    if (track === 'none') {
+      this.pauseAllBgmExcept();
+      return;
+    }
+
+    this.pauseAllBgmExcept(track);
+    const audio = this.ensureBgmTrack(track);
+    if (audio) {
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore seek before metadata loads
+      }
+    }
+    this.tryPlayBgm();
+  }
+
+  private pauseAllBgmExcept(active?: Exclude<BgmTrack, 'none'>): void {
+    for (const [key, audio] of Object.entries(this.bgmTracks)) {
+      if (!audio) continue;
+      if (key !== active && !audio.paused) {
+        audio.pause();
+      }
+    }
   }
 
   private getTargetBgmVolume(): number {
@@ -69,8 +133,11 @@ class SoundManager {
   }
 
   private updateBgmVolume(): void {
-    if (this.bgm) {
-      this.bgm.volume = this.getTargetBgmVolume();
+    const vol = this.getTargetBgmVolume();
+    for (const audio of Object.values(this.bgmTracks)) {
+      if (audio) {
+        audio.volume = vol;
+      }
     }
   }
 
@@ -79,24 +146,30 @@ class SoundManager {
     this.updateBgmVolume();
   }
 
-  private ensureBgm(): HTMLAudioElement | null {
+  private ensureBgmTrack(track: Exclude<BgmTrack, 'none'>): HTMLAudioElement | null {
     if (typeof window === 'undefined') return null;
-    if (!this.bgm) {
-      const audio = new Audio(BGM_SRC);
-      audio.loop = true;
-      audio.preload = 'auto';
-      audio.volume = this.getTargetBgmVolume();
-      audio.muted = this.muted;
-      // Extra guard so the track seamlessly restarts on browsers with .m4a loop quirks
-      audio.addEventListener('ended', () => {
-        if (this.bgmDesired && !this.muted && (typeof document === 'undefined' || !document.hidden)) {
-          audio.currentTime = 0;
-          void audio.play().catch(() => {});
-        }
-      });
-      this.bgm = audio;
-    }
-    return this.bgm;
+    const existing = this.bgmTracks[track];
+    if (existing) return existing;
+
+    const audio = new Audio(BGM_SOURCES[track]);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = this.getTargetBgmVolume();
+    audio.muted = this.muted;
+    // Extra guard so the track seamlessly restarts on browsers with .m4a/.mp3 loop quirks
+    audio.addEventListener('ended', () => {
+      if (
+        this.bgmDesired &&
+        this.currentBgmTrack === track &&
+        !this.muted &&
+        (typeof document === 'undefined' || !document.hidden)
+      ) {
+        audio.currentTime = 0;
+        void audio.play().catch(() => {});
+      }
+    });
+    this.bgmTracks[track] = audio;
+    return audio;
   }
 
   private ensureJeyowahAudio(): HTMLAudioElement | null {
@@ -117,13 +190,50 @@ class SoundManager {
     return this.jeyowahAudio;
   }
 
+  private ensureNathanAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.nathanAudio) {
+      const audio = new Audio(NATHAN_PST_HUY_SFX_SRC);
+      audio.preload = 'auto';
+      audio.volume = 0.94;
+      const releaseDuck = () => {
+        this.vocalDucking = false;
+        this.updateBgmVolume();
+      };
+      audio.addEventListener('ended', releaseDuck);
+      audio.addEventListener('pause', releaseDuck);
+      audio.addEventListener('error', releaseDuck);
+      this.nathanAudio = audio;
+    }
+    return this.nathanAudio;
+  }
+
+  private ensureNathanAllenAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.nathanAllenAudio) {
+      const audio = new Audio(NATHAN_ALLEN_KALBO_SFX_SRC);
+      audio.preload = 'auto';
+      audio.volume = 0.95;
+      const releaseDuck = () => {
+        this.vocalDucking = false;
+        this.updateBgmVolume();
+      };
+      audio.addEventListener('ended', releaseDuck);
+      audio.addEventListener('pause', releaseDuck);
+      audio.addEventListener('error', releaseDuck);
+      this.nathanAllenAudio = audio;
+    }
+    return this.nathanAllenAudio;
+  }
+
   public stopVoiceLines(): void {
     this.vocalDucking = false;
     this.updateBgmVolume();
-    if (this.jeyowahAudio) {
-      this.jeyowahAudio.pause();
+    for (const audio of [this.jeyowahAudio, this.nathanAudio, this.nathanAllenAudio]) {
+      if (!audio) continue;
+      audio.pause();
       try {
-        this.jeyowahAudio.currentTime = 0;
+        audio.currentTime = 0;
       } catch {
         // ignore seek errors before metadata loads
       }
@@ -131,26 +241,24 @@ class SoundManager {
   }
 
   private tryPlayBgm(): void {
+    if (this.currentBgmTrack === 'none') {
+      this.pauseAllBgmExcept();
+      return;
+    }
     if (this.muted || (typeof document !== 'undefined' && document.hidden)) return;
-    const bgm = this.ensureBgm();
+    const bgm = this.ensureBgmTrack(this.currentBgmTrack);
     if (!bgm) return;
+    this.pauseAllBgmExcept(this.currentBgmTrack);
     bgm.muted = false;
     bgm.volume = this.getTargetBgmVolume();
     if (!bgm.paused) {
-      this.removeGestureListeners?.();
-      this.removeGestureListeners = null;
       return;
     }
     const playPromise = bgm.play();
     if (playPromise && typeof playPromise.then === 'function') {
-      playPromise
-        .then(() => {
-          this.removeGestureListeners?.();
-          this.removeGestureListeners = null;
-        })
-        .catch(() => {
-          // Autoplay blocked until first user interaction
-        });
+      playPromise.catch(() => {
+        // Autoplay blocked until first user interaction
+      });
     }
   }
 
@@ -180,10 +288,64 @@ class SoundManager {
     }
   }
 
+  private primeNathanOnGesture(): void {
+    if (this.nathanUnlocked || this.muted) return;
+    const audio = this.ensureNathanAudio();
+    if (!audio) return;
+    this.nathanUnlocked = true;
+    const prevMuted = audio.muted;
+    audio.muted = true;
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        audio.muted = prevMuted;
+      }).catch(() => {
+        audio.muted = prevMuted;
+        this.nathanUnlocked = false;
+      });
+    } else {
+      audio.muted = prevMuted;
+    }
+  }
+
+  private primeNathanAllenOnGesture(): void {
+    if (this.nathanAllenUnlocked || this.muted) return;
+    const audio = this.ensureNathanAllenAudio();
+    if (!audio) return;
+    this.nathanAllenUnlocked = true;
+    const prevMuted = audio.muted;
+    audio.muted = true;
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        audio.muted = prevMuted;
+      }).catch(() => {
+        audio.muted = prevMuted;
+        this.nathanAllenUnlocked = false;
+      });
+    } else {
+      audio.muted = prevMuted;
+    }
+  }
+
   public unlockAll(): void {
     if (this.muted) return;
     this.ensureContext();
     this.primeJeyowahOnGesture();
+    this.primeNathanOnGesture();
+    this.primeNathanAllenOnGesture();
     if (this.bgmDesired) {
       this.tryPlayBgm();
     }
@@ -197,6 +359,8 @@ class SoundManager {
       if (this.muted) return;
       this.ensureContext();
       this.primeJeyowahOnGesture();
+      this.primeNathanOnGesture();
+      this.primeNathanAllenOnGesture();
       if (this.bgmDesired) {
         this.tryPlayBgm();
       }
@@ -215,7 +379,7 @@ class SoundManager {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          this.bgm?.pause();
+          this.pauseAllBgmExcept();
           this.stopVoiceLines();
         } else if (this.bgmDesired && !this.muted) {
           this.tryPlayBgm();
@@ -369,6 +533,65 @@ class SoundManager {
     notes.forEach((n, i) => {
       this.tone(n, i === 3 ? 0.32 : 0.14, 'triangle', 0.1, i * 0.12);
     });
+  }
+
+  // Nathan's signature "PST HUY!" vocal clip when meeting the player
+  public playNathanPstHuy(): void {
+    if (this.muted) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastNathanAt < 3800) return;
+    const audio = this.ensureNathanAudio();
+    if (audio) {
+      this.lastNathanAt = now;
+      audio.muted = false;
+      audio.volume = 0.94;
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore seek error before metadata loads
+      }
+      this.vocalDucking = true;
+      this.updateBgmVolume();
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          this.vocalDucking = false;
+          this.updateBgmVolume();
+          this.tone(1320, 0.045, 'triangle', 0.035, 0, 1680);
+          this.tone(880, 0.075, 'sine', 0.03, 0.06, 980);
+        });
+      }
+      return;
+    }
+    this.tone(1320, 0.045, 'triangle', 0.035, 0, 1680);
+    this.tone(880, 0.075, 'sine', 0.03, 0.06, 980);
+  }
+
+  // Nathan's "ALLEN KALBO!" tease vocal clip when Allen gets near
+  public playNathanAllenKalbo(): void {
+    if (this.muted || (typeof document !== 'undefined' && document.hidden)) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastNathanAllenAt < 4200) return;
+    const audio = this.ensureNathanAllenAudio();
+    if (!audio) return;
+
+    this.lastNathanAllenAt = now;
+    audio.muted = false;
+    audio.volume = 0.95;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // ignore seek error before metadata loads
+    }
+    this.vocalDucking = true;
+    this.updateBgmVolume();
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        this.vocalDucking = false;
+        this.updateBgmVolume();
+      });
+    }
   }
 }
 

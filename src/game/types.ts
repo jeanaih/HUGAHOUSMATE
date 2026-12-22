@@ -2,6 +2,22 @@ export type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'TIME_
 
 export type DifficultyId = 'chill' | 'classic' | 'rush';
 
+export type HugPlayerRole = 'ronnie' | 'jeo';
+
+export type KuyaEventKind = 'brownout' | 'freeze_statues' | 'golden_hour';
+
+export type EmoteKind = 'dance' | 'wave' | 'heart' | 'flex' | 'bonk';
+
+export interface ActiveKuyaEvent {
+  kind: KuyaEventKind;
+  phase: 'warning' | 'active';
+  title: string;
+  subtitle: string;
+  timer: number;
+  maxTimer: number;
+  frozenMovingViolated?: boolean;
+}
+
 export type Direction = 'front' | 'back' | 'left' | 'right';
 
 export type OutfitStyle =
@@ -27,13 +43,48 @@ export type OutfitStyle =
   | 'black-longsleeve-white-pants'
   | 'nathan-papa-geng-geng'
   | 'gehlee-ball-night'
-  | 'mikee-christmas-yoga';
+  | 'mikee-christmas-yoga'
+  | 'robbie-paisley'
+  | 'ethan-maroon-jersey'
+  | 'calix-pageant-suit'
+  | 'nicole-pink-tiedye'
+  | 'raheel-boxer'
+  | 'cianne-red-ruffle'
+  | 'shea-silver-corset'
+  | 'ahtisa-muph-sash'
+  | 'andrei-converge-9'
+  | 'gehlee-pink'
+  | 'race-glasses-coffee'
+  | 'lorelaine-sleepy'
+  | 'primo-jose-rizal'
+  | 'primo-el-presidente'
+  | 'gehlee-princess'
+  | 'gehlee-majorette'
+  | 'gehlee-unicorn'
+  | 'eugene-george'
+  | 'nicole-peppa'
+  | 'anthony-ending-fairy'
+  | 'daniela-we-dont-want-it'
+  | 'ethan-dino'
+  | 'calix-dino'
+  | 'race-marlboro'
+  | 'race-disappointed'
+  | 'victoria-josephine-bracken'
+  | 'eugene-dolphin'
+  | 'eugene-salmon'
+  | 'nathan-lapu-lapu'
+  | 'lans-uchiha-hyuga'
+  | 'andrei-godzilla';
 
 export type HairStyle =
   | 'wavy-long'
   | 'gehlee-kpop-buns'
   | 'gehlee-princess-cap'
+  | 'gehlee-pink-ribbon'
   | 'gehlee-ball-night'
+  | 'gehlee-princess-tiara'
+  | 'gehlee-majorette-hat'
+  | 'gehlee-unicorn-hood'
   | 'mikee-christmas-yoga'
   | 'pixie-part'
   | 'braid-waves'
@@ -42,14 +93,39 @@ export type HairStyle =
   | 'bob'
   | 'high-side-ponytail'
   | 'parted-wavy-long'
+  | 'lorelaine-sleepy'
   | 'nathan-headband'
   | 'nathan-papa-geng-geng'
   | 'primo-shaggy'
+  | 'primo-rizal-hair'
+  | 'primo-presidente-hair'
   | 'race-spiky-fade'
+  | 'race-disappointed-hair'
   | 'eugene-wolfcut'
+  | 'eugene-george-hood'
   | 'allen-curtain'
   | 'allen-bald'
-  | 'anthony-part';
+  | 'anthony-part'
+  | 'anthony-fairy-crown'
+  | 'daniela-ponytail-glasses'
+  | 'robbie-swept'
+  | 'ethan-wavy-part'
+  | 'ethan-dino-hood'
+  | 'calix-parted'
+  | 'calix-dino-hood'
+  | 'nicole-halfup'
+  | 'nicole-peppa-hood'
+  | 'raheel-tousled'
+  | 'cianne-glam-waves'
+  | 'shea-sleek-straight'
+  | 'ahtisa-crown-waves'
+  | 'andrei-buzz'
+  | 'victoria-josephine-hair'
+  | 'eugene-dolphin-hood'
+  | 'eugene-salmon-hood'
+  | 'nathan-lapu-lapu-hair'
+  | 'lans-uchiha-hyuga-hair'
+  | 'andrei-godzilla-hood';
 
 export type HouseActivityKind =
   | 'sauna'
@@ -66,6 +142,9 @@ export type HouseActivityKind =
   | 'activity'
   | 'treadmill'
   | 'dumbbell'
+  | 'fold_clothes'
+  | 'eugene_floor_sleep'
+  | 'dance'
   | 'wander';
 
 export interface DifficultyConfig {
@@ -239,6 +318,14 @@ export interface PlayerEntity {
   stunTimer: number; // hit by Jeo's mop or punch
   knockVx: number;
   knockVy: number;
+  hasMop?: boolean; // Holding a mop (stolen from Jeo or equipped from Shop Bag)
+  hasOwnMop?: boolean; // True when equipped from purchased Shop House Mop (stays equipped all match)
+  shieldCharges?: number; // Absorbs Jeo hits when Shield Charm is equipped from Bag
+  mopAttackTimer?: number;
+  mopAttackDuration?: number;
+  mopAttackAngle?: number;
+  emoteKind?: EmoteKind | null;
+  emoteTimer?: number;
   bubble: SpeechBubble | null;
 }
 
@@ -283,6 +370,9 @@ export interface HousemateEntity {
   isEating: boolean;
   isWashingDishes: boolean;
   isDoingLaundry: boolean;
+  isFoldingClothes?: boolean;
+  isDancing?: boolean;
+  isHuggingJeo?: boolean;
   needsDishWash: boolean;
   isLiftingDumbbell: boolean;
   onTreadmill: boolean;
@@ -333,6 +423,15 @@ export interface JeoEntity {
   wanderTimer: number;
   cleanSparkleTimer: number;
   hideMop?: boolean;
+  mopStolen?: boolean; // true once Ronnie picked up Jeo's dropped mop
+  isHuggingGehlee?: boolean;
+  sprainTimer?: number;
+  stunTimer?: number; // stunned by Ronnie's stolen mop
+  knockVx?: number;
+  knockVy?: number;
+  droppedMopPos?: Vec2 | null;
+  emoteKind?: EmoteKind | null;
+  emoteTimer?: number;
   bubbleCooldown: number;
   bubble: SpeechBubble | null;
 }
@@ -404,6 +503,16 @@ export interface HudSnapshot {
   currentRoom: string;
   roundCoins: number;
   jeoHits: number;
+  role?: HugPlayerRole;
+  jeoActionCooldown?: number;
+  hasStolenMop?: boolean;
+  shieldCharges?: number;
+  summonSheaCharges?: number;
+  sheaDistractTimer?: number;
+  mopAttackCooldown?: number;
+  canPickUpMop?: boolean;
+  kuyaEvent?: ActiveKuyaEvent | null;
+  activeEmote?: EmoteKind | null;
 }
 
 export type AchievementStatKey =
@@ -417,6 +526,8 @@ export type AchievementStatKey =
   | 'tagGamesPlayed'
   | 'tagWins'
   | 'tagTagsMade'
+  | 'tagRescues'
+  | 'tagNoSaveWins'
   | 'pasaPichaPlayed'
   | 'pasaPichaWins'
   | 'pasaPichaDeliveries'
@@ -425,6 +536,17 @@ export type AchievementStatKey =
   | 'donutWins'
   | 'donutCaptures'
   | 'donutKings'
+  | 'armWrestlingPlayed'
+  | 'armWrestlingWins'
+  | 'armWrestlingBossWins'
+  | 'armWrestlingBestCombo'
+  | 'sagaPlayed'
+  | 'sagaWins'
+  | 'sagaBestScore'
+  | 'sagaStarsEarned'
+  | 'roletaSpins'
+  | 'roletaGrandPrizes'
+  | 'shipVotesCast'
   | 'mpMatchesPlayed'
   | 'mpWins'
   | 'totalStarsEarned';
@@ -447,7 +569,7 @@ export interface AchievementTrack {
   taskSummary: string;
   statKey: AchievementStatKey;
   accent: string;
-  category?: 'hug' | 'tag' | 'pizza' | 'donut' | 'rank';
+  category?: 'hug' | 'tag' | 'pizza' | 'donut' | 'arm' | 'saga' | 'arcade' | 'rank';
   tiers: AchievementTier[];
 }
 
@@ -471,6 +593,8 @@ export interface CareerStats {
   tagGamesPlayed: number;
   tagWins: number;
   tagTagsMade: number;
+  tagRescues: number;
+  tagNoSaveWins: number;
   pasaPichaPlayed: number;
   pasaPichaWins: number;
   pasaPichaDeliveries: number;
@@ -479,6 +603,21 @@ export interface CareerStats {
   donutWins: number;
   donutCaptures: number;
   donutKings: number;
+  jeoDefenderPlayed: number;
+  jeoDefenderWins: number;
+  jeoDefenderBonks: number;
+  jeoDefenderSaved: number;
+  armWrestlingPlayed: number;
+  armWrestlingWins: number;
+  armWrestlingBossWins: number;
+  armWrestlingBestCombo: number;
+  sagaPlayed: number;
+  sagaWins: number;
+  sagaBestScore: number;
+  sagaStarsEarned: number;
+  roletaSpins: number;
+  roletaGrandPrizes: number;
+  shipVotesCast: number;
   mpMatchesPlayed: number;
   mpWins: number;
   totalStarsEarned: number;
@@ -495,6 +634,9 @@ export interface RoundStatsSummary {
   comboHugs: number;
   powerupsCollected: number;
   coinsEarned: number;
+  role?: HugPlayerRole;
+  savedCount?: number;
+  kuyaEventsSurvived?: number;
 }
 
 export interface GameResult {
@@ -519,6 +661,9 @@ export interface GameResult {
   isNewBest: boolean;
   bestElapsedSec: number | null;
   newlyUnlockedBadges: AchievementTier[];
+  role?: HugPlayerRole;
+  savedCount?: number;
+  kuyaEventsSurvived?: number;
 }
 
 export interface BestRecord {
@@ -533,12 +678,16 @@ export interface PlayerProfile {
   coins: number;
 }
 
+export type SkinRarity = 'limited' | 'epic' | 'special' | 'rare';
+
 export interface HousemateSkin {
   id: string;
   housemateId: string;
   name: string;
   subtitle: string;
   description: string;
+  rarity: SkinRarity;
+  spinOnly?: boolean;
   price: number;
   accent: string;
   hair: string;

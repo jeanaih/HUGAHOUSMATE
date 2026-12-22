@@ -69,12 +69,12 @@ export function directionFromVec(vx: number, vy: number, fallback: Direction): D
   const ay = Math.abs(vy);
   const horiz = fallback === 'left' || fallback === 'right';
   if (horiz) {
-    if (ay > ax * 1.4 && ay > 20) return vy < 0 ? 'back' : 'front';
-    if (ax > 14) return vx < 0 ? 'left' : 'right';
+    if (ay > ax * 1.48 && ay > 22) return vy < 0 ? 'back' : 'front';
+    if (ax > 16) return vx < 0 ? 'left' : 'right';
     return fallback;
   }
-  if (ax > ay * 1.4 && ax > 20) return vx < 0 ? 'left' : 'right';
-  if (ay > 14) {
+  if (ax > ay * 1.48 && ax > 22) return vx < 0 ? 'left' : 'right';
+  if (ay > 16) {
     if (fallback === 'front' && vy < -20) return 'back';
     if (fallback === 'back' && vy > 20) return 'front';
     return fallback;
@@ -179,13 +179,47 @@ export function resolveWorldAndObstacles(
     }
   }
 
+  for (const door of doors) {
+    if (!door.lockedForPlayer) continue;
+    if (door.id === 'door-confession') {
+      if (
+        pointInBox(entity.x, entity.y, ROOM_ZONES.confession) ||
+        pointInBox(entity.x, entity.y, ROOM_ZONES.confessionAlcove)
+      ) {
+        entity.x = Math.min(entity.x, 806 - r);
+        entity.y = clamp(entity.y, 120 + r, 198 - r);
+        hitLockedDoor = door;
+      }
+    } else if (door.id === 'door-activity') {
+      if (
+        pointInBox(entity.x, entity.y, ROOM_ZONES.activityMain) ||
+        pointInBox(entity.x, entity.y, ROOM_ZONES.activityTop) ||
+        pointInBox(entity.x, entity.y, ROOM_ZONES.activitySouthLeft)
+      ) {
+        entity.y = Math.max(entity.y, 120 + r);
+        entity.x = clamp(entity.x, 680 + r, 790 - r);
+        hitLockedDoor = door;
+      }
+    } else if (door.id === 'door-cr1') {
+      if (pointInBox(entity.x, entity.y, ROOM_ZONES.cr1)) {
+        entity.y = Math.min(entity.y, 1324 - r);
+        hitLockedDoor = door;
+      }
+    } else if (door.id === 'door-cr2') {
+      if (pointInBox(entity.x, entity.y, ROOM_ZONES.cr2)) {
+        entity.y = Math.min(entity.y, 1324 - r);
+        hitLockedDoor = door;
+      }
+    }
+  }
+
   entity.x = clamp(entity.x, WALL_LEFT + r, WALL_RIGHT - r);
   entity.y = clamp(entity.y, WALL_TOP + r, WALL_BOTTOM - r);
   return hitLockedDoor;
 }
 
 export function createMultiplayerDoors(
-  mode: 'tambay' | 'classic' | 'tag' | 'pasa_picha' | 'dowee_donut',
+  mode: 'tambay' | 'classic' | 'tag' | 'pasa_picha' | 'dowee_donut' | 'arm_wrestling',
   activityEventUnlocked: boolean,
 ): DoorEntity[] {
   return INITIAL_DOORS.map((door) => {

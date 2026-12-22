@@ -24,6 +24,10 @@ export interface CustomChibiPose {
   hugDuration?: number;
   seatedWave?: boolean;
   scale?: number;
+  hasMop?: boolean;
+  mopAttackTimer?: number;
+  mopAttackDuration?: number;
+  mopAttackAngle?: number;
 }
 
 function roundRect(
@@ -548,6 +552,100 @@ function drawHeadwearLayer(
   ctx.restore();
 }
 
+function drawCustomArmTo(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  gx: number,
+  gy: number,
+  armFill: string,
+  skinTone: string,
+): void {
+  const dx = gx - sx;
+  const dy = gy - sy;
+  const dist = Math.max(8, Math.hypot(dx, dy));
+  const ang = Math.atan2(dy, dx);
+  const sleeveLen = Math.min(9.5, dist * 0.52);
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(ang);
+
+  if (armFill === skinTone) {
+    roundRect(ctx, -2, -3.8, dist + 2, 7.6, 3.8);
+    ctx.fillStyle = skinTone;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+  } else {
+    roundRect(ctx, -2, -4.1, sleeveLen + 2, 8.2, 3.8);
+    ctx.fillStyle = armFill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    const armStart = Math.max(3.5, sleeveLen - 1.5);
+    roundRect(ctx, armStart, -3.1, Math.max(4, dist - armStart), 6.2, 3);
+    ctx.fillStyle = skinTone;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(dist, 0, 4.1, 3.7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = skinTone;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawCustomMopProp(
+  ctx: CanvasRenderingContext2D,
+  mopX: number,
+  mopY: number,
+  mopRot: number,
+): void {
+  ctx.save();
+  ctx.translate(mopX, mopY);
+  ctx.rotate(mopRot);
+  // Wooden pole + subtle top cap
+  roundRect(ctx, -2.2, -30, 4.4, 55, 2.2);
+  ctx.fillStyle = '#C88D55';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // Grip wrap highlight near handle center
+  ctx.fillStyle = '#9A6333';
+  ctx.fillRect(-1.4, -14, 2.8, 10);
+  // Blue mop clamp
+  roundRect(ctx, -10, 21, 20, 6, 3);
+  ctx.fillStyle = '#3B82F6';
+  ctx.fill();
+  ctx.stroke();
+  // Fluffy mop head
+  ctx.beginPath();
+  ctx.moveTo(-12, 26);
+  ctx.lineTo(12, 26);
+  ctx.lineTo(15, 36);
+  ctx.quadraticCurveTo(8, 39, 4, 35);
+  ctx.quadraticCurveTo(0, 40, -4, 35);
+  ctx.quadraticCurveTo(-9, 39, -15, 36);
+  ctx.closePath();
+  ctx.fillStyle = '#E0F2FE';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawCustomChibi(
   ctx: CanvasRenderingContext2D,
   cfg: CustomCharacterConfig,
@@ -637,6 +735,117 @@ export function drawCustomChibi(
     ctx.scale(-1, 1);
   }
 
+  const showMop =
+    Boolean(pose.hasMop) &&
+    !inBed &&
+    !isLying &&
+    !isSeated &&
+    !isTreadmill &&
+    !isSleeping &&
+    !isHug &&
+    !pose.isLiftingDumbbell &&
+    !pose.isCooking &&
+    !pose.isEating &&
+    !pose.isWashingDishes &&
+    !pose.isDoingLaundry;
+  const atkTimer = pose.mopAttackTimer ?? 0;
+  const atkDur = Math.max(0.01, pose.mopAttackDuration ?? 0.34);
+  const isMopSwing = showMop && atkTimer > 0;
+  const atkProg = isMopSwing ? Math.max(0, Math.min(1, 1 - atkTimer / atkDur)) : 0;
+  const mopIdleSweep = showMop
+    ? activeMove
+      ? Math.sin(pose.animTime * 4.8) * speedFactor
+      : Math.sin(time * 2.8) * 0.22
+    : 0;
+
+  // Compute held-mop pose coordinates per facing direction
+  let sideMopX = 51 + mopIdleSweep * 3.0;
+  let sideMopY = 60;
+  let sideMopRot = -0.58 + mopIdleSweep * 0.2;
+  const sideWindStartRot = 2.28;
+  if (isSide && isMopSwing) {
+    if (atkProg < 0.24) {
+      const w = atkProg / 0.24;
+      const windEase = 1 - Math.pow(1 - w, 2);
+      sideMopX = 51 - windEase * 7;
+      sideMopY = 60 - windEase * 14;
+      sideMopRot = -0.58 + windEase * (sideWindStartRot + 0.58);
+    } else {
+      const s = (atkProg - 0.24) / 0.76;
+      const swingEase = 1 - Math.pow(1 - s, 3);
+      sideMopX = 44 + swingEase * 13;
+      sideMopY = 46 + swingEase * 15;
+      sideMopRot = sideWindStartRot + swingEase * 3.32;
+    }
+  }
+  const sideMopPoint = (s: number): [number, number] => [
+    sideMopX - Math.sin(sideMopRot) * s,
+    sideMopY + Math.cos(sideMopRot) * s,
+  ];
+
+  let backMopX = 25 + mopIdleSweep * 1.4;
+  let backMopY = 58 + mopIdleSweep * 1.1;
+  let backMopRot = 0.54 + mopIdleSweep * 0.12;
+  const backWindRot = 2.25;
+  if (isBack && isMopSwing) {
+    if (atkProg < 0.24) {
+      const w = atkProg / 0.24;
+      const windEase = 1 - Math.pow(1 - w, 2);
+      backMopX = 25 + windEase * 1;
+      backMopY = 58 - windEase * 13;
+      backMopRot = 0.54 + windEase * (backWindRot - 0.54);
+    } else {
+      const s = (atkProg - 0.24) / 0.76;
+      const swingEase = 1 - Math.pow(1 - s, 3);
+      backMopX = 26 + swingEase * 29;
+      backMopY = 45 - Math.sin(swingEase * Math.PI) * 7 + swingEase * 5;
+      backMopRot = backWindRot + swingEase * 2.7;
+    }
+  }
+  const backMopPoint = (s: number): [number, number] => [
+    backMopX - Math.sin(backMopRot) * s,
+    backMopY + Math.cos(backMopRot) * s,
+  ];
+
+  let frontMopX = 41 + mopIdleSweep * 2.6;
+  let frontMopY = 63;
+  let frontMopRot = -0.92 + mopIdleSweep * 0.16;
+  const frontWindRot = -2.68;
+  if (!isSide && !isBack && isMopSwing) {
+    if (atkProg < 0.24) {
+      const w = atkProg / 0.24;
+      const windEase = 1 - Math.pow(1 - w, 2);
+      frontMopX = 41 + windEase * 10;
+      frontMopY = 63 - windEase * 16;
+      frontMopRot = -0.92 - windEase * (2.68 - 0.92);
+    } else {
+      const s = (atkProg - 0.24) / 0.76;
+      const swingEase = 1 - Math.pow(1 - s, 3);
+      frontMopX = 51 - swingEase * 13;
+      frontMopY = 47 + swingEase * 17;
+      frontMopRot = frontWindRot + swingEase * 3.53;
+    }
+  }
+  const frontMopPoint = (s: number): [number, number] => [
+    frontMopX - Math.sin(frontMopRot) * s,
+    frontMopY + Math.cos(frontMopRot) * s,
+  ];
+
+  // When facing BACK ("nakatalikod"), draw the held mop BEHIND the entire character sprite!
+  if (isBack && showMop) {
+    if (isMopSwing && atkProg >= 0.24) {
+      ctx.save();
+      ctx.translate(backMopX, backMopY);
+      ctx.beginPath();
+      ctx.arc(0, 0, 33, backWindRot + Math.PI / 2, backMopRot + Math.PI / 2, false);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 - atkProg * 0.45})`;
+      ctx.lineWidth = 10 * (1 - atkProg * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawCustomMopProp(ctx, backMopX, backMopY, backMopRot);
+  }
+
   // 1. Back Hair Layer (drawn behind torso in Front & Side views!)
   if (!isBack) {
     drawBackHairLayer(ctx, cfg, false, isSide);
@@ -661,21 +870,26 @@ export function drawCustomChibi(
 
   // Far arm for Side view
   if (isSide) {
-    ctx.save();
-    ctx.translate(43, 52);
-    ctx.rotate((-swing * 0.45) - (isHug ? Math.sin(hugProg * Math.PI) * 0.8 : 0));
-    roundRect(ctx, -3.5, 0, 7, 14, 3.2);
-    ctx.fillStyle = armFill;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 15, 3.6, 0, Math.PI * 2);
-    ctx.fillStyle = cfg.skinTone;
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    if (showMop) {
+      const [farGripX, farGripY] = sideMopPoint(-6);
+      drawCustomArmTo(ctx, 43, 52, farGripX, farGripY, armFill, cfg.skinTone);
+    } else {
+      ctx.save();
+      ctx.translate(43, 52);
+      ctx.rotate((-swing * 0.45) - (isHug ? Math.sin(hugProg * Math.PI) * 0.8 : 0));
+      roundRect(ctx, -3.5, 0, 7, 14, 3.2);
+      ctx.fillStyle = armFill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 15, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = cfg.skinTone;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Legs
@@ -862,24 +1076,98 @@ export function drawCustomChibi(
     }
   }
 
-  // Front/Near Arms
+  // Front/Near Arms & Held Mop (Front & Side views; Back view mop already drawn behind body)
   if (isSide) {
-    ctx.save();
-    ctx.translate(40, 53);
-    const waveRot = pose.seatedWave ? -2.1 + Math.sin(time * 8) * 0.25 : swing * 0.5;
-    ctx.rotate(isHug ? -Math.sin(hugProg * Math.PI) * 1.15 : waveRot);
-    roundRect(ctx, -3.5, 0, 7, 14.5, 3.2);
-    ctx.fillStyle = armFill;
-    ctx.fill();
-    ctx.lineWidth = 2.1;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 15.5, 3.8, 0, Math.PI * 2);
-    ctx.fillStyle = cfg.skinTone;
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    if (showMop) {
+      if (isMopSwing && atkProg >= 0.24) {
+        ctx.save();
+        ctx.translate(sideMopX, sideMopY);
+        ctx.beginPath();
+        ctx.arc(0, 0, 33, sideWindStartRot + Math.PI / 2, sideMopRot + Math.PI / 2, false);
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 - atkProg * 0.45})`;
+        ctx.lineWidth = 10 * (1 - atkProg * 0.42);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawCustomMopProp(ctx, sideMopX, sideMopY, sideMopRot);
+      const [nearGripX, nearGripY] = sideMopPoint(7);
+      drawCustomArmTo(ctx, 41, 54, nearGripX, nearGripY, armFill, cfg.skinTone);
+    } else {
+      ctx.save();
+      ctx.translate(40, 53);
+      const waveRot = pose.seatedWave ? -2.1 + Math.sin(time * 8) * 0.25 : swing * 0.5;
+      ctx.rotate(isHug ? -Math.sin(hugProg * Math.PI) * 1.15 : waveRot);
+      roundRect(ctx, -3.5, 0, 7, 14.5, 3.2);
+      ctx.fillStyle = armFill;
+      ctx.fill();
+      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 15.5, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = cfg.skinTone;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (isBack && showMop) {
+    // Facing away: arms reach cleanly around edges toward the behind-body mop shaft
+    if (isMopSwing) {
+      if (atkProg < 0.24) {
+        const [lgx, lgy] = backMopPoint(-1);
+        drawCustomArmTo(ctx, 26, 53, Math.min(26, lgx), lgy, armFill, cfg.skinTone);
+        drawCustomArmTo(ctx, 54, 53, 57, 57 - (atkProg / 0.24) * 6, armFill, cfg.skinTone);
+      } else {
+        const s = (atkProg - 0.24) / 0.76;
+        const swingEase = 1 - Math.pow(1 - s, 3);
+        drawCustomArmTo(
+          ctx,
+          26,
+          53,
+          24 - Math.sin(swingEase * Math.PI) * 5,
+          46 + swingEase * 12,
+          armFill,
+          cfg.skinTone,
+        );
+        const [rgx, rgy] = backMopPoint(3);
+        drawCustomArmTo(ctx, 54, 53, Math.max(52, rgx), rgy, armFill, cfg.skinTone);
+      }
+    } else {
+      const [lgx, lgy] = backMopPoint(-1);
+      drawCustomArmTo(ctx, 26, 53, Math.min(26, lgx), lgy, armFill, cfg.skinTone);
+      ctx.save();
+      ctx.translate(55, 53);
+      ctx.rotate(-0.18 - swing * 0.3);
+      roundRect(ctx, -3.8, 0, 7.6, 14.5, 3.4);
+      ctx.fillStyle = armFill;
+      ctx.fill();
+      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 15.5, 3.9, 0, Math.PI * 2);
+      ctx.fillStyle = cfg.skinTone;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (!isBack && showMop) {
+    // Facing front: two-handed mop grip cleanly in front of waist/torso
+    if (isMopSwing && atkProg >= 0.24) {
+      ctx.save();
+      ctx.translate(frontMopX, frontMopY);
+      ctx.beginPath();
+      ctx.arc(0, 0, 33, frontWindRot + Math.PI / 2, frontMopRot + Math.PI / 2, false);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 - atkProg * 0.45})`;
+      ctx.lineWidth = 10 * (1 - atkProg * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawCustomMopProp(ctx, frontMopX, frontMopY, frontMopRot);
+    const [lgx, lgy] = frontMopPoint(-11);
+    const [rgx, rgy] = frontMopPoint(7);
+    drawCustomArmTo(ctx, 25, 53, lgx, lgy, armFill, cfg.skinTone);
+    drawCustomArmTo(ctx, 55, 53, rgx, rgy, armFill, cfg.skinTone);
   } else {
     const leftRot = isHug ? -0.9 : 0.2 + swing * 0.35;
     const rightRot = pose.seatedWave

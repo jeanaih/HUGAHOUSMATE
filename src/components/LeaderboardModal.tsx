@@ -24,7 +24,8 @@ type LeaderboardMetric =
   | 'gehleeHugs'
   | 'pizzaDeliveries'
   | 'donutCaptures'
-  | 'bonksLanded';
+  | 'bonksLanded'
+  | 'totalStarsEarned';
 
 interface LeaderboardModalProps {
   open: boolean;
@@ -33,6 +34,7 @@ interface LeaderboardModalProps {
   authLoading: boolean;
   cloudProfile: CloudPlayerProfile | null;
   localName: string;
+  rankWins?: number;
   favoriteCharacter?: string;
   equippedSkins: Record<string, string>;
   customCharacters?: CustomCharacterConfig[];
@@ -48,6 +50,7 @@ export function LeaderboardModal({
   authLoading,
   cloudProfile,
   localName,
+  rankWins,
   favoriteCharacter = 'ronnie',
   equippedSkins,
   customCharacters = [],
@@ -103,13 +106,20 @@ export function LeaderboardModal({
     favoriteCharacter ||
     'ronnie';
   const callerSkins = callerRow?.equippedSkins || equippedSkins;
-  const callerWins = callerRow?.wins ?? cloudProfile?.wins ?? 0;
+  const callerWins = rankWins ?? callerRow?.wins ?? cloudProfile?.wins ?? 0;
   const callerTotalHugs = callerRow?.totalHugs ?? cloudProfile?.totalHugs ?? 0;
   const callerGehleeHugs = callerRow?.gehleeHugs ?? cloudProfile?.gehleeHugs ?? 0;
   const callerPizza = callerRow?.pizzaDeliveries ?? cloudProfile?.pizzaDeliveries ?? 0;
   const callerDonutCaps = callerRow?.donutCaptures ?? cloudProfile?.donutCaptures ?? 0;
   const callerBonks = callerRow?.bonksLanded ?? cloudProfile?.bonksLanded ?? 0;
   const callerMatches = callerRow?.matchesPlayed ?? cloudProfile?.matchesPlayed ?? 0;
+  const callerStars = callerRow?.totalStarsEarned ?? cloudProfile?.totalStarsEarned ?? 0;
+  // Use wins for rank display — ensures real variation (stars may be 0 for legacy profiles)
+  const callerRankProgress = computeRankProgress(callerWins);
+  const callerActualStars = callerRow?.totalStarsEarned ?? cloudProfile?.totalStarsEarned ?? 0;
+  const callerRankDisplay = callerRankProgress.isGrandmaster
+    ? `Grandmaster x${callerActualStars} ★`
+    : callerRankProgress.label;
   const callerMetricValue =
     lbMetric === 'wins'
       ? callerWins
@@ -121,10 +131,12 @@ export function LeaderboardModal({
             ? callerPizza
             : lbMetric === 'donutCaptures'
               ? callerDonutCaps
-              : callerBonks;
+              : lbMetric === 'totalStarsEarned'
+                ? callerStars
+                : callerBonks;
   const callerMetricLabel =
     lbMetric === 'wins'
-      ? `${callerMetricValue.toLocaleString()} ${callerMetricValue === 1 ? 'win' : 'wins'}`
+      ? `${callerMetricValue.toLocaleString()} wins · ${callerRankDisplay}`
       : lbMetric === 'totalHugs'
         ? `${callerMetricValue.toLocaleString()} Total Hugs`
         : lbMetric === 'gehleeHugs'
@@ -133,7 +145,9 @@ export function LeaderboardModal({
             ? `${callerMetricValue.toLocaleString()} Pizza Deliveries`
             : lbMetric === 'donutCaptures'
               ? `${callerMetricValue.toLocaleString()} Donut Captures`
-              : `${callerMetricValue.toLocaleString()} Jeo Bonks`;
+              : lbMetric === 'totalStarsEarned'
+                ? `${callerMetricValue.toLocaleString()} Stars`
+                : `${callerMetricValue.toLocaleString()} Jeo Bonks`;
 
   return (
     <div
@@ -142,7 +156,7 @@ export function LeaderboardModal({
       aria-labelledby="leaderboard-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18110C]/65 backdrop-blur-[3px] p-0 [@media(min-width:1024px)_and_(min-height:540px)]:p-5 animate-backdrop-in"
     >
-      <div className="w-full max-w-xl h-dvh max-h-none rounded-3xl border-[3.5px] border-[#2B1B12] bg-[#FFF9EE] flex flex-col overflow-hidden animate-pop-in shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)] [@media(min-width:1024px)_and_(min-height:540px)]:h-auto [@media(min-width:1024px)_and_(min-height:540px)]:max-h-[90dvh]">
+      <div className="w-full max-w-xl h-dvh max-h-none rounded-none border-0 bg-[#FFF9EE] flex flex-col overflow-hidden animate-pop-in [@media(min-width:1024px)_and_(min-height:540px)]:h-auto [@media(min-width:1024px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:1024px)_and_(min-height:540px)]:rounded-3xl [@media(min-width:1024px)_and_(min-height:540px)]:border-[3.5px] [@media(min-width:1024px)_and_(min-height:540px)]:border-[#2B1B12] [@media(min-width:1024px)_and_(min-height:540px)]:shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)]">
         {/* Header */}
         <div className="px-4 sm:px-6 py-3 [@media(max-height:540px)]:py-1.5 bg-[#F5E6CA] border-b-[2.5px] border-[#2B1B12] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -197,7 +211,7 @@ export function LeaderboardModal({
                     { m: 'gehleeHugs', label: 'Gehlee', icon: Sparkles, active: 'bg-[#D97706] text-white border-[#2B1B12]' },
                     { m: 'pizzaDeliveries', label: 'Pizza', icon: Pizza, active: 'bg-[#EA580C] text-white border-[#2B1B12]' },
                     { m: 'donutCaptures', label: 'Donut', icon: Donut, active: 'bg-[#EC4899] text-white border-[#2B1B12]' },
-                    { m: 'bonksLanded', label: 'Bonks', icon: Hand, active: 'bg-[#7C3AED] text-white border-[#2B1B12]' },
+                    { m: 'bonksLanded', label: 'Jeo Bonks', icon: Hand, active: 'bg-[#7C3AED] text-white border-[#2B1B12]' },
                   ] as Array<{ m: LeaderboardMetric; label: string; icon: typeof Trophy; active: string }>
                 ).map(({ m, label, icon: Icon, active }) => (
                   <button
@@ -305,24 +319,50 @@ export function LeaderboardModal({
                           )}
                         </div>
                         <div className="text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-bold text-[#6E513E]">
-                          Wins: {row.wins} · Matches: {row.matchesPlayed}
+                          {lbMetric === 'wins'
+                            ? ''
+                            : lbMetric === 'bonksLanded'
+                              ? `Defender mode bonks · Matches: ${row.matchesPlayed}`
+                              : `Wins: ${row.wins} · Matches: ${row.matchesPlayed}`}
                         </div>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      {lbMetric === 'wins' ? (
+                      {lbMetric === 'totalStarsEarned' ? (
                         (() => {
-                          const r = computeRankProgress(row.wins);
+                          const stars = row.totalStarsEarned ?? 0;
+                          const r = computeRankProgress(stars);
                           return (
                             <div className="flex items-center gap-1.5">
                               <RankTierIcon tierId={r.tier.id} className="w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 shrink-0" />
                               <div className="text-right leading-tight">
                                 <div className="font-display text-xs sm:text-sm font-bold" style={{ color: r.tier.text }}>
-                                  {r.shortLabel}
+                                  <span className="font-bold">{r.label}</span>
                                 </div>
                                 <div className="text-[10px] font-extrabold text-[#6E513E] tabular-nums">
-                                  {row.wins} {row.wins === 1 ? 'win' : 'wins'}
+                                  {stars.toLocaleString()} ⭐
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()
+                      ) : lbMetric === 'wins' ? (
+                        (() => {
+                          // Use wins for rank tier — ensures real variation (not all Bronze 1)
+                          const rankStars = row.wins ?? 0;
+                          const r = computeRankProgress(rankStars);
+                          // Grandmaster shows actual totalStarsEarned; others show rank label only
+                          const actualStars = row.totalStarsEarned ?? 0;
+                          const displayText = r.isGrandmaster
+                            ? `Grandmaster x${actualStars} ★`
+                            : r.label;
+                          return (
+                            <div className="flex items-center gap-1.5">
+                              <RankTierIcon tierId={r.tier.id} className="w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 shrink-0" />
+                              <div className="text-right leading-tight">
+                                <div className="font-display text-sm [@media(max-height:540px)]:text-xs font-bold" style={{ color: r.tier.text }}>
+                                  {displayText}
                                 </div>
                               </div>
                             </div>
@@ -394,18 +434,39 @@ export function LeaderboardModal({
                   </span>
                 </div>
                 <div className="text-[10.5px] [@media(max-height:540px)]:text-[9.5px] font-bold text-[#047857] tabular-nums">
-                  {callerMetricLabel} · Matches: {callerMatches}
+                  {lbMetric === 'wins' ? callerRankDisplay : callerMetricLabel}
                 </div>
               </div>
             </div>
+            {lbMetric === 'wins' && (() => {
+              const r = computeRankProgress(callerWins);
+              const actualStars = callerRow?.totalStarsEarned ?? cloudProfile?.totalStarsEarned ?? 0;
+              const displayText = r.isGrandmaster
+                ? `Grandmaster x${actualStars} ★`
+                : r.label;
+              return (
+                <div className="flex items-center gap-1 shrink-0">
+                  <RankTierIcon tierId={r.tier.id} className="w-7 h-7 [@media(max-height:540px)]:w-6 [@media(max-height:540px)]:h-6" />
+                  <span className="font-display text-xs [@media(max-height:540px)]:text-[10px] font-bold" style={{ color: r.tier.text }}>
+                    {displayText}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
 
       {/* Inspect Other Player Card Modal */}
       {inspectedProfile && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/55">
-          <div className="max-w-sm w-full rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12] p-5 text-center relative animate-pop-in">
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/55"
+          onClick={() => setInspectedProfile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-sm w-full max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12] p-4 sm:p-5 text-center relative animate-pop-in"
+          >
             <button
               type="button"
               onClick={() => setInspectedProfile(null)}
@@ -442,6 +503,10 @@ export function LeaderboardModal({
               <div className="p-2 rounded-xl bg-[#DBEAFE] border border-[#93C5FD]">
                 <div className="font-display text-lg text-[#1D4ED8]">{inspectedProfile.tagsMade}</div>
                 <div>Tags Made</div>
+              </div>
+              <div className="col-span-2 p-2 rounded-xl bg-[#EDE9FE] border border-[#C4B5FD]">
+                <div className="font-display text-lg text-[#6D28D9]">{inspectedProfile.bonksLanded}</div>
+                <div>Jeo Bonks (Defender)</div>
               </div>
             </div>
           </div>

@@ -10,6 +10,11 @@ import {
   type CustomCharacterConfig,
 } from '../game/customCharacter';
 import { drawCustomChibi } from '../game/customCharacterRenderer';
+import {
+  findShopHousemateProfile,
+  resolveActiveCastId,
+  type HousemateRosterState,
+} from '../game/newHousemates';
 import { HousematePortrait, JeoPortrait, RonniePortrait } from './CharacterAvatar';
 
 export interface PlayableCastOption {
@@ -36,6 +41,7 @@ export const ALL_PLAYABLE_CAST: PlayableCastOption[] = [
 
 export function buildPlayableCastList(
   customCharacters?: CustomCharacterConfig[],
+  housemateRoster?: HousemateRosterState,
 ): PlayableCastOption[] {
   const customs: PlayableCastOption[] = (customCharacters ?? []).map((c, idx) => ({
     id: c.id,
@@ -43,7 +49,18 @@ export function buildPlayableCastList(
     tag: 'Custom',
     customConfig: c,
   }));
-  return [...customs, ...ALL_PLAYABLE_CAST];
+  const activeBase = ALL_PLAYABLE_CAST.map((entry) => {
+    const resolvedId = resolveActiveCastId(entry.id, housemateRoster);
+    if (resolvedId === entry.id) return entry;
+    const shopProf = findShopHousemateProfile(resolvedId);
+    if (!shopProf) return entry;
+    return {
+      id: shopProf.id,
+      name: shopProf.name,
+      tag: 'New HM',
+    };
+  });
+  return [...customs, ...activeBase];
 }
 
 export function CustomChibiPortrait({
@@ -98,6 +115,7 @@ interface CastAvatarProps {
   equippedSkins?: Record<string, string>;
   customAvatar?: CustomCharacterConfig;
   customCharacters?: CustomCharacterConfig[];
+  frameless?: boolean;
   className?: string;
 }
 
@@ -106,6 +124,7 @@ export function CastAvatar({
   equippedSkins,
   customAvatar,
   customCharacters,
+  frameless = false,
   className = 'w-10 h-10',
 }: CastAvatarProps) {
   const resolvedCustom =
@@ -122,20 +141,22 @@ export function CastAvatar({
     return <CustomChibiPortrait config={resolvedCustom} className={className} />;
   }
   if (characterId === 'ronnie') {
-    return <RonniePortrait skinId={equippedSkins?.ronnie} className={className} />;
+    return <RonniePortrait skinId={equippedSkins?.ronnie} frameless={frameless} className={className} />;
   }
   if (characterId === 'jeo') {
-    return <JeoPortrait skinId={equippedSkins?.jeo} className={className} />;
+    return <JeoPortrait skinId={equippedSkins?.jeo} frameless={frameless} className={className} />;
   }
   const base =
     HOUSEMATE_PROFILES.find((h) => h.id === characterId) ??
     NPC_PROFILES.find((n) => n.id === characterId) ??
+    findShopHousemateProfile(characterId) ??
     HOUSEMATE_PROFILES[0];
   const skinned = applyEquippedSkinToProfile(base, equippedSkins);
   return (
     <HousematePortrait
       profile={skinned}
       goldOutline={skinned.id === 'gehlee'}
+      frameless={frameless}
       className={className}
     />
   );

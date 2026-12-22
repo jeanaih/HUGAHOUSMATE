@@ -1,7 +1,13 @@
 import type { CustomCharacterConfig } from './customCharacter';
-import type { Direction, DoorEntity, HouseActivityKind, SpeechBubble } from './types';
+import type { Direction, DoorEntity, EmoteKind, HouseActivityKind, SpeechBubble } from './types';
 
-export type MultiplayerMode = 'tambay' | 'classic' | 'tag' | 'pasa_picha' | 'dowee_donut';
+export type MultiplayerMode =
+  | 'tambay'
+  | 'classic'
+  | 'tag'
+  | 'pasa_picha'
+  | 'dowee_donut'
+  | 'arm_wrestling';
 export type SpecialAbilityKind = 'jeo_clean' | 'gehlee_voice';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
@@ -18,7 +24,9 @@ export type MultiplayerRole =
   | 'pp_runner'
   | 'pp_defender'
   | 'donut_choco'
-  | 'donut_strawberry';
+  | 'donut_strawberry'
+  | 'arm_left'
+  | 'arm_right';
 
 export type DonutTeam = 'choco' | 'strawberry';
 
@@ -131,6 +139,32 @@ export interface PasaPichaState {
   isSwitchableDefender: boolean; // True when room has 1 defender player controlling 3 defenders (1v1/solo)
 }
 
+export interface ArmWrestlingOnlineFighter {
+  uid: string;
+  displayName: string;
+  characterId: string;
+  isAi: boolean;
+  combo: number;
+  bestCombo: number;
+  perfectHits: number;
+  lastStrikeText: string | null;
+  lastStrikeAt: number;
+}
+
+export interface ArmWrestlingOnlineState {
+  phase: 'countdown' | 'playing' | 'ended';
+  countdownSec: number; // 3..1 while countdown
+  leverage: number; // -100 (right wins) .. +100 (left wins)
+  sweetCenter: number; // 0.22..0.78
+  sweetHalfWidth: number; // shrinks over time
+  speedMult: number; // increases over time
+  left: ArmWrestlingOnlineFighter;
+  right: ArmWrestlingOnlineFighter;
+  winnerSide: 'left' | 'right' | null;
+  lastImpactSide: 'left' | 'right' | null;
+  lastImpactAt: number;
+}
+
 export interface PublicRoomSummary {
   code: string;
   name: string;
@@ -186,6 +220,14 @@ export interface MultiplayerPlayerState {
   hugged: boolean;
   huggedByName: string | null;
   isOut: boolean;
+  isFrozen?: boolean;
+  frozenTimer?: number;
+  freezeCracks?: number;
+  isRescuer?: boolean;
+  rescuesMade?: number;
+  hasTagMop?: boolean;
+  emoteKind?: EmoteKind | null;
+  emoteTimer?: number;
   stunTimer: number;
   hugTimer: number;
   hugCooldown: number;
@@ -207,6 +249,8 @@ export interface MultiplayerPlayerState {
   onTreadmill: boolean;
   inSauna: boolean;
   isMopping: boolean;
+  isHuggingJeo?: boolean;
+  isHuggingGehlee?: boolean;
 
   // Synced Jeo animation state (used in Hug a Housemate & Tambay)
   jeoState?: 'MOPPING' | 'GUARDING' | 'WINDUP' | 'STRIKING' | 'COOLDOWN';
@@ -248,10 +292,13 @@ export interface MultiplayerMatchResult {
     | 'defenders'
     | 'choco'
     | 'strawberry'
+    | 'arm_left'
+    | 'arm_right'
     | 'draw';
   headline: string;
   summary: string;
   durationSec: number;
+  tagMode?: 'rescue' | 'no_save';
   players: MultiplayerMatchResultPlayer[];
 }
 
@@ -267,6 +314,7 @@ export interface MultiplayerSnapshot {
   timeLeft: number;
   tagTargetPlayers?: number;
   tagChaserCount?: number;
+  tagMode?: 'rescue' | 'no_save';
   activityEventUnlocked: boolean;
   announcement: string | null;
   players: MultiplayerPlayerState[];
@@ -276,6 +324,12 @@ export interface MultiplayerSnapshot {
     x: number;
     y: number;
   };
+  tagPowerUps?: Array<{
+    id: string;
+    kind: 'coffee' | 'mop_stun';
+    x: number;
+    y: number;
+  }>;
   jeoAlert?: {
     targetUid: string;
     x: number;
@@ -286,12 +340,15 @@ export interface MultiplayerSnapshot {
   } | null;
   pasaPicha?: PasaPichaState;
   doweeDonut?: DoweeDonutState;
+  armWrestling?: ArmWrestlingOnlineState;
   teamAssignments?: Record<string, 'a' | 'b'>;
+  tagRolePreferences?: Record<string, 'auto' | 'hero' | 'taya'>;
 }
 
 export interface MultiplayerDeltaPacket {
   code: string;
   timeLeft: number;
+  tagMode?: 'rescue' | 'no_save';
   announcement?: string | null;
   activityEventUnlocked?: boolean;
   players?: Array<
@@ -314,6 +371,7 @@ export interface MultiplayerDeltaPacket {
   } | null;
   pasaPicha?: PasaPichaState;
   doweeDonut?: DoweeDonutState;
+  armWrestling?: ArmWrestlingOnlineState;
 }
 
 export interface PlayerInputPacket {

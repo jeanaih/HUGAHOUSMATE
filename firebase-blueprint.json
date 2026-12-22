@@ -18,6 +18,55 @@
           "type": "string",
           "maxLength": 32
         },
+        "ownedSkinIds": {
+          "type": "array",
+          "description": "Owned housemate skin IDs purchased in Shop or won from Roleta."
+        },
+        "equippedSkins": {
+          "type": "object",
+          "description": "Map of housemateId to equipped skinId."
+        },
+        "careerStats": {
+          "type": "object",
+          "description": "Full cross-device career stats and claimed achievement badge IDs."
+        },
+        "bestRecords": {
+          "type": "object",
+          "description": "Best clear times and hug counts per difficulty."
+        },
+        "rankStars": {
+          "type": "integer",
+          "description": "Total earned rank stars."
+        },
+        "favoriteCharacter": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 32
+        },
+        "claimedMailIds": {
+          "type": "array",
+          "description": "Claimed announcement mail IDs."
+        },
+        "readMailIds": {
+          "type": "array",
+          "description": "Read mail IDs."
+        },
+        "dailyQuests": {
+          "type": "object",
+          "description": "Current daily quests state."
+        },
+        "sagaBoosters": {
+          "type": "object",
+          "description": "Owned Housemate Saga power-up counts purchased in Shop (fudgee, pizza, donut, domino)."
+        },
+        "bagItems": {
+          "type": "object",
+          "description": "Owned house equipment/consumable counts purchased in Shop (mop, shield_charm for Hug a Housemate; speed_soda for Tag / Habulan)."
+        },
+        "housemateRoster": {
+          "type": "object",
+          "description": "Owned shop housemate IDs (ownedIds) and active gender-matched roster replacements (replacements)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -102,6 +151,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "totalStarsEarned": {
+          "type": "integer",
+          "minimum": 0
+        },
         "playerCode": {
           "type": "string",
           "maxLength": 16,
@@ -128,7 +181,52 @@
         "matchesPlayed",
         "bonksLanded",
         "tagsMade",
+        "totalStarsEarned",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShipVote": {
+      "title": "ShipVote",
+      "description": "Google-authenticated user's single active community vote for their favorite PBB Collab 3.0 ship (1 vote per player).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "shipId": {
+          "type": "string",
+          "enum": [
+            "jeo_gehlee",
+            "jeo_winwyn",
+            "primo_victoria",
+            "lorelaine_race",
+            "nathan_winwyn",
+            "ronnie_lexi",
+            "nathan_gehlee",
+            "jeo_mikee",
+            "allen_bela",
+            "eugene_daniela",
+            "raheel_shea",
+            "bela_race",
+            "allen_lorelaine",
+            "raheel_daniela",
+            "jeo_shea",
+            "primo_bela",
+            "primo_shea",
+            "anthony_bela"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "shipId",
         "updatedAt"
       ]
     }
@@ -145,6 +243,12 @@
         "$ref": "#/entities/PlayerProfile"
       },
       "description": "Public non-PII gameplay profile and Global Leaderboard record."
+    },
+    "/shipVotes/{uid}": {
+      "schema": {
+        "$ref": "#/entities/ShipVote"
+      },
+      "description": "Live community ship voting records (1 active vote document per authenticated user)."
     }
   }
 }

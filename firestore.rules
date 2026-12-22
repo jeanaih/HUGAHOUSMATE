@@ -18,16 +18,63 @@ service cloud.firestore {
             || request.auth.token.firebase.sign_in_provider == 'google.com');
     }
 
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'jeanaih016@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
     function isNonNegInt(val) {
       return val is int && val >= 0;
     }
 
+    function isValidHousemateRoster(val) {
+      return val is map
+        && val.keys().hasAll(['ownedIds', 'replacements'])
+        && val.keys().hasOnly(['ownedIds', 'replacements'])
+        && val.ownedIds is list
+        && val.ownedIds.size() <= 30
+        && (val.ownedIds.size() == 0 || val.ownedIds[0] is string)
+        && val.replacements is map
+        && val.replacements.size() <= 30;
+    }
+
     function isValidUserPrivate(data) {
       return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'ownedSkinIds',
+          'equippedSkins',
+          'careerStats',
+          'bestRecords',
+          'rankStars',
+          'favoriteCharacter',
+          'claimedMailIds',
+          'readMailIds',
+          'dailyQuests',
+          'sagaBoosters',
+          'bagItems',
+          'housemateRoster',
+          'createdAt',
+          'updatedAt'
+        ])
         && isValidId(data.uid)
         && (!('email' in data) || (data.email is string && data.email.size() <= 200))
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && (!('ownedSkinIds' in data) || (data.ownedSkinIds is list && data.ownedSkinIds.size() <= 200 && (data.ownedSkinIds.size() == 0 || data.ownedSkinIds[0] is string)))
+        && (!('equippedSkins' in data) || (data.equippedSkins is map && data.equippedSkins.size() <= 30))
+        && (!('careerStats' in data) || (data.careerStats is map && data.careerStats.size() <= 60))
+        && (!('bestRecords' in data) || (data.bestRecords is map && data.bestRecords.size() <= 10))
+        && (!('rankStars' in data) || isNonNegInt(data.rankStars))
+        && (!('favoriteCharacter' in data) || (isValidId(data.favoriteCharacter) && data.favoriteCharacter.size() <= 32))
+        && (!('claimedMailIds' in data) || (data.claimedMailIds is list && data.claimedMailIds.size() <= 100 && (data.claimedMailIds.size() == 0 || data.claimedMailIds[0] is string)))
+        && (!('readMailIds' in data) || (data.readMailIds is list && data.readMailIds.size() <= 200 && (data.readMailIds.size() == 0 || data.readMailIds[0] is string)))
+        && (!('dailyQuests' in data) || (data.dailyQuests is map && data.dailyQuests.size() <= 15))
+        && (!('sagaBoosters' in data) || (data.sagaBoosters is map && data.sagaBoosters.size() <= 10))
+        && (!('bagItems' in data) || (data.bagItems is map && data.bagItems.size() <= 15))
+        && (!('housemateRoster' in data) || isValidHousemateRoster(data.housemateRoster))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -45,6 +92,7 @@ service cloud.firestore {
           'matchesPlayed',
           'bonksLanded',
           'tagsMade',
+          'totalStarsEarned',
           'createdAt',
           'updatedAt'
         ])
@@ -60,6 +108,7 @@ service cloud.firestore {
           'matchesPlayed',
           'bonksLanded',
           'tagsMade',
+          'totalStarsEarned',
           'createdAt',
           'updatedAt',
           'customCharactersJson',
@@ -80,6 +129,7 @@ service cloud.firestore {
         && isNonNegInt(data.matchesPlayed)
         && isNonNegInt(data.bonksLanded)
         && isNonNegInt(data.tagsMade)
+        && isNonNegInt(data.totalStarsEarned)
         && (!('pizzaDeliveries' in data) || isNonNegInt(data.pizzaDeliveries))
         && (!('donutCaptures' in data) || isNonNegInt(data.donutCaptures))
         && (!('donutKings' in data) || isNonNegInt(data.donutKings))
@@ -88,35 +138,51 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Strict private user document (contains email PII) — owner-only access
+    // Strict private user document (contains email PII & private cross-device save) — owner-only access
     match /users/{uid} {
-      allow get: if isVerifiedOwner(uid);
+      allow get: if isVerifiedOwner(uid) || isAdmin();
       allow list: if false;
-      allow create: if isVerifiedOwner(uid)
+      allow create: if (isVerifiedOwner(uid) || isAdmin())
         && isValidUserPrivate(request.resource.data)
         && request.resource.data.uid == uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if isVerifiedOwner(uid)
+      allow update: if (isVerifiedOwner(uid) || isAdmin())
         && isValidUserPrivate(request.resource.data)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
-      allow delete: if false;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'ownedSkinIds',
+          'equippedSkins',
+          'careerStats',
+          'bestRecords',
+          'rankStars',
+          'favoriteCharacter',
+          'claimedMailIds',
+          'readMailIds',
+          'dailyQuests',
+          'sagaBoosters',
+          'bagItems',
+          'housemateRoster',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin();
     }
 
     // Public non-PII gameplay profiles & Global Leaderboards (Most Hugs / Most Gehlee Hugs)
     match /playerProfiles/{uid} {
       allow get: if isAuthenticated() && isValidId(uid);
       allow list: if isAuthenticated() && request.query.limit <= 50;
-      allow create: if isVerifiedOwner(uid)
-        && isValidPlayerProfile(request.resource.data)
+      allow create: if (isVerifiedOwner(uid) || isAdmin())
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'favoriteCharacter', 'equippedSkinsJson', 'coins', 'totalHugs', 'gehleeHugs', 'wins', 'matchesPlayed', 'bonksLanded', 'tagsMade', 'totalStarsEarned', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'favoriteCharacter', 'equippedSkinsJson', 'coins', 'totalHugs', 'gehleeHugs', 'wins', 'matchesPlayed', 'bonksLanded', 'tagsMade', 'totalStarsEarned', 'createdAt', 'updatedAt', 'customCharactersJson', 'pizzaDeliveries', 'donutCaptures', 'donutKings', 'playerCode'])
         && request.resource.data.uid == uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if isVerifiedOwner(uid)
-        && isValidPlayerProfile(request.resource.data)
+      allow update: if (isVerifiedOwner(uid) || isAdmin())
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
@@ -131,6 +197,7 @@ service cloud.firestore {
           'matchesPlayed',
           'bonksLanded',
           'tagsMade',
+          'totalStarsEarned',
           'customCharactersJson',
           'pizzaDeliveries',
           'donutCaptures',
@@ -138,7 +205,7 @@ service cloud.firestore {
           'playerCode',
           'updatedAt'
         ]);
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // Client error reports — write-only for signed-in users; read via Firebase Console only
@@ -166,7 +233,7 @@ service cloud.firestore {
         && request.auth.token.email == 'jeanaih016@gmail.com';
     }
 
-    // Targeted per-player mail inbox — owner reads own inbox; only admin writes
+    // Targeted per-player mail inbox — owner reads own inbox; admin writes/deletes
     match /playerMail/{uid}/inbox/{id} {
       allow read: if isAuthenticated()
         && (request.auth.uid == uid
@@ -175,7 +242,7 @@ service cloud.firestore {
         && request.auth.token.email == 'jeanaih016@gmail.com';
     }
 
-    // Per-user mail claim receipts — owner writes once, owner/admin reads
+    // Per-user mail claim receipts — owner writes once, owner/admin reads/deletes
     match /mailClaims/{id} {
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['uid', 'mailId', 'claimedAt'])
@@ -187,7 +254,55 @@ service cloud.firestore {
       allow read: if isAuthenticated()
         && (resource.data.uid == request.auth.uid
             || request.auth.token.email == 'jeanaih016@gmail.com');
-      allow update, delete: if false;
+      allow delete: if isAuthenticated()
+        && request.auth.token.email == 'jeanaih016@gmail.com';
+      allow update: if false;
+    }
+
+    // Community Ship Voting — strictly 1 live vote per Google-signed-in player
+    function isGoogleVoter(uid) {
+      return isAuthenticated()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && (request.auth.token.firebase.sign_in_provider == 'google.com'
+            || request.auth.token.email_verified == true);
+    }
+
+    function isValidShipVote(data, uid) {
+      return data.keys().hasAll(['uid', 'shipId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'shipId', 'updatedAt'])
+        && data.uid == uid
+        && data.shipId in [
+          'jeo_gehlee',
+          'jeo_winwyn',
+          'primo_victoria',
+          'lorelaine_race',
+          'nathan_winwyn',
+          'ronnie_lexi',
+          'nathan_gehlee',
+          'jeo_mikee',
+          'allen_bela',
+          'eugene_daniela',
+          'raheel_shea',
+          'bela_race',
+          'allen_lorelaine',
+          'raheel_daniela',
+          'jeo_shea',
+          'primo_bela',
+          'primo_shea',
+          'anthony_bela'
+        ]
+        && data.updatedAt == request.time;
+    }
+
+    match /shipVotes/{uid} {
+      allow get: if isAuthenticated() && isValidId(uid);
+      allow list: if isAuthenticated() && request.query.limit <= 1000;
+      allow create: if (isGoogleVoter(uid) || isAdmin())
+        && isValidShipVote(request.resource.data, uid);
+      allow update: if (isGoogleVoter(uid) || isAdmin())
+        && isValidShipVote(request.resource.data, uid);
+      allow delete: if isAdmin();
     }
 
     // Explicit catch-all default deny

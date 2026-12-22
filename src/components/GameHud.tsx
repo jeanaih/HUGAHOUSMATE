@@ -13,6 +13,7 @@ import {
 import { applyEquippedSkinToProfile, formatDuration, HOUSEMATE_PROFILES } from '../game/config';
 import type { HudSnapshot } from '../game/types';
 import { HousematePortrait } from './CharacterAvatar';
+import { BagItemIcon } from './SagaBoosterIcons';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -21,9 +22,18 @@ interface GameHudProps {
   gamepadConnected?: boolean;
   onToggleMute: () => void;
   onPause: () => void;
+  onSummonShea?: () => void;
 }
 
-export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleMute, onPause }: GameHudProps) {
+export function GameHud({
+  hud,
+  muted,
+  equippedSkins,
+  gamepadConnected,
+  onToggleMute,
+  onPause,
+  onSummonShea,
+}: GameHudProps) {
   const isUrgent = hud.timeLeft <= 10 && hud.phase === 'PLAYING';
   const isFrozen = hud.timeFreezeTimer > 0;
   const huggedSet = new Set(hud.huggedIds);
@@ -40,50 +50,54 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
       : '#34D399';
 
   const displayTime = formatDuration(hud.timeLeft);
+  const kuyaEvent = hud.kuyaEvent;
 
   return (
+    <>
     <header className="pointer-events-none absolute inset-x-0 top-0 z-20 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] flex items-start justify-between gap-2 text-[#FFF8EA]">
-      {/* Top-Left: Floating Housemate Portraits (no background bar, no heart 0/10 counter) */}
-      <div
-        className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 flex-wrap max-w-[54vw] sm:max-w-[58vw] drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
-        aria-label={`Hugged ${hud.huggedCount} of ${hud.totalHousemates} housemates`}
-      >
-        {deployedProfiles.map((profile) => {
-          const isHugged = huggedSet.has(profile.id);
-          const isGehlee = profile.id === 'gehlee';
-          return (
-            <div
-              key={profile.id}
-              title={isHugged ? `${profile.name} — hugged` : profile.name}
-              className={`relative transition-transform duration-200 ${isHugged
-                ? isGehlee
-                  ? 'scale-110 opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.95)]'
-                  : 'scale-105 opacity-100'
-                : isGehlee
-                  ? 'opacity-95'
-                  : 'opacity-70'
-                }`}
-            >
-              <HousematePortrait
-                profile={profile}
-                hugged={isHugged}
-                goldOutline={isGehlee}
-                className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8"
-              />
-              {isHugged && (
-                <span
-                  className={`animate-pop-in absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isGehlee
-                    ? 'bg-[#D97706] border-[#FEF08A]'
-                    : 'bg-[#E83663] border-[#2B1B12]'
-                    }`}
-                  aria-hidden="true"
-                >
-                  <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
-                </span>
-              )}
-            </div>
-          );
-        })}
+      {/* Top-Left: Floating Housemate Portraits + Emote Wheel */}
+      <div className="pointer-events-auto flex flex-col items-start gap-1.5 max-w-[54vw] sm:max-w-[58vw]">
+        <div
+          className="flex items-center gap-1 sm:gap-1.5 flex-wrap drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
+          aria-label={`Hugged ${hud.huggedCount} of ${hud.totalHousemates} housemates`}
+        >
+          {deployedProfiles.map((profile) => {
+            const isHugged = huggedSet.has(profile.id);
+            const isGehlee = profile.id === 'gehlee';
+            return (
+              <div
+                key={profile.id}
+                title={isHugged ? `${profile.name} — hugged` : profile.name}
+                className={`relative transition-transform duration-200 ${isHugged
+                  ? isGehlee
+                    ? 'scale-110 opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.95)]'
+                    : 'scale-105 opacity-100'
+                  : isGehlee
+                    ? 'opacity-95'
+                    : 'opacity-70'
+                  }`}
+              >
+                <HousematePortrait
+                  profile={profile}
+                  hugged={isHugged}
+                  goldOutline={isGehlee}
+                  className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8"
+                />
+                {isHugged && (
+                  <span
+                    className={`animate-pop-in absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isGehlee
+                      ? 'bg-[#D97706] border-[#FEF08A]'
+                      : 'bg-[#E83663] border-[#2B1B12]'
+                      }`}
+                    aria-hidden="true"
+                  >
+                    <Check className="w-2.5 h-2.5 text-white stroke-[3.5]" />
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Top-Right: Compact floating Timer, Coins, Active Power-Ups, Stamina, Mute & Pause */}
@@ -195,17 +209,34 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
               🧊 Freeze {Math.ceil(hud.timeFreezeTimer)}s
             </span>
           )}
+          {(hud.shieldCharges ?? 0) > 0 && (
+            <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#D97706]/95 border border-[#FDE68A] text-white shadow-sm">
+              🛡️ Shield ×{hud.shieldCharges}
+            </span>
+          )}
+          {(hud.sheaDistractTimer ?? 0) > 0 && (
+            <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EC4899]/95 border border-[#FBCFE8] text-white shadow-sm">
+              👑 Shea · {hud.sheaDistractTimer}s
+            </span>
+          )}
           {hud.turboActive && (
             <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#D97706]/90 border border-[#FDE68A] text-white shadow-sm">
               <Sparkles className="w-3 h-3" aria-hidden="true" />
               Boost
             </span>
           )}
-          {(hud.stunned || hud.jeoAlert) && (
-            <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#991B1B]/90 border border-[#FCA5A5] text-[#FEE2E2] shadow-sm">
+          {hud.role === 'jeo' ? (
+            <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1D4ED8]/90 border border-[#BFDBFE] text-white shadow-sm">
               <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
-              {hud.stunned ? 'Bonked!' : 'Jeo Alert'}
+              Protect · {hud.jeoHits} bonk{hud.jeoHits === 1 ? '' : 's'}
             </span>
+          ) : (
+            (hud.stunned || hud.jeoAlert) && (
+              <span className="animate-card-in inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#991B1B]/90 border border-[#FCA5A5] text-[#FEE2E2] shadow-sm">
+                <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
+                {hud.stunned ? 'Bonked!' : 'Jeo Alert'}
+              </span>
+            )
           )}
           {!hud.stunned && !hud.jeoAlert && (
             <span className="hidden sm:inline px-2 py-0.5 rounded-lg bg-[#FFF9EE]/90 border border-[#2B1B12] text-[#2B1B12] font-display font-bold drop-shadow-sm transition-all duration-200">
@@ -215,5 +246,51 @@ export function GameHud({ hud, muted, equippedSkins, gamepadConnected, onToggleM
         </div>
       </div>
     </header>
+
+      {/* Kuya Surprise Event — Frameless Large Display Text (no card background, no subtext) */}
+      {kuyaEvent && hud.phase === 'PLAYING' && (
+        <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-[3.1rem] sm:top-[3.6rem] z-20 px-3 max-w-[95vw] text-center">
+          <div className="animate-pop-in inline-flex items-baseline justify-center gap-2.5 sm:gap-3">
+            <span
+              className={`font-display text-2xl sm:text-4xl font-bold tracking-wide whitespace-nowrap title-stroke drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)] ${
+                kuyaEvent.kind === 'brownout'
+                  ? 'text-[#FDE68A]'
+                  : kuyaEvent.kind === 'golden_hour'
+                    ? 'text-[#FEF08A]'
+                    : kuyaEvent.phase === 'active'
+                      ? 'text-[#7DD3FC]'
+                      : 'text-[#FDBA74]'
+              }`}
+            >
+              {kuyaEvent.title}
+            </span>
+            <span className="font-display text-xl sm:text-3xl font-bold tabular-nums text-white title-stroke drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)] shrink-0">
+              {Math.ceil(kuyaEvent.timer)}s
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Summon Shea Click-to-Trigger Button (PC [1 / E] + Mobile/Tablet Tap) */}
+      {hud.phase === 'PLAYING' && hud.role !== 'jeo' && (hud.summonSheaCharges ?? 0) > 0 && onSummonShea && (
+        <div className="pointer-events-auto fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1.25rem,env(safe-area-inset-left))] top-[4.4rem] sm:top-[4.8rem] z-20">
+          <button
+            type="button"
+            onClick={onSummonShea}
+            aria-label="Summon Shea to distract Jeo for 30 seconds"
+            title="Summon Shea (Key 1 or E)"
+            className="ui-btn h-11 sm:h-12 pl-2 pr-3 rounded-2xl bg-gradient-to-b from-[#FCE7F3] to-[#FBCFE8] hover:brightness-105 border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center gap-1.5 text-[#831843] cursor-pointer active:translate-y-0.5 animate-pop-in"
+          >
+            <BagItemIcon id="summon_shea" className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            <div className="flex flex-col items-start leading-none">
+              <span className="font-display text-xs sm:text-sm font-black">Summon Shea</span>
+              <span className="text-[9.5px] font-extrabold text-[#BE185D] mt-0.5">
+                30s · [1 / E]
+              </span>
+            </div>
+          </button>
+        </div>
+      )}
+    </>
   );
 }

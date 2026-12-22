@@ -121,6 +121,80 @@ export function BadgeCrest({
           />
         </>
       )}
+
+      {/* Tag / Habulan tracks: Flame / Snowflake / Shield */}
+      {(trackId === 'habulan-champion' || trackId === 'tag-taya-master' || trackId === 'tag-nosave-champ') && (
+        <path
+          d="M24 12.8C24 12.8 29.2 16.6 29.2 21.1C29.2 24.2 26.9 26.5 24 26.5C21.1 26.5 18.8 24.2 18.8 21.1C18.8 18.8 20.1 17 21.2 15.9C21.2 17.5 22.1 18.2 22.8 18.2C22.2 16.4 23.1 14.2 24 12.8Z"
+          fill={emblem}
+        />
+      )}
+
+      {trackId === 'tag-rescuer' && (
+        <path
+          d="M24 13.5V26.5M17.5 20H30.5M19.5 15.5L28.5 24.5M28.5 15.5L19.5 24.5"
+          stroke={emblem}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      )}
+
+      {/* Pizza tracks: Pizza slice */}
+      {(trackId === 'pasa-picha-pro' || trackId === 'pizza-courier' || trackId === 'line-guardian') && (
+        <path
+          d="M17.5 16.5C20.5 14.2 27.5 14.2 30.5 16.5L24 27.2L17.5 16.5Z"
+          fill={emblem}
+        />
+      )}
+
+      {/* Donut tracks: Ring donut */}
+      {(trackId === 'donut-dama-champ' || trackId === 'donut-gobbler') && (
+        <>
+          <circle cx="24" cy="20" r="6.4" fill={emblem} />
+          <circle cx="24" cy="20" r="2.5" fill={inner} />
+        </>
+      )}
+
+      {/* Arm Wrestling tracks: Flexed Bicep Arm */}
+      {(trackId === 'arm-wrestling-champ' || trackId === 'arm-boss-slayer' || trackId === 'arm-combo-king') && (
+        <path
+          d="M19.8 14.3C20.8 13.7 22.1 14.3 22.2 15.5C22.3 16.4 21.5 17.1 20.6 17.2L19.6 20.5C19.3 21.6 20.1 22.8 21.4 22.8H26.4C28.3 22.8 29.7 21.4 29.7 19.6C29.7 17.9 28.4 16.6 26.8 16.6C25.7 16.6 24.8 17.1 24.2 17.8C23.7 17.1 22.7 16.8 21.8 17.2L21.3 18.8H19.4L20.3 16C19.3 15.9 18.9 14.8 19.8 14.3Z"
+          fill={emblem}
+        />
+      )}
+
+      {/* Housemate Saga tracks: Gem / 4-point Sparkle */}
+      {(trackId === 'saga-stage-master' || trackId === 'saga-high-scorer' || trackId === 'saga-star-collector') && (
+        <path
+          d="M24 13L26.2 17.8L31 20L26.2 22.2L24 27L21.8 22.2L17 20L21.8 17.8L24 13Z"
+          fill={emblem}
+        />
+      )}
+
+      {/* Roleta tracks: Wheel */}
+      {(trackId === 'roleta-roller' || trackId === 'roleta-jackpot') && (
+        <>
+          <circle cx="24" cy="20" r="6.2" stroke={emblem} strokeWidth="2.2" />
+          <path d="M24 14V26M18 20H30" stroke={emblem} strokeWidth="1.8" />
+          <circle cx="24" cy="20" r="2" fill={emblem} />
+        </>
+      )}
+
+      {/* Ship Captain track: Anchor / Ship */}
+      {trackId === 'ship-captain' && (
+        <path
+          d="M17 21.5L19 25.5H29L31 21.5H17ZM20 20.5V16.5H28V20.5H20Z"
+          fill={emblem}
+        />
+      )}
+
+      {/* Rank & MP tracks: Trophy / Star */}
+      {(trackId === 'star-climber' || trackId === 'multiplayer-hero') && (
+        <path
+          d="M24 13.4L26 17.6L30.6 18.2L27.2 21.4L28.1 26L24 23.8L19.9 26L20.8 21.4L17.4 18.2L22 17.6L24 13.4Z"
+          fill={emblem}
+        />
+      )}
     </svg>
   );
 }

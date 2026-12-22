@@ -37,6 +37,7 @@ import {
   HOUSEMATE_PROFILES,
 } from '../game/config';
 import type { CustomCharacterConfig } from '../game/customCharacter';
+import type { HousemateRosterState } from '../game/newHousemates';
 import {
   computeRankProgress,
   GRANDMASTER_START_STARS,
@@ -104,6 +105,7 @@ interface AchievementsModalProps {
   bestRecords: BestRecordsMap;
   careerStats: CareerStats;
   rankState: RankState;
+  rankWins?: number;
   muted?: boolean;
   touchControlsMode?: TouchControlsMode;
   user?: User | null;
@@ -112,6 +114,7 @@ interface AchievementsModalProps {
   cloudProfile?: CloudPlayerProfile | null;
   equippedSkins?: Record<string, string>;
   customCharacters?: CustomCharacterConfig[];
+  housemateRoster?: HousemateRosterState;
   favoriteCharacter?: string;
   onToggleMute?: () => void;
   onChangeTouchControlsMode?: (mode: TouchControlsMode) => void;
@@ -123,7 +126,7 @@ interface AchievementsModalProps {
 }
 
 type ProfileTabId = 'profile' | 'tasks' | 'settings';
-type BadgeCategory = 'all' | 'hug' | 'tag' | 'pizza' | 'donut' | 'rank';
+type BadgeCategory = 'all' | 'hug' | 'tag' | 'pizza' | 'donut' | 'arm' | 'saga' | 'arcade' | 'rank';
 
 const CATEGORY_OPTIONS: Array<{ id: BadgeCategory; label: string }> = [
   { id: 'all', label: 'All' },
@@ -131,6 +134,9 @@ const CATEGORY_OPTIONS: Array<{ id: BadgeCategory; label: string }> = [
   { id: 'tag', label: 'Habulan' },
   { id: 'pizza', label: 'Pizza' },
   { id: 'donut', label: 'Donut' },
+  { id: 'arm', label: 'Arm Wrestle' },
+  { id: 'saga', label: 'Saga' },
+  { id: 'arcade', label: 'Arcade' },
   { id: 'rank', label: 'Rank & MP' },
 ];
 
@@ -155,6 +161,7 @@ export function AchievementsModal({
   bestRecords,
   careerStats,
   rankState,
+  rankWins: rankWinsProp,
   muted = false,
   touchControlsMode = 'auto',
   user = null,
@@ -163,6 +170,7 @@ export function AchievementsModal({
   cloudProfile = null,
   equippedSkins = {},
   customCharacters = [],
+  housemateRoster,
   favoriteCharacter = 'ronnie',
   onToggleMute,
   onChangeTouchControlsMode,
@@ -199,7 +207,11 @@ export function AchievementsModal({
   }, [open, cloudProfile, playerName, favoriteCharacter]);
 
   const trailNodes = useMemo(() => buildRankTrailNodes(), []);
-  const rank = computeRankProgress(rankState.stars);
+  // Unified wins count synced across Menu, Profile, Hub & Leaderboard
+  const rankWins = rankWinsProp ?? cloudProfile?.wins ?? (careerStats.mpWins + careerStats.gamesWon);
+  const rank = computeRankProgress(rankWins);
+  // Actual stars earned (for Grandmaster display)
+  const actualStars = cloudProfile?.totalStarsEarned ?? careerStats.totalStarsEarned ?? rankState.stars;
 
   // Convert vertical mouse-wheel scrolling cleanly into horizontal trail scroll
   useEffect(() => {
@@ -285,7 +297,7 @@ export function AchievementsModal({
     (a, b) => Number(trackHasClaimable(b)) - Number(trackHasClaimable(a)),
   );
 
-  const playableCast = buildPlayableCastList(customCharacters);
+  const playableCast = buildPlayableCastList(customCharacters, housemateRoster);
   const displayName = cloudProfile?.displayName || playerName || 'Housemate';
   const displayCoins = cloudProfile ? Math.max(coins, cloudProfile.coins || 0) : coins;
   const activeCharName =
@@ -296,7 +308,7 @@ export function AchievementsModal({
   const tagsMadeVal = Math.max(careerStats.tagTagsMade, cloudProfile?.tagsMade ?? 0);
   const mpWinsVal = Math.max(careerStats.mpWins, cloudProfile?.wins ?? 0);
   const mpMatchesVal = Math.max(careerStats.mpMatchesPlayed, cloudProfile?.matchesPlayed ?? 0);
-  const bonksVal = cloudProfile?.bonksLanded ?? 0;
+  const bonksVal = Math.max(careerStats.jeoDefenderBonks, cloudProfile?.bonksLanded ?? 0);
 
   return (
     <div
@@ -667,10 +679,9 @@ export function AchievementsModal({
                             className="text-[11px] font-extrabold tabular-nums"
                             style={{ color: rank.tier.text }}
                           >
-                            {rank.totalStars} ★ ·{' '}
                             {rank.isGrandmaster
-                              ? `Next: ${rank.nextLabel}`
-                              : `${rank.starsToNextRank} ★ to ${rank.nextLabel}`}
+                              ? `${actualStars} ★ Total`
+                              : `${rank.totalStars} ★ · ${rank.starsToNextRank} ★ to ${rank.nextLabel}`}
                           </div>
                         </div>
                       </div>
@@ -820,23 +831,36 @@ export function AchievementsModal({
                       <span>Activity Records</span>
                     </h3>
 
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 sm:gap-2">
                       {[
                         { label: 'Tag Wins', val: careerStats.tagWins.toLocaleString() },
+                        { label: 'Tag Rescues', val: (careerStats.tagRescues ?? 0).toLocaleString() },
+                        { label: 'No-Save Wins', val: (careerStats.tagNoSaveWins ?? 0).toLocaleString() },
+                        { label: 'Arm Wins', val: (careerStats.armWrestlingWins ?? 0).toLocaleString() },
+                        { label: 'Boss Wins', val: (careerStats.armWrestlingBossWins ?? 0).toLocaleString() },
+                        { label: 'Arm Streak', val: `${careerStats.armWrestlingBestCombo ?? 0}×` },
+                        { label: 'Saga Wins', val: (careerStats.sagaWins ?? 0).toLocaleString() },
+                        { label: 'Saga Best', val: formatCompactNum(careerStats.sagaBestScore ?? 0) },
+                        { label: 'Saga Stars', val: (careerStats.sagaStarsEarned ?? 0).toLocaleString() },
                         { label: 'Pizza Wins', val: careerStats.pasaPichaWins.toLocaleString() },
                         { label: 'Donut Wins', val: careerStats.donutWins.toLocaleString() },
                         { label: 'Donut Kings', val: careerStats.donutKings.toLocaleString() },
+                        { label: 'Roleta Spins', val: (careerStats.roletaSpins ?? 0).toLocaleString() },
+                        { label: 'Grand Prizes', val: (careerStats.roletaGrandPrizes ?? 0).toLocaleString() },
+                        { label: 'Ship Votes', val: (careerStats.shipVotesCast ?? 0).toLocaleString() },
+                        { label: 'Def. Wins', val: careerStats.jeoDefenderWins.toLocaleString() },
+                        { label: 'Girls Saved', val: careerStats.jeoDefenderSaved.toLocaleString() },
                         { label: 'MP Matches', val: mpMatchesVal.toLocaleString() },
                         { label: 'Jeo Bonks', val: bonksVal.toLocaleString() },
                       ].map((item) => (
                         <div
                           key={item.label}
-                          className="rounded-xl bg-[#F6E8CC]/80 border border-[#DEC498] px-2.5 py-2 text-center"
+                          className="rounded-xl bg-[#F6E8CC]/80 border border-[#DEC498] px-2 py-1.5 text-center"
                         >
-                          <div className="font-display text-base font-bold text-[#2B1B12] tabular-nums leading-tight">
+                          <div className="font-display text-sm sm:text-base font-bold text-[#2B1B12] tabular-nums leading-tight">
                             {item.val}
                           </div>
-                          <div className="mt-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[#6E513E] truncate">
+                          <div className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wide text-[#6E513E] truncate">
                             {item.label}
                           </div>
                         </div>

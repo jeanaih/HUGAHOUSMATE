@@ -27,6 +27,7 @@ import type {
   SpecialAbilityKind,
 } from '../game/multiplayerTypes';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
+import { BagItemIcon } from './SagaBoosterIcons';
 import { TouchControls } from './TouchControls';
 
 interface MultiplayerGameOverlayProps {
@@ -42,6 +43,8 @@ interface MultiplayerGameOverlayProps {
   muted?: boolean;
   isSinglePlayer?: boolean;
   isLocalMode?: boolean;
+  speedSodaReady?: boolean;
+  onTriggerSpeedSoda?: () => void;
   onToggleMute?: () => void;
   onAction: () => void;
   onPush: () => void;
@@ -81,6 +84,8 @@ export function MultiplayerGameOverlay({
   muted = false,
   isSinglePlayer = false,
   isLocalMode = false,
+  speedSodaReady = false,
+  onTriggerSpeedSoda,
   onToggleMute,
   onAction,
   onPush,
@@ -122,6 +127,10 @@ export function MultiplayerGameOverlay({
   const localPlayer = snapshot.players.find((p) => p.uid === localUid);
   const isHost = snapshot.hostUid === localUid;
   const roleInfo = ROLE_BADGE[localPlayer?.role ?? 'resident'] ?? ROLE_BADGE.resident;
+  const tagRunnersLeft =
+    snapshot.mode === 'tag'
+      ? snapshot.players.filter((p) => p.role === 'tag_runner' && !p.isOut).length
+      : 0;
   const playableCast = buildPlayableCastList(customCharacters);
 
   // Jeo Special ("Clean") & Gehlee Proximity Special ("GEHLEEYAH!")
@@ -165,23 +174,53 @@ export function MultiplayerGameOverlay({
       (snapshot.mode === 'tambay' || snapshot.mode === 'tag' || snapshot.mode === 'classic'),
   );
 
+  const isFrozenLocal = Boolean(localPlayer?.isFrozen);
+  const isNoSaveTag = snapshot.mode === 'tag' && snapshot.tagMode === 'no_save';
+  const nearbyFrozenPlayer =
+    snapshot.mode === 'tag' &&
+    !isNoSaveTag &&
+    localPlayer &&
+    localPlayer.role === 'tag_runner' &&
+    Boolean(localPlayer.isRescuer) &&
+    !localPlayer.isOut
+      ? snapshot.players.find(
+          (p) =>
+            p.uid !== localUid &&
+            p.role === 'tag_runner' &&
+            p.isFrozen &&
+            Math.hypot(p.x - localPlayer.x, p.y - localPlayer.y) <= 84,
+        ) ?? null
+      : null;
+  const nearbyFrozenAlly = Boolean(nearbyFrozenPlayer);
+
   const primaryActionLabel =
     snapshot.mode === 'tambay'
       ? localPlayer?.activeSpotId
         ? 'Stand'
         : nearestPrompt?.actionLabel ?? 'Use'
-      : localPlayer?.role === 'jeo_guard'
-        ? 'Bonk!'
-        : localPlayer?.role === 'tag_chaser'
-          ? 'Tag!'
-          : 'Hug!';
+      : snapshot.mode === 'tag'
+        ? isFrozenLocal
+          ? 'Frozen'
+          : nearbyFrozenPlayer
+            ? `Crack ${(nearbyFrozenPlayer.freezeCracks ?? 0)}/3`
+            : localPlayer?.role === 'tag_chaser'
+              ? 'Tag!'
+              : 'Run'
+        : localPlayer?.role === 'jeo_guard'
+          ? 'Bonk!'
+          : localPlayer?.role === 'tag_chaser'
+            ? 'Tag!'
+            : 'Hug!';
 
   const canUsePrimary =
     snapshot.mode === 'tambay'
       ? Boolean(nearestPrompt || localPlayer?.activeSpotId)
-      : localPlayer?.role === 'ronnie_hugger' ||
-        localPlayer?.role === 'jeo_guard' ||
-        localPlayer?.role === 'tag_chaser';
+      : snapshot.mode === 'tag'
+        ? !isFrozenLocal &&
+          (localPlayer?.role === 'tag_chaser' || nearbyFrozenAlly)
+        : localPlayer?.role === 'ronnie_hugger' ||
+          localPlayer?.role === 'jeo_guard' ||
+          localPlayer?.role === 'tag_chaser';
 
   const pushCooldown = localPlayer?.pushCooldown ?? 0;
 
@@ -216,16 +255,20 @@ export function MultiplayerGameOverlay({
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FFF9EE]/95 border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center gap-1.5 sm:gap-2">
               <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D92654]" />
-              <span className="font-display text-xs sm:text-sm font-bold text-[#2B1B12]">
-                {snapshot.code}
-              </span>
+              {!isSinglePlayer && (
+                <span className="font-display text-xs sm:text-sm font-bold text-[#2B1B12]">
+                  {snapshot.code}
+                </span>
+              )}
               {isLocalMode && (
                 <span className="px-1.5 py-0.5 rounded-md bg-[#ECFDF5] border border-[#059669] text-[9px] font-extrabold text-[#065F46]">
                   LOCAL
                 </span>
               )}
               <span className="text-[11px] font-extrabold text-[#6E513E] tabular-nums">
-                {snapshot.players.length}/{snapshot.maxPlayers}
+                {snapshot.mode === 'tag'
+                  ? `${tagRunnersLeft} left`
+                  : `${snapshot.players.length}/${snapshot.maxPlayers}`}
               </span>
             </div>
 
@@ -238,9 +281,18 @@ export function MultiplayerGameOverlay({
             <div className="hidden md:flex px-3 py-1.5 rounded-2xl bg-[#FFF9EE]/95 border-2 border-[#2B1B12] text-xs font-extrabold text-[#4A3222] shadow-[0_3px_0_#2B1B12]">
               {currentRoomLabel}
             </div>
-          </div>
 
-          {/* Top-left stays clear of chat drawer */}
+            {snapshot.mode === 'tag' && isNoSaveTag && (
+              <div className="px-2.5 py-1 rounded-2xl bg-[#FEE2E2] border-2 border-[#DC2626] text-[11px] font-extrabold text-[#991B1B] shadow-[0_3px_0_#2B1B12]">
+                No Save
+              </div>
+            )}
+            {snapshot.mode === 'tag' && !isNoSaveTag && localPlayer?.isRescuer && (
+              <div className="px-2.5 py-1 rounded-2xl bg-[#D1FAE5] border-2 border-[#059669] text-[11px] font-extrabold text-[#065F46] shadow-[0_3px_0_#2B1B12]">
+                Hero
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right Controls — Timer directly beside Audio/Mute on ALL screen sizes + Right-side Chat Drawer */}
@@ -382,11 +434,19 @@ export function MultiplayerGameOverlay({
         </div>
       </div>
 
-      {/* Kuya Announcement Banner */}
-      {snapshot.announcement && (
-        <div className="self-center mt-2 px-4 py-1.5 rounded-2xl bg-[#2B1B12]/90 text-[#FDE68A] border-2 border-[#F59E0B] text-xs sm:text-sm font-extrabold text-center shadow-lg animate-pop-in">
-          {snapshot.announcement}
+      {/* Frozen Status Notice or Kuya Announcement Banner */}
+      {isFrozenLocal && snapshot.mode === 'tag' && snapshot.status === 'playing' ? (
+        <div className="self-center mt-2 px-4 py-1.5 rounded-2xl bg-[#0C4A6E]/92 text-[#E0F2FE] border-2 border-[#38BDF8] text-xs sm:text-sm font-extrabold text-center shadow-lg animate-pulse">
+          {isNoSaveTag
+            ? '🧊 FROZEN! No-Save Mode — wait for the round to end!'
+            : `🧊 FROZEN! Wait for a Hero to crack the ice (${localPlayer?.freezeCracks ?? 0}/3)!`}
         </div>
+      ) : (
+        snapshot.announcement && (
+          <div className="self-center mt-2 px-4 py-1.5 rounded-2xl bg-[#2B1B12]/90 text-[#FDE68A] border-2 border-[#F59E0B] text-xs sm:text-sm font-extrabold text-center shadow-lg animate-pop-in">
+            {snapshot.announcement}
+          </div>
+        )
       )}
 
       {/* Host Activity Area Mini-Game Quick Launch (Tambay Mode) */}
@@ -455,6 +515,18 @@ export function MultiplayerGameOverlay({
               </button>
             )}
 
+            {snapshot.mode === 'tag' && snapshot.status === 'playing' && speedSodaReady && onTriggerSpeedSoda && (
+              <button
+                type="button"
+                onClick={onTriggerSpeedSoda}
+                title="Activate Speed Soda 12s Turbo [2]"
+                className="px-3.5 py-2 rounded-2xl bg-gradient-to-b from-[#D1FAE5] to-[#6EE7B7] hover:brightness-105 text-[#065F46] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] font-display text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer animate-pop-in"
+              >
+                <BagItemIcon id="speed_soda" className="w-5 h-5 shrink-0" />
+                <span>Speed Soda [2]</span>
+              </button>
+            )}
+
             {canUsePrimary && (
               <button
                 type="button"
@@ -468,6 +540,31 @@ export function MultiplayerGameOverlay({
           </div>
         )}
       </div>
+
+      {/* Vertical Frameless Tag/Habulan Stamina Bar — Center-Right, NO BG, NO TEXT */}
+      {snapshot.mode === 'tag' && localPlayer && snapshot.status === 'playing' && (
+        <div
+          aria-label="Stamina"
+          className="pointer-events-none fixed right-[max(0.65rem,env(safe-area-inset-right))] sm:right-[max(1rem,env(safe-area-inset-right))] top-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
+        >
+          <div className="relative w-2.5 sm:w-3 h-28 sm:h-36 rounded-full bg-black/25 overflow-hidden flex flex-col justify-end drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)] ring-1 ring-white/35">
+            <div
+              className={`w-full rounded-full transition-all duration-100 ${
+                localPlayer.turboTimer > 0
+                  ? 'bg-[#FACC15]'
+                  : localPlayer.staminaExhausted
+                    ? 'bg-[#EF4444] animate-pulse'
+                    : localPlayer.stamina > 50
+                      ? 'bg-[#10B981]'
+                      : localPlayer.stamina > 25
+                        ? 'bg-[#F59E0B]'
+                        : 'bg-[#EF4444]'
+              }`}
+              style={{ height: `${Math.max(0, Math.min(100, Math.round(localPlayer.stamina)))}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Mobile & iPad Touch Pad + Right-Side Action Strip (Push, Clean, GEHLEEYAH!) */}
       {showTouchPad && snapshot.status === 'playing' && (
@@ -502,6 +599,16 @@ export function MultiplayerGameOverlay({
               >
                 <Brush className="w-3.5 h-3.5" />
                 <span>{jeoIsMoppingNow ? 'Mopping' : 'Clean'}</span>
+              </button>
+            )}
+            {snapshot.mode === 'tag' && speedSodaReady && onTriggerSpeedSoda && (
+              <button
+                type="button"
+                onClick={onTriggerSpeedSoda}
+                className="px-3 py-1.5 rounded-full bg-gradient-to-b from-[#D1FAE5] to-[#6EE7B7] text-[#065F46] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] font-display text-xs font-bold flex items-center gap-1 cursor-pointer animate-pop-in"
+              >
+                <BagItemIcon id="speed_soda" className="w-4 h-4 shrink-0" />
+                <span>Soda</span>
               </button>
             )}
             {!isSinglePlayer && snapshot.mode === 'tambay' && (
@@ -575,30 +682,30 @@ export function MultiplayerGameOverlay({
         </div>
       )}
 
-      {/* End-of-Match Scoreboard Modal */}
+      {/* End-of-Match Scoreboard Modal — Mobile Landscape Safe with Scrollable Roster & Pinned Footer */}
       {snapshot.status === 'ended' && matchResult && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#221710]/70 backdrop-blur-[2px]">
-          <div className="max-w-xl w-full rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_10px_0_#2B1B12] p-5 animate-pop-in">
-            <div className="text-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3C7] border-2 border-[#D97706] text-xs font-extrabold text-[#92400E] mb-2">
-                <Trophy className="w-4 h-4" />
+        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#221710]/72 backdrop-blur-[2px]">
+          <div className="max-w-xl w-full max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_20px_40px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden animate-pop-in">
+            <div className="shrink-0 px-4 pt-3 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3 text-center border-b-2 border-[#E6D4B3] bg-[#FFF4DC]">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border-2 border-[#D97706] text-[10px] sm:text-xs font-extrabold text-[#92400E] mb-1">
+                <Trophy className="w-3.5 h-3.5" />
                 <span>Match Complete</span>
               </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#2B1B12]">
+              <h3 className="font-display text-lg sm:text-2xl font-bold text-[#2B1B12] leading-tight">
                 {matchResult.headline}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm font-bold text-[#6E513E]">
+              <p className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#6E513E] leading-snug">
                 {matchResult.summary}
               </p>
             </div>
 
-            <div className="mt-4 max-h-60 overflow-y-auto space-y-1.5 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3 space-y-1.5">
               {matchResult.players.map((p) => {
                 const matchPlayer = snapshot.players.find((sp) => sp.uid === p.uid);
                 return (
                   <div
                     key={p.uid}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 ${
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 ${
                       p.uid === localUid
                         ? 'bg-[#ECFDF5] border-[#059669]'
                         : 'bg-[#FFFDF8] border-[#DEC498]'
@@ -610,20 +717,20 @@ export function MultiplayerGameOverlay({
                         equippedSkins={matchPlayer?.equippedSkins ?? equippedSkins}
                         customAvatar={matchPlayer?.customAvatar}
                         customCharacters={customCharacters}
-                        className="w-8 h-8 shrink-0"
+                        className="w-7 h-7 sm:w-8 sm:h-8 shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1 font-display text-sm font-bold text-[#2B1B12] truncate">
+                        <div className="flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-[#2B1B12] truncate">
                           {p.won && <Crown className="w-3.5 h-3.5 text-[#D97706] shrink-0" />}
                           <span className="truncate">{p.displayName}</span>
                         </div>
-                        <div className="text-[10px] font-bold text-[#6E513E]">
+                        <div className="text-[10px] font-bold text-[#6E513E] truncate">
                           {ROLE_BADGE[p.role]?.label ?? p.role} · Hugs {p.hugs} · Bonks {p.bonks} · Tags {p.tags}
                         </div>
                       </div>
                     </div>
-                    <div className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#D97706] shrink-0 tabular-nums">
-                      <Coins className="w-4 h-4" />
+                    <div className="inline-flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-[#D97706] shrink-0 tabular-nums">
+                      <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       <span>+{p.coinsEarned}</span>
                     </div>
                   </div>
@@ -631,13 +738,13 @@ export function MultiplayerGameOverlay({
               })}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="shrink-0 px-3 py-2.5 sm:px-5 sm:py-3 border-t-2 border-[#E6D4B3] bg-[#FFF4DC] flex flex-wrap items-center justify-center gap-2">
               {isHost ? (
                 <>
                   <button
                     type="button"
                     onClick={onStartAgain}
-                    className="px-5 py-2.5 rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                    className="ui-btn h-9 sm:h-11 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-[#D92654] hover:bg-[#C41E49] text-white font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
                   >
                     Play Again
                   </button>
@@ -645,21 +752,21 @@ export function MultiplayerGameOverlay({
                     <button
                       type="button"
                       onClick={onReturnToLobby}
-                      className="px-5 py-2.5 rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#2B1B12] font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                      className="ui-btn h-9 sm:h-11 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#2B1B12] font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
                     >
                       Return to Lobby
                     </button>
                   )}
                 </>
               ) : (
-                <div className="text-xs font-extrabold text-[#6E513E]">
+                <div className="text-[11px] sm:text-xs font-extrabold text-[#6E513E]">
                   Waiting for Host to restart or return to Lobby...
                 </div>
               )}
               <button
                 type="button"
                 onClick={onLeaveRoom}
-                className="px-4 py-2.5 rounded-2xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#991B1B] font-display font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
+                className="ui-btn h-9 sm:h-11 px-4 rounded-xl sm:rounded-2xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#991B1B] font-display text-xs sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] cursor-pointer"
               >
                 {isSinglePlayer ? 'Back to Menu' : 'Leave Room'}
               </button>

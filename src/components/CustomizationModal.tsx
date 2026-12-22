@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
-  Coins,
   Crown,
   Dices,
   Lock,
@@ -10,6 +10,7 @@ import {
   Plus,
   RotateCw,
   Save,
+  ShieldCheck,
   Shirt,
   ShoppingBag,
   Smile,
@@ -17,12 +18,13 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyEquippedSkinToProfile,
   HOUSEMATE_PROFILES,
   NPC_PROFILES,
   SHOP_SKINS,
+  SKIN_RARITY_META,
 } from '../game/config';
 import {
   BLUSH_OPTIONS,
@@ -52,22 +54,35 @@ import {
   type CustomCharacterInventory,
 } from '../game/customCharacter';
 import { drawCustomChibi } from '../game/customCharacterRenderer';
+import {
+  emptyHousemateRoster,
+  getReplacedDefaultId,
+  REPLACEABLE_BOY_IDS,
+  REPLACEABLE_GIRL_IDS,
+  SHOP_HOUSEMATE_PROFILES,
+  SHOP_HOUSEMATES,
+  type HousemateRosterState,
+} from '../game/newHousemates';
 import { sound } from '../game/sound';
 import type { Direction, SkinInventory } from '../game/types';
-import { HousemateFigure, JeoFigure, RonnieFigure } from './CharacterAvatar';
-import { CoinBadge } from './CoinBadge';
+import { HousemateFigure, HousematePortrait, JeoFigure, RonnieFigure } from './CharacterAvatar';
+import { CoinBadge, GameCoinIcon } from './CoinBadge';
 import type { ShopCharacterTab } from './IntroScreens';
+import { InteractivePovStage } from './CharacterPreviewModal';
 
 interface CustomizationModalProps {
   open: boolean;
   coins: number;
   inventory: CustomCharacterInventory;
   skinInventory: SkinInventory;
+  housemateRoster?: HousemateRosterState;
   onClose: () => void;
   onBuySlot: () => boolean;
   onSaveCharacter: (cfg: CustomCharacterConfig) => void;
   onSelectActiveCustom: (id: string | null) => void;
   onEquipSkin: (housemateId: string, skinId: string | null) => void;
+  onEquipShopHousemate?: (shopHousemateId: string, replaceDefaultId: string) => void;
+  onUnequipShopHousemate?: (shopHousemateId: string) => void;
   onOpenShop: (tab?: ShopCharacterTab) => void;
 }
 
@@ -88,10 +103,12 @@ function ChibiPreviewCanvas({
   config,
   direction,
   animMode,
+  className = 'w-[180px] h-[180px] sm:w-[210px] sm:h-[210px] mx-auto block',
 }: {
   config: CustomCharacterConfig;
   direction: Direction;
   animMode: 'idle' | 'walk' | 'run';
+  className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -147,7 +164,7 @@ function ChibiPreviewCanvas({
     <canvas
       ref={canvasRef}
       aria-label={`Live preview of ${config.name}`}
-      className="w-[180px] h-[180px] sm:w-[210px] sm:h-[210px] mx-auto block"
+      className={className}
     />
   );
 }
@@ -200,6 +217,14 @@ const SKIN_TAB_IDS = new Set<string>([
   'primo',
   'nathan',
   'jeo',
+  'race',
+  'lorelaine',
+  'eugene',
+  'nicole',
+  'anthony',
+  'daniela',
+  'ethan',
+  'calix',
 ]);
 
 interface WardrobeHousemate {
@@ -207,26 +232,158 @@ interface WardrobeHousemate {
   name: string;
   roleLabel: string;
   accent: string;
+  isShopHousemate?: boolean;
+  shopPrice?: number;
 }
 
-function buildWardrobeHousemates(): WardrobeHousemate[] {
+function ensureReadableRoleAccent(hex: string | undefined, roleLabel: string): string {
+  const fallback = roleLabel === 'GIRL HMS' ? '#BE185D' : '#1D4ED8';
+  if (!hex || !hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) return fallback;
+  const full =
+    hex.length === 4
+      ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex;
+  const r = parseInt(full.slice(1, 3), 16);
+  const g = parseInt(full.slice(3, 5), 16);
+  const b = parseInt(full.slice(5, 7), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
+  // Perceived luminance: reject white, cream, pale yellow, and light silver accents on light parchment cards
+  const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+  return luminance > 165 ? fallback : full;
+}
+
+function buildWardrobeHousemates(ownedShopIds: Set<string>): WardrobeHousemate[] {
   const baseAll = [...HOUSEMATE_PROFILES, ...NPC_PROFILES];
   const entries: WardrobeHousemate[] = [
-    { id: 'ronnie', name: 'Ronnie', roleLabel: 'Player', accent: '#D92654' },
-    { id: 'jeo', name: 'Jeo', roleLabel: 'Guard', accent: '#B91C1C' },
-    ...baseAll.map((p) => ({
-      id: p.id,
-      name: p.name,
-      roleLabel: HOUSEMATE_PROFILES.some((h) => h.id === p.id) ? 'Housemate' : 'Boy Cast',
-      accent: p.accent ?? '#7C3AED',
-    })),
+    { id: 'ronnie', name: 'Ronnie', roleLabel: 'BOY HMS', accent: '#D92654' },
+    { id: 'jeo', name: 'Jeo', roleLabel: 'BOY HMS', accent: '#B91C1C' },
+    ...baseAll.map((p) => {
+      const roleLabel = HOUSEMATE_PROFILES.some((h) => h.id === p.id) ? 'GIRL HMS' : 'BOY HMS';
+      return {
+        id: p.id,
+        name: p.name,
+        roleLabel,
+        accent: ensureReadableRoleAccent(p.accent, roleLabel),
+      };
+    }),
+    ...SHOP_HOUSEMATES.map((hm) => {
+      const roleLabel = hm.gender === 'boy' ? 'BOY HMS' : 'GIRL HMS';
+      return {
+        id: hm.id,
+        name: hm.name,
+        roleLabel,
+        accent: ensureReadableRoleAccent(hm.accent, roleLabel),
+        isShopHousemate: true,
+        shopPrice: hm.price,
+      };
+    }),
   ];
-  // Show housemates that have purchasable skins first so skins are right at the top
+  // Unlocked housemates FIRST (those with skins at the very top); ALL locked shop housemates at the BOTTOM
   return entries.sort((a, b) => {
+    const aLocked = a.isShopHousemate && !ownedShopIds.has(a.id) ? 1 : 0;
+    const bLocked = b.isShopHousemate && !ownedShopIds.has(b.id) ? 1 : 0;
+    if (aLocked !== bLocked) return aLocked - bLocked;
     const aHas = SHOP_SKINS.some((s) => s.housemateId === a.id) ? 0 : 1;
     const bHas = SHOP_SKINS.some((s) => s.housemateId === b.id) ? 0 : 1;
     return aHas - bHas;
   });
+}
+
+/**
+ * Horizontal row supporting native touch swipe AND desktop/tablet mouse hold-and-slide dragging.
+ * Suppresses accidental child button clicks when user drags past 6px.
+ */
+function DragScrollRow({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startScrollLeft: 0,
+    didDrag: false,
+  });
+  const [isDragging, setIsDragging] = useState(false);
+
+  return (
+    <div
+      ref={rowRef}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.button !== 0) return;
+        const el = rowRef.current;
+        if (!el) return;
+        dragStateRef.current = {
+          active: true,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startScrollLeft: el.scrollLeft,
+          didDrag: false,
+        };
+      }}
+      onPointerMove={(e) => {
+        const st = dragStateRef.current;
+        if (!st.active || st.pointerId !== e.pointerId) return;
+        const el = rowRef.current;
+        if (!el) return;
+        const dx = e.clientX - st.startX;
+        if (!st.didDrag && Math.abs(dx) > 6) {
+          st.didDrag = true;
+          setIsDragging(true);
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore if pointer already released
+          }
+        }
+        if (st.didDrag) {
+          el.scrollLeft = st.startScrollLeft - dx;
+        }
+      }}
+      onPointerUp={(e) => {
+        const st = dragStateRef.current;
+        if (!st.active || st.pointerId !== e.pointerId) return;
+        st.active = false;
+        setIsDragging(false);
+        const el = rowRef.current;
+        if (el) {
+          try {
+            if (el.hasPointerCapture(e.pointerId)) {
+              el.releasePointerCapture(e.pointerId);
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (st.didDrag) {
+          window.requestAnimationFrame(() => {
+            dragStateRef.current.didDrag = false;
+          });
+        }
+      }}
+      onPointerCancel={() => {
+        dragStateRef.current.active = false;
+        dragStateRef.current.didDrag = false;
+        setIsDragging(false);
+      }}
+      onClickCapture={(e) => {
+        if (dragStateRef.current.didDrag) {
+          e.preventDefault();
+          e.stopPropagation();
+          dragStateRef.current.didDrag = false;
+        }
+      }}
+      className={`select-none touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+        isDragging ? 'cursor-grabbing' : 'cursor-grab'
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function CustomizationModal({
@@ -234,11 +391,14 @@ export function CustomizationModal({
   coins,
   inventory,
   skinInventory,
+  housemateRoster,
   onClose,
   onBuySlot,
   onSaveCharacter,
   onSelectActiveCustom,
   onEquipSkin,
+  onEquipShopHousemate,
+  onUnequipShopHousemate,
   onOpenShop,
 }: CustomizationModalProps) {
   const [viewMode, setViewMode] = useState<'wardrobe' | 'editor'>('wardrobe');
@@ -250,15 +410,41 @@ export function CustomizationModal({
   const [viewDir, setViewDir] = useState<Direction>('front');
   const [animMode, setAnimMode] = useState<'idle' | 'walk' | 'run'>('idle');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
+  const [pickingSwapForId, setPickingSwapForId] = useState<string | null>(null);
+  const [activeWardrobeHmId, setActiveWardrobeHmId] = useState<string | null>(null);
+  const [modalPreviewSkinId, setModalPreviewSkinId] = useState<string | null>(null);
+  const [modalDirection, setModalDirection] = useState<Direction>('front');
+  const [isShortViewport, setIsShortViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight < 540 : false,
+  );
+  const swapPanelRef = useRef<HTMLDivElement | null>(null);
   const pendingOpenNewRef = useRef<boolean>(false);
   const prevCharCountRef = useRef<number>(inventory.characters.length);
-  const wardrobeHousemates = useMemo(() => buildWardrobeHousemates(), []);
+  const roster = housemateRoster ?? emptyHousemateRoster();
+  const ownedShopKey = roster.ownedIds.join(',');
+  const wardrobeHousemates = useMemo(
+    () => buildWardrobeHousemates(new Set(roster.ownedIds)),
+    [ownedShopKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsShortViewport(window.innerHeight < 540);
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Always land on Wardrobe Hub when modal opens
   useEffect(() => {
     if (open) {
       setViewMode('wardrobe');
       setSavedNotice(false);
+      setPickingSwapForId(null);
+      setActiveWardrobeHmId(null);
+      setModalPreviewSkinId(null);
+      setModalDirection('front');
     }
   }, [open]);
 
@@ -300,6 +486,7 @@ export function CustomizationModal({
 
   const ownedSkinSet = new Set(skinInventory.ownedSkinIds);
   const allBaseProfiles = [...HOUSEMATE_PROFILES, ...NPC_PROFILES];
+  const allRenderProfiles = [...allBaseProfiles, ...SHOP_HOUSEMATE_PROFILES];
   const nextCost = getNextCustomSlotCost(inventory.unlockedSlots);
   const canAffordNext = coins >= nextCost;
   const hasSlots = inventory.characters.length > 0 && draft !== null;
@@ -313,7 +500,7 @@ export function CustomizationModal({
       return <JeoFigure pose="mop" skinId={skinId ?? undefined} className={cls} />;
     }
     const baseProfile =
-      allBaseProfiles.find((p) => p.id === housemateId) ?? HOUSEMATE_PROFILES[0];
+      allRenderProfiles.find((p) => p.id === housemateId) ?? HOUSEMATE_PROFILES[0];
     const previewProfile = skinId
       ? applyEquippedSkinToProfile(baseProfile, { [housemateId]: skinId })
       : baseProfile;
@@ -388,19 +575,19 @@ export function CustomizationModal({
         className="relative w-full h-dvh lg:h-[min(90dvh,740px)] lg:max-w-5xl rounded-none lg:rounded-3xl bg-[#FFF9EE] border-0 lg:border-[3px] border-[#2B1B12] lg:shadow-[0_10px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.48)] flex flex-col overflow-hidden animate-pop-in"
       >
         {/* Header */}
-        <header className="flex items-center justify-between gap-2 pl-[max(0.9rem,env(safe-area-inset-left))] pr-[max(0.9rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 lg:px-5 lg:py-3 border-b-2 border-[#E5CFA9] bg-[#F7E8CC] shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#7C3AED] border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0">
-              <Palette className="w-5 h-5" />
+        <header className="flex items-center justify-between gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 lg:px-5 lg:py-3 border-b-2 border-[#E5CFA9] bg-[#F7E8CC] shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#7C3AED] border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0">
+              <Palette className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <h2
                 id="customizer-title"
-                className="font-display text-lg sm:text-xl font-bold text-[#2B1B12] leading-tight truncate"
+                className="font-display text-base sm:text-xl font-bold text-[#2B1B12] leading-tight truncate"
               >
                 {viewMode === 'editor' ? 'Custom Chibi Editor' : 'Customize Wardrobe'}
               </h2>
-              <p className="text-[10.5px] sm:text-[11px] font-bold text-[#6E513E] truncate">
+              <p className="text-[10.5px] sm:text-[11px] font-bold text-[#6E513E] truncate hidden sm:block [@media(max-height:540px)]:hidden">
                 {viewMode === 'editor'
                   ? 'Save your custom look for Single Player & Multiplayer'
                   : 'Manage Your Custom characters & equip Housemate skins'}
@@ -408,7 +595,7 @@ export function CustomizationModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <CoinBadge coins={coins} compact />
             <button
               type="button"
@@ -423,7 +610,7 @@ export function CustomizationModal({
 
         {viewMode === 'wardrobe' || !hasSlots ? (
           /* WARDROBE HUB: YOUR CUSTOM ROW + 1 ROW PER HOUSEMATE */
-          <div className="flex-1 min-h-0 overflow-y-auto pl-[max(0.9rem,env(safe-area-inset-left))] pr-[max(0.9rem,env(safe-area-inset-right))] py-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:p-5 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:p-5 space-y-4 sm:space-y-5">
             {/* SECTION 1: YOUR CUSTOM */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -441,13 +628,13 @@ export function CustomizationModal({
                 </span>
               </div>
 
-              <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1">
+              <DragScrollRow className="flex items-stretch gap-2.5 overflow-x-auto pb-1">
                 {inventory.characters.map((c, idx) => {
                   const isActiveSp = inventory.activeCustomId === c.id;
                   return (
                     <div
                       key={c.id}
-                      className={`w-[138px] sm:w-[152px] shrink-0 rounded-2xl border-[2.5px] p-2.5 flex flex-col items-center justify-between text-center transition-all ${
+                      className={`w-[126px] sm:w-[152px] shrink-0 rounded-2xl border-[2.5px] p-2 sm:p-2.5 flex flex-col items-center justify-between text-center transition-all ${
                         isActiveSp
                           ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#059669]'
                           : 'bg-[#FFFDF8] border-[#DEC498]'
@@ -468,10 +655,10 @@ export function CustomizationModal({
                             </span>
                           )}
                         </div>
-                        <div className="rounded-xl bg-[#FBF2DF] border border-[#E5CFA9] w-full py-1 group-hover:bg-[#F3E5CA]">
+                        <div className="w-full py-1 flex items-center justify-center">
                           <MiniCustomPreview config={c} />
                         </div>
-                        <p className="mt-1.5 font-display text-xs sm:text-sm font-bold text-[#2B1B12] truncate w-full">
+                        <p className="mt-1 font-display text-xs sm:text-sm font-bold text-[#2B1B12] truncate w-full">
                           {c.name}
                         </p>
                       </button>
@@ -527,223 +714,613 @@ export function CustomizationModal({
                     {inventory.characters.length === 0 ? 'Add Custom' : 'Add New'}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-[#DEC498] text-[10.5px] font-extrabold text-[#2B1B12] tabular-nums">
-                    <Coins className="w-3 h-3 text-[#D97706]" />
+                    <GameCoinIcon size="xs" />
                     <span>{nextCost.toLocaleString()}</span>
                   </span>
                 </button>
-              </div>
+              </DragScrollRow>
             </section>
 
-            {/* SECTION 2: HOUSEMATES (1 ROW PER HOUSEMATE) */}
+            {/* SECTION 2: HOUSEMATES (1 ROW PER HOUSEMATE — Skins + New Housemate Roster Swap) */}
             <section className="space-y-2.5 pt-2 border-t-2 border-[#E5CFA9]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[10px] font-extrabold uppercase tracking-wider text-[#92400E]">
                     <Shirt className="w-3 h-3" />
                     <span>Housemates</span>
                   </span>
                   <span className="text-xs font-extrabold text-[#6E513E]">
-                    Equip Skins per Housemate
+                    Equip Skins &amp; Swap New Housemates
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    onOpenShop('all');
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#2B1B12] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-[11px] font-extrabold cursor-pointer shrink-0"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Shop</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[10px] font-extrabold text-[#92400E]">
+                    <ShieldCheck className="w-3 h-3 text-[#D97706] shrink-0" />
+                    <span>Jeo, Gehlee &amp; Ronnie protected</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      onOpenShop('all');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#2B1B12] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] text-[11px] font-extrabold cursor-pointer shrink-0"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Shop</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 items-stretch">
                 {wardrobeHousemates.map((hm) => {
+                  const isShopHm = Boolean(hm.isShopHousemate);
+                  const isOwnedShopHm = isShopHm && roster.ownedIds.includes(hm.id);
+                  const isLockedShopHm = isShopHm && !isOwnedShopHm;
+                  const replacedDefaultId = isOwnedShopHm ? getReplacedDefaultId(roster, hm.id) : null;
+                  const replacedByShopId = !isShopHm ? roster.replacements[hm.id] : undefined;
+
                   const hmSkins = SHOP_SKINS.filter((s) => s.housemateId === hm.id);
                   const equippedId = skinInventory.equippedByHousemate[hm.id] ?? null;
                   const equippedSkinObj = equippedId
                     ? hmSkins.find((s) => s.id === equippedId) ?? null
                     : null;
-                  const classicActive = equippedId === null;
-                  const hasLockedShopSkins = hmSkins.some((s) => !ownedSkinSet.has(s.id));
-                  const shopTab: ShopCharacterTab = SKIN_TAB_IDS.has(hm.id)
-                    ? (hm.id as ShopCharacterTab)
-                    : 'all';
+                  const equippedRarityMeta = equippedSkinObj
+                    ? SKIN_RARITY_META[equippedSkinObj.rarity]
+                    : null;
+                  const ownedSkinCount = hmSkins.filter((s) => ownedSkinSet.has(s.id)).length;
+
+                  const borderColor = isLockedShopHm
+                    ? '#C7B089'
+                    : equippedRarityMeta
+                      ? equippedRarityMeta.borderColor
+                      : replacedDefaultId
+                        ? '#10B981'
+                        : '#DEC498';
 
                   return (
-                    <div
+                    <button
                       key={hm.id}
-                      className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center gap-2.5"
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        setActiveWardrobeHmId(hm.id);
+                        setModalPreviewSkinId(equippedId);
+                        setModalDirection('front');
+                        setPickingSwapForId(null);
+                      }}
+                      className={`group relative rounded-2xl border-[2.5px] p-2.5 flex flex-col items-center justify-between text-center cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0 ${
+                        isLockedShopHm ? 'opacity-85' : ''
+                      }`}
+                      style={{
+                        borderColor,
+                        background: isLockedShopHm
+                          ? 'linear-gradient(180deg, #F4E7CF 0%, #ECE0C6 100%)'
+                          : equippedRarityMeta
+                            ? equippedRarityMeta.cardBg
+                            : replacedDefaultId
+                              ? 'linear-gradient(180deg, #D1FAE5 0%, #ECFDF5 65%, #FFFFFF 100%)'
+                              : 'linear-gradient(180deg, #FFF7E8 0%, #FFFDF8 100%)',
+                        boxShadow: `0 4px 0 ${borderColor}66`,
+                      }}
                     >
-                      {/* Housemate Row Header */}
-                      <div className="sm:w-[136px] shrink-0 flex sm:flex-col items-center sm:items-start justify-between gap-1">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-sm sm:text-base font-bold text-[#2B1B12] leading-tight truncate">
-                            {hm.name}
-                          </h3>
-                          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#8A6D55]">
-                            {hm.roleLabel}
-                          </p>
-                          <p className="text-[10.5px] font-bold text-[#059669] truncate max-w-[160px] sm:max-w-[132px]">
-                            {equippedSkinObj ? equippedSkinObj.name : 'Classic'}
-                          </p>
-                        </div>
-
-                        {hasLockedShopSkins && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sound.playClick();
-                              onOpenShop(shopTab);
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#D97706] text-[10px] font-extrabold text-[#92400E] cursor-pointer shrink-0"
-                          >
-                            <ShoppingBag className="w-3 h-3" />
-                            <span>+ Shop</span>
-                          </button>
+                      <div className="w-full flex items-center justify-between gap-1">
+                        <span
+                          className="text-[9px] font-black uppercase tracking-[0.07em] truncate"
+                          style={{
+                            color: isLockedShopHm
+                              ? '#8A6D55'
+                              : equippedRarityMeta
+                                ? equippedRarityMeta.labelColor
+                                : hm.accent,
+                          }}
+                        >
+                          {hm.roleLabel}
+                        </span>
+                        {hmSkins.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/85 border border-[#E0C899] text-[8.5px] font-black text-[#6B4728] tabular-nums shrink-0">
+                            {ownedSkinCount}/{hmSkins.length}
+                          </span>
                         )}
                       </div>
 
-                      {/* Horizontal Skin Strip */}
-                      <div className="flex-1 min-w-0 flex items-stretch gap-2 overflow-x-auto pb-0.5">
-                        {/* Classic Default Card */}
-                        <button
-                          type="button"
-                          onClick={() => onEquipSkin(hm.id, null)}
-                          className={`w-[104px] sm:w-[112px] shrink-0 rounded-xl border-2 p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all ${
-                            classicActive
-                              ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_2px_0_#059669]'
-                              : 'bg-[#FBF2E1] hover:bg-[#F3E5CA] border-[#DEC498]'
-                          }`}
-                        >
-                          <div className="relative w-[58px] h-[72px] sm:w-[66px] sm:h-[80px] flex items-center justify-center">
-                            <div
-                              aria-hidden="true"
-                              className="absolute bottom-1 w-10 h-2 rounded-full bg-[#D6A66D]/50"
-                            />
-                            {renderHousemateThumb(hm.id, null)}
-                          </div>
-                          <span className="mt-1 text-[10.5px] font-extrabold text-[#2B1B12] truncate w-full">
-                            Classic
+                      {/* Direct full-card character preview (NO inner box!) */}
+                      <div className="mt-1 relative w-full h-24 sm:h-28 flex items-center justify-center">
+                        {isLockedShopHm && (
+                          <span className="absolute top-0.5 right-0 w-5 h-5 rounded-full bg-[#2B1B12] text-[#FDE68A] flex items-center justify-center z-20">
+                            <Lock className="w-3 h-3" />
                           </span>
-                          <span
-                            className={`mt-1 w-full py-0.5 rounded-md text-[9.5px] font-extrabold inline-flex items-center justify-center gap-0.5 ${
-                              classicActive
-                                ? 'bg-[#059669] text-white'
-                                : 'bg-[#E9DAC0] text-[#5A3F2D]'
-                            }`}
-                          >
-                            {classicActive ? (
-                              <>
-                                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                <span>Equipped</span>
-                              </>
-                            ) : (
-                              <span>Equip</span>
-                            )}
-                          </span>
-                        </button>
-
-                        {/* Owned Skins First (Clickable to Equip) */}
-                        {hmSkins
-                          .filter((s) => ownedSkinSet.has(s.id))
-                          .map((skin) => {
-                            const isEq = equippedId === skin.id;
-                            return (
-                              <button
-                                key={skin.id}
-                                type="button"
-                                onClick={() => onEquipSkin(hm.id, skin.id)}
-                                className={`w-[104px] sm:w-[112px] shrink-0 rounded-xl border-2 p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all ${
-                                  isEq
-                                    ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_2px_0_#059669]'
-                                    : 'bg-[#FFFDF8] hover:bg-[#EFF6FF] border-[#244EC2]/50'
-                                }`}
-                              >
-                                <div className="relative w-[58px] h-[72px] sm:w-[66px] sm:h-[80px] flex items-center justify-center">
-                                  <div
-                                    aria-hidden="true"
-                                    className="absolute bottom-1 w-10 h-2 rounded-full bg-[#D6A66D]/50"
-                                  />
-                                  {renderHousemateThumb(hm.id, skin.id)}
-                                </div>
-                                <span className="mt-1 text-[10.5px] font-extrabold text-[#2B1B12] truncate w-full">
-                                  {skin.name}
-                                </span>
-                                <span
-                                  className={`mt-1 w-full py-0.5 rounded-md text-[9.5px] font-extrabold inline-flex items-center justify-center gap-0.5 ${
-                                    isEq
-                                      ? 'bg-[#059669] text-white'
-                                      : 'bg-[#244EC2] text-white'
-                                  }`}
-                                >
-                                  {isEq ? (
-                                    <>
-                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                      <span>Equipped</span>
-                                    </>
-                                  ) : (
-                                    <span>Equip</span>
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
-
-                        {/* Unpurchased Skins (Jump to Shop to buy) */}
-                        {hmSkins
-                          .filter((s) => !ownedSkinSet.has(s.id))
-                          .map((skin) => (
-                            <button
-                              key={skin.id}
-                              type="button"
-                              onClick={() => {
-                                sound.playClick();
-                                onOpenShop(shopTab);
-                              }}
-                              className="w-[104px] sm:w-[112px] shrink-0 rounded-xl border-2 border-dashed border-[#C7B089] bg-[#F6ECDA]/70 hover:bg-[#FEF3C7]/70 p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all opacity-80 hover:opacity-100"
-                            >
-                              <div className="relative w-[58px] h-[72px] sm:w-[66px] sm:h-[80px] flex items-center justify-center">
-                                <div
-                                  aria-hidden="true"
-                                  className="absolute bottom-1 w-10 h-2 rounded-full bg-[#D6A66D]/35"
-                                />
-                                {renderHousemateThumb(hm.id, skin.id)}
-                                <span className="absolute top-0 right-0 w-5 h-5 rounded-full bg-[#2B1B12] text-[#FDE68A] flex items-center justify-center">
-                                  <Lock className="w-2.5 h-2.5" />
-                                </span>
-                              </div>
-                              <span className="mt-1 text-[10.5px] font-extrabold text-[#5A3F2D] truncate w-full">
-                                {skin.name}
-                              </span>
-                              <span className="mt-1 w-full py-0.5 rounded-md bg-[#E7D8B9] text-[#5A3F2D] text-[9.5px] font-extrabold inline-flex items-center justify-center gap-0.5 tabular-nums">
-                                <Coins className="w-2.5 h-2.5 text-[#D97706]" />
-                                <span>{skin.price.toLocaleString()}</span>
-                              </span>
-                            </button>
-                          ))}
+                        )}
+                        <div className={isLockedShopHm ? 'grayscale-[40%] opacity-80' : ''}>
+                          {renderHousemateThumb(hm.id, equippedId)}
+                        </div>
                       </div>
-                    </div>
+
+                      <div className="mt-1 w-full">
+                        <h3 className="font-display text-xs sm:text-sm font-bold text-[#2B1B12] leading-tight truncate">
+                          {hm.name}
+                        </h3>
+                        <p
+                          className="mt-0.5 text-[10px] font-extrabold truncate"
+                          style={{
+                            color: isLockedShopHm
+                              ? '#B45309'
+                              : replacedByShopId
+                                ? '#B45309'
+                                : equippedRarityMeta
+                                  ? equippedRarityMeta.labelColor
+                                  : '#047857',
+                          }}
+                        >
+                          {isLockedShopHm
+                            ? 'Locked · Shop'
+                            : replacedByShopId
+                              ? 'Swapped Out'
+                              : equippedSkinObj
+                                ? equippedSkinObj.name
+                                : 'Classic'}
+                        </p>
+                      </div>
+                    </button>
                   );
                 })}
               </div>
+
+              {/* INDIVIDUAL HOUSEMATE WARDROBE MODAL (Mobile Full-Screen · Desktop Landscape Split!) */}
+              {activeWardrobeHmId && (() => {
+                const hm = wardrobeHousemates.find((item) => item.id === activeWardrobeHmId);
+                if (!hm) return null;
+                const isShopHm = Boolean(hm.isShopHousemate);
+                const isOwnedShopHm = isShopHm && roster.ownedIds.includes(hm.id);
+                const isLockedShopHm = isShopHm && !isOwnedShopHm;
+                const replacedDefaultId = isOwnedShopHm ? getReplacedDefaultId(roster, hm.id) : null;
+                const replacedDefaultProf = replacedDefaultId
+                  ? allBaseProfiles.find((p) => p.id === replacedDefaultId)
+                  : null;
+                const replacedByShopId = !isShopHm ? roster.replacements[hm.id] : undefined;
+                const replacedByShopDef = replacedByShopId
+                  ? SHOP_HOUSEMATES.find((h) => h.id === replacedByShopId)
+                  : null;
+
+                const hmSkins = SHOP_SKINS.filter((s) => s.housemateId === hm.id);
+                const equippedId = skinInventory.equippedByHousemate[hm.id] ?? null;
+                const previewSkinObj = modalPreviewSkinId
+                  ? hmSkins.find((s) => s.id === modalPreviewSkinId) ?? null
+                  : null;
+                const previewRarityMeta = previewSkinObj
+                  ? SKIN_RARITY_META[previewSkinObj.rarity]
+                  : null;
+                const previewIsOwned = previewSkinObj ? ownedSkinSet.has(previewSkinObj.id) : !isLockedShopHm;
+                const previewIsEquipped = !isLockedShopHm && equippedId === modalPreviewSkinId;
+                const previewIsLimitedEvent =
+                  previewSkinObj?.rarity === 'limited' && !previewSkinObj.spinOnly;
+
+                const shopTab: ShopCharacterTab = SKIN_TAB_IDS.has(hm.id)
+                  ? (hm.id as ShopCharacterTab)
+                  : 'all';
+                const targetShopHm = isShopHm ? SHOP_HOUSEMATES.find((h) => h.id === hm.id) : null;
+                const isBoy = targetShopHm?.gender === 'boy';
+                const replaceableIds: string[] = isBoy
+                  ? [...REPLACEABLE_BOY_IDS]
+                  : [...REPLACEABLE_GIRL_IDS];
+
+                const orderedSkins = [
+                  ...hmSkins.filter((s) => ownedSkinSet.has(s.id)),
+                  ...hmSkins.filter((s) => !ownedSkinSet.has(s.id)),
+                ];
+
+                return (
+                  <div
+                    className="fixed inset-0 z-[110] flex items-center justify-center bg-black/65 backdrop-blur-[3px] p-0 [@media(min-width:768px)_and_(min-height:560px)]:p-4 animate-backdrop-in"
+                    onClick={() => {
+                      setActiveWardrobeHmId(null);
+                      setPickingSwapForId(null);
+                    }}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full h-dvh [@media(min-width:768px)_and_(min-height:560px)]:h-auto [@media(min-width:768px)_and_(min-height:560px)]:max-h-[90dvh] [@media(min-width:768px)_and_(min-height:560px)]:max-w-[780px] rounded-none [@media(min-width:768px)_and_(min-height:560px)]:rounded-[28px] border-0 [@media(min-width:768px)_and_(min-height:560px)]:border-[3px] relative shadow-2xl flex flex-col [@media(min-width:540px)]:grid [@media(min-width:540px)]:grid-cols-[224px_minmax(0,1fr)] md:grid-cols-[256px_minmax(0,1fr)] [@media(min-width:540px)]:grid-rows-[minmax(0,1fr)] overflow-y-auto [@media(min-width:540px)]:overflow-hidden animate-pop-in"
+                      style={{
+                        borderColor: previewRarityMeta ? previewRarityMeta.borderColor : '#2B1B12',
+                        background: previewRarityMeta
+                          ? previewRarityMeta.cardBg
+                          : 'linear-gradient(180deg, #FFFDF8 0%, #FFF7E8 100%)',
+                        boxShadow: `0 18px 46px rgba(24,14,8,0.45), 0 6px 0 ${
+                          previewRarityMeta ? previewRarityMeta.borderColor : '#2B1B12'
+                        }66`,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveWardrobeHmId(null);
+                          setPickingSwapForId(null);
+                        }}
+                        aria-label="Close housemate wardrobe"
+                        className="absolute top-[max(0.65rem,env(safe-area-inset-top))] right-[max(0.65rem,env(safe-area-inset-right))] sm:top-3.5 sm:right-3.5 p-1 bg-transparent border-0 shadow-none text-[#2B1B12]/75 hover:text-[#2B1B12] hover:scale-110 active:scale-95 flex items-center justify-center transition-all cursor-pointer z-30"
+                      >
+                        <X size={24} strokeWidth={2.75} />
+                      </button>
+
+                      {/* LEFT COLUMN: Live 4-way POV preview + Name + Primary Action */}
+                      <div className="p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:p-4 md:p-5 [@media(max-height:520px)]:py-2.5 [@media(max-height:520px)]:px-3 flex flex-col items-center justify-between gap-2 [@media(max-height:520px)]:gap-1 [@media(min-width:540px)]:border-r-2 [@media(min-width:540px)]:border-[#2B1B12]/10 [@media(min-width:540px)]:min-h-0 [@media(min-width:540px)]:overflow-y-auto overscroll-contain shrink-0">
+                        <div className="text-center pr-8 pl-8 [@media(min-width:540px)]:pr-0 [@media(min-width:540px)]:pl-0 w-full shrink-0">
+                          <p
+                            className="text-[10px] font-black uppercase tracking-[0.12em] inline-flex items-center gap-1"
+                            style={{
+                              color: previewRarityMeta ? previewRarityMeta.labelColor : hm.accent,
+                            }}
+                          >
+                            {previewSkinObj?.rarity === 'limited' && <Crown size={12} />}
+                            <span>
+                              {previewSkinObj ? previewSkinObj.subtitle : `${hm.name.toUpperCase()} · ${hm.roleLabel}`}
+                            </span>
+                          </p>
+                          <h3 className="font-display text-xl md:text-2xl [@media(max-height:520px)]:text-lg font-bold text-[#2B1B12] leading-tight truncate">
+                            {previewSkinObj ? previewSkinObj.name : hm.name}
+                          </h3>
+                          {replacedDefaultProf && (
+                            <p className="text-[10.5px] font-extrabold text-[#047857] mt-0.5 truncate">
+                              In House · Replaces {replacedDefaultProf.name}
+                            </p>
+                          )}
+                          {replacedByShopDef && (
+                            <p className="text-[10.5px] font-extrabold text-[#B45309] mt-0.5 truncate">
+                              Replaced by {replacedByShopDef.name}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Integrated < > POV Rotating Live Stage (full unclipped chibi) */}
+                        <InteractivePovStage
+                          characterId={hm.id}
+                          skinId={modalPreviewSkinId ?? undefined}
+                          direction={modalDirection}
+                          onDirectionChange={setModalDirection}
+                          width={isShortViewport ? 168 : 210}
+                          height={isShortViewport ? 148 : 194}
+                          maxScale={isShortViewport ? 1.52 : 1.95}
+                          topRightBadge={
+                            previewSkinObj?.spinOnly && !previewIsOwned ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[9px] font-black uppercase tracking-wider text-[#92400E]">
+                                Roleta Only
+                              </span>
+                            ) : undefined
+                          }
+                        />
+
+                        {/* Primary Action Button */}
+                        <div className="w-full">
+                          {isLockedShopHm ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setActiveWardrobeHmId(null);
+                                onOpenShop('all');
+                              }}
+                              className="w-full h-11 rounded-2xl bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-white text-sm font-black inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#92400E] cursor-pointer"
+                            >
+                              <ShoppingBag className="w-4 h-4 shrink-0" />
+                              <span>Unlock ·</span>
+                              <GameCoinIcon size="xs" />
+                              <span className="tabular-nums">{hm.shopPrice?.toLocaleString() ?? ''}</span>
+                            </button>
+                          ) : previewIsEquipped ? (
+                            <div className="w-full h-11 rounded-2xl bg-[#ECFDF5] border-2 border-[#10B981] text-[#047857] text-sm font-black inline-flex items-center justify-center gap-1.5">
+                              <Check className="w-4 h-4 stroke-[3]" />
+                              <span>Equipped</span>
+                            </div>
+                          ) : previewIsOwned ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playPickup();
+                                onEquipSkin(hm.id, modalPreviewSkinId);
+                              }}
+                              className="w-full h-11 rounded-2xl text-white text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px]"
+                              style={{
+                                background: previewRarityMeta
+                                  ? previewRarityMeta.buttonBg
+                                  : 'linear-gradient(180deg, #10B981 0%, #059669 100%)',
+                                boxShadow: `0 3px 0 ${previewRarityMeta ? previewRarityMeta.buttonShadow : '#065F46'}`,
+                              }}
+                            >
+                              <span>Equip {previewSkinObj ? previewSkinObj.name : 'Classic'}</span>
+                            </button>
+                          ) : previewSkinObj?.spinOnly ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setActiveWardrobeHmId(null);
+                                onOpenShop('crates');
+                              }}
+                              className="w-full h-11 rounded-2xl bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] text-sm font-black inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#B45309] cursor-pointer"
+                            >
+                              <Dices className="w-4 h-4" />
+                              <span>Win in Roleta Spin</span>
+                            </button>
+                          ) : previewIsLimitedEvent ? (
+                            <div className="w-full h-11 rounded-2xl bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-2 border-[#D97706] text-[#92400E] text-sm font-black inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#B4530966] tracking-wider">
+                              <Crown className="w-4 h-4" />
+                              <span>EVENT</span>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setActiveWardrobeHmId(null);
+                                onOpenShop(shopTab);
+                              }}
+                              className="w-full h-11 rounded-2xl text-white text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer tabular-nums"
+                              style={{
+                                background: previewRarityMeta
+                                  ? previewRarityMeta.buttonBg
+                                  : 'linear-gradient(180deg, #F59E0B 0%, #D97706 100%)',
+                                boxShadow: `0 3px 0 ${previewRarityMeta ? previewRarityMeta.buttonShadow : '#92400E'}`,
+                              }}
+                            >
+                              <GameCoinIcon size="xs" />
+                              <span>Get in Shop · {previewSkinObj?.price.toLocaleString()}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* RIGHT COLUMN: Hold-and-slide draggable Skin Row + Scrollable Roster Switch Controls */}
+                      <div className="flex-1 min-w-0 min-h-0 p-3.5 pt-2 pr-[max(0.85rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] [@media(min-width:540px)]:p-4 [@media(min-width:540px)]:pt-10 md:p-5 md:pt-12 flex flex-col justify-start gap-2.5 [@media(min-width:540px)]:overflow-y-auto overscroll-contain">
+                        <div className="space-y-2 min-w-0 shrink-0">
+                          <div className="flex items-center justify-between px-0.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#6E513E]">
+                              Looks · Hold &amp; Slide / Tap to Equip
+                            </span>
+                            <span className="text-[10px] font-bold text-[#8A6D55] tabular-nums shrink-0">
+                              {1 + hmSkins.length} Total
+                            </span>
+                          </div>
+
+                          <DragScrollRow className="flex flex-row flex-nowrap overflow-x-auto gap-2 pb-2 -mx-1 px-1">
+                            {/* Classic card (full-card color) */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setModalPreviewSkinId(null);
+                                if (!isLockedShopHm) {
+                                  onEquipSkin(hm.id, null);
+                                }
+                              }}
+                              className={`shrink-0 w-[96px] sm:w-[104px] rounded-2xl border-2 p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all ${
+                                modalPreviewSkinId === null
+                                  ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_3px_0_#05966955]'
+                                  : 'bg-[#FFFDF8] border-[#DEC498]'
+                              }`}
+                            >
+                              <span className="text-[8.5px] font-black uppercase tracking-wider text-[#6E513E]">
+                                CLASSIC
+                              </span>
+                              <div className="my-0.5 flex items-center justify-center pointer-events-none">
+                                {renderHousemateThumb(hm.id, null)}
+                              </div>
+                              <span className="text-[10.5px] font-extrabold text-[#2B1B12] truncate w-full">
+                                Classic
+                              </span>
+                              <span
+                                className={`mt-1 w-full py-0.5 rounded-md text-[9px] font-black ${
+                                  !isLockedShopHm && equippedId === null
+                                    ? 'bg-[#059669] text-white'
+                                    : 'bg-[#EDE1C8] text-[#6B4728]'
+                                }`}
+                              >
+                                {!isLockedShopHm && equippedId === null ? 'Equipped' : 'Equip'}
+                              </span>
+                            </button>
+
+                            {/* Skin cards (full-card color, EVENT badge for limited non-spinOnly) */}
+                            {orderedSkins.map((skin) => {
+                              const meta = SKIN_RARITY_META[skin.rarity];
+                              const owned = ownedSkinSet.has(skin.id);
+                              const isEq = equippedId === skin.id;
+                              const isSelected = modalPreviewSkinId === skin.id;
+                              const isLimitedEvent = skin.rarity === 'limited' && !skin.spinOnly;
+                              return (
+                                <button
+                                  key={skin.id}
+                                  type="button"
+                                  onClick={() => {
+                                    sound.playClick();
+                                    setModalPreviewSkinId(skin.id);
+                                    if (owned && !isLockedShopHm) {
+                                      onEquipSkin(hm.id, skin.id);
+                                    }
+                                  }}
+                                  className="shrink-0 w-[96px] sm:w-[104px] rounded-2xl border-2 p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all"
+                                  style={{
+                                    borderColor: isSelected
+                                      ? meta.borderColor
+                                      : owned
+                                        ? `${meta.borderColor}99`
+                                        : '#C7B089',
+                                    borderStyle: owned ? 'solid' : 'dashed',
+                                    background: owned
+                                      ? meta.cardBg
+                                      : 'linear-gradient(180deg, #F4E7CF 0%, #ECE0C6 100%)',
+                                    boxShadow: isSelected ? `0 3px 0 ${meta.borderColor}` : 'none',
+                                    opacity: owned || isSelected ? 1 : 0.85,
+                                  }}
+                                >
+                                  <span
+                                    className="text-[8px] font-black uppercase tracking-wider truncate w-full"
+                                    style={{ color: meta.labelColor }}
+                                  >
+                                    {meta.shortLabel}
+                                  </span>
+                                  <div className="relative my-0.5 flex items-center justify-center pointer-events-none">
+                                    {!owned && (
+                                      <span className="absolute top-0 right-0 w-4 h-4 rounded-full bg-[#2B1B12] text-[#FDE68A] flex items-center justify-center z-20">
+                                        <Lock className="w-2.5 h-2.5" />
+                                      </span>
+                                    )}
+                                    {renderHousemateThumb(hm.id, skin.id)}
+                                  </div>
+                                  <span className="text-[10px] font-extrabold text-[#2B1B12] truncate w-full">
+                                    {skin.name}
+                                  </span>
+                                  <span
+                                    className={`mt-1 w-full py-0.5 rounded-md text-[8.5px] font-black tabular-nums ${
+                                      isEq
+                                        ? 'bg-[#059669] text-white'
+                                        : owned
+                                          ? 'text-white'
+                                          : skin.spinOnly || isLimitedEvent
+                                            ? 'bg-[#FEF3C7] text-[#92400E]'
+                                            : 'bg-[#E7D8B9] text-[#5A3F2D]'
+                                    }`}
+                                    style={
+                                      owned && !isEq
+                                        ? { background: meta.buttonBg }
+                                        : undefined
+                                    }
+                                  >
+                                    {isEq
+                                      ? 'Equipped'
+                                      : owned
+                                        ? 'Equip'
+                                        : skin.spinOnly
+                                          ? 'Spin Only'
+                                          : isLimitedEvent
+                                            ? 'EVENT'
+                                            : `${skin.price.toLocaleString()}`}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </DragScrollRow>
+                        </div>
+
+                      {/* New Housemate Roster Controls (Equip in House / Swap / Remove) */}
+                      {isOwnedShopHm && targetShopHm && (
+                        <div ref={swapPanelRef} className="pt-2 border-t border-[#E6D2AB] space-y-2 shrink-0">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                const next = pickingSwapForId === hm.id ? null : hm.id;
+                                setPickingSwapForId(next);
+                                if (next) {
+                                  window.setTimeout(() => {
+                                    swapPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                  }, 60);
+                                }
+                              }}
+                              className="flex-1 h-9 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-black inline-flex items-center justify-center gap-1.5 border-2 border-[#2B1B12] cursor-pointer"
+                            >
+                              <ArrowLeftRight className="w-3.5 h-3.5" />
+                              <span>{replacedDefaultId ? 'Swap Slot' : 'Equip in House'}</span>
+                            </button>
+                            {replacedDefaultId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  onUnequipShopHousemate?.(hm.id);
+                                  setPickingSwapForId(null);
+                                }}
+                                className="px-3 h-9 rounded-xl bg-[#FEE2E2] hover:bg-[#FECACA] border-2 border-[#DC2626] text-xs font-black text-[#B91C1C] cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          {pickingSwapForId === hm.id && (
+                            <div className="rounded-xl bg-[#EFF6FF] border-2 border-[#2563EB] p-2.5 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-[11px] font-black text-[#1E3A8A]">
+                                  Replace a {isBoy ? 'Boy' : 'Girl'} Housemate (Core protected):
+                                </p>
+                                <span className="text-[9.5px] font-extrabold text-[#2563EB] shrink-0">
+                                  Slide &amp; Tap
+                                </span>
+                              </div>
+                              <DragScrollRow className="flex flex-row flex-nowrap overflow-x-auto gap-2 pb-1.5 -mx-0.5 px-0.5">
+                                {replaceableIds.map((baseId) => {
+                                  const baseProf = allBaseProfiles.find((p) => p.id === baseId);
+                                  if (!baseProf) return null;
+                                  const occupiedById = roster.replacements[baseId];
+                                  const occupiedByDef = occupiedById
+                                    ? SHOP_HOUSEMATES.find((h) => h.id === occupiedById)
+                                    : null;
+                                  const isSameSlot = replacedDefaultId === baseId;
+                                  return (
+                                    <button
+                                      key={baseId}
+                                      type="button"
+                                      onClick={() => {
+                                        sound.playPickup();
+                                        onEquipShopHousemate?.(targetShopHm.id, baseId);
+                                        setPickingSwapForId(null);
+                                      }}
+                                      className={`shrink-0 w-[84px] sm:w-[92px] rounded-xl border-2 p-1.5 flex flex-col items-center justify-between text-center cursor-pointer transition-all active:scale-95 ${
+                                        isSameSlot
+                                          ? 'bg-[#ECFDF5] border-[#059669] shadow-[0_2px_0_#05966966]'
+                                          : occupiedByDef
+                                            ? 'bg-[#FEF3C7] border-[#D97706]'
+                                            : 'bg-white border-[#93C5FD] hover:border-[#2563EB]'
+                                      }`}
+                                    >
+                                      <div className="pointer-events-none">
+                                        <HousematePortrait profile={baseProf} className="w-9 h-9" />
+                                      </div>
+                                      <span className="mt-0.5 text-[10px] font-extrabold text-[#2B1B12] truncate w-full">
+                                        {baseProf.name}
+                                      </span>
+                                      <span
+                                        className={`mt-1 w-full py-0.5 px-1 rounded-md text-[8px] font-black truncate ${
+                                          isSameSlot
+                                            ? 'bg-[#059669] text-white'
+                                            : occupiedByDef
+                                              ? 'bg-[#F59E0B] text-white'
+                                              : 'bg-[#DBEAFE] text-[#1E40AF]'
+                                        }`}
+                                      >
+                                        {isSameSlot
+                                          ? 'Equipped'
+                                          : occupiedByDef
+                                            ? occupiedByDef.name
+                                            : 'Tap Swap'}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </DragScrollRow>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </section>
           </div>
         ) : (
           /* UNLOCKED MODULAR CHIBI EDITOR */
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {/* Slot Switcher Bar + Back to Wardrobe */}
-            <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 bg-[#F3E5CA] border-b border-[#DEC498] overflow-x-auto shrink-0">
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] lg:px-5 py-1.5 sm:py-2 bg-[#F3E5CA] border-b border-[#DEC498] overflow-x-auto touch-pan-x shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     sound.playClick();
                     setViewMode('wardrobe');
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFFDF8] hover:bg-[#FFF9EE] text-[#2B1B12] border-2 border-[#2B1B12] text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFFDF8] hover:bg-[#FFF9EE] text-[#2B1B12] border-2 border-[#2B1B12] text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back</span>
@@ -756,7 +1333,7 @@ export function CustomizationModal({
                       key={c.id}
                       type="button"
                       onClick={() => selectSlot(c)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl border-2 text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer ${
                         active
                           ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_2px_0_#7C3AED]'
                           : 'bg-[#FFFDF8] hover:bg-[#FFF9EE] text-[#2B1B12] border-[#DEC498]'
@@ -779,49 +1356,53 @@ export function CustomizationModal({
                 type="button"
                 disabled={!canAffordNext}
                 onClick={handleUnlockSlot}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-45 text-white border-2 border-[#2B1B12] text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-45 text-white border-2 border-[#2B1B12] text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>New Slot ({nextCost.toLocaleString()}c)</span>
+                <span className="sm:hidden">Slot ({nextCost.toLocaleString()}c)</span>
+                <span className="hidden sm:inline">New Slot ({nextCost.toLocaleString()}c)</span>
               </button>
             </div>
 
-            {/* Main 2-Column Stage */}
-            <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[300px_1fr] overflow-hidden">
-              {/* Left Live Animated Preview Column */}
-              <div className="bg-gradient-to-b from-[#FBF2DF] to-[#F3E2BE] border-b md:border-b-0 md:border-r-2 border-[#DEC498] p-3 sm:p-4 flex flex-col justify-between gap-2.5 shrink-0">
-                <div className="space-y-2">
-                  {/* Name Input */}
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      maxLength={20}
-                      value={draft.name}
-                      onChange={(e) => updateDraft({ name: e.target.value })}
-                      placeholder="Housemate Name"
-                      className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#FFFDF8] border-2 border-[#2B1B12] font-display text-sm sm:text-base font-bold text-[#2B1B12] focus:outline-none focus:ring-2 focus:ring-[#7C3AED]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleRandomize}
-                      title="Randomize look"
-                      aria-label="Randomize look"
-                      className="w-9 h-9 rounded-xl bg-[#FFFDF8] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] flex items-center justify-center text-[#D97706] cursor-pointer shrink-0"
-                    >
-                      <Dices className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Live Canvas */}
-                  <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] py-2 px-2">
+            {/* Responsive Editor Stage: Portrait Mobile = compact top preview + spacious options + sticky bottom save; Landscape/Desktop = 2-col */}
+            <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[260px_1fr] lg:grid-cols-[300px_1fr] [@media(max-height:540px)]:grid [@media(max-height:540px)]:grid-cols-[204px_1fr] overflow-hidden">
+              {/* Live Animated Preview Column (horizontal compact strip on mobile portrait, full left column on md+ / landscape) */}
+              <div className="bg-gradient-to-b from-[#FBF2DF] to-[#F3E2BE] border-b md:border-b-0 md:border-r-2 [@media(max-height:540px)]:border-b-0 [@media(max-height:540px)]:border-r-2 border-[#DEC498] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-2 sm:p-3.5 md:p-4 flex flex-col justify-between gap-2 shrink-0 md:overflow-y-auto [@media(max-height:540px)]:overflow-y-auto">
+                <div className="flex flex-row items-center gap-2.5 md:flex-col md:items-stretch [@media(max-height:540px)]:flex-col [@media(max-height:540px)]:items-stretch">
+                  {/* Live Canvas Frame */}
+                  <div className="w-[100px] sm:w-[116px] md:w-full [@media(max-height:540px)]:w-full shrink-0 rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-1.5 sm:p-2">
                     <ChibiPreviewCanvas
                       config={draft}
                       direction={viewDir}
                       animMode={animMode}
+                      className="w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] md:w-[190px] md:h-[190px] [@media(max-height:540px)]:w-[104px] [@media(max-height:540px)]:h-[104px] aspect-square mx-auto block"
                     />
+                  </div>
+
+                  {/* Name + Orientation + Motion Controls */}
+                  <div className="flex-1 min-w-0 space-y-1.5 md:space-y-2">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={draft.name}
+                        onChange={(e) => updateDraft({ name: e.target.value })}
+                        placeholder="Housemate Name"
+                        className="flex-1 min-w-0 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-[#FFFDF8] border-2 border-[#2B1B12] font-display text-xs sm:text-sm md:text-base font-bold text-[#2B1B12] focus:outline-none focus:ring-2 focus:ring-[#7C3AED]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRandomize}
+                        title="Randomize look"
+                        aria-label="Randomize look"
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FFFDF8] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] flex items-center justify-center text-[#D97706] cursor-pointer shrink-0"
+                      >
+                        <Dices className="w-4 h-4" />
+                      </button>
+                    </div>
 
                     {/* Orientation Buttons (Front / Back / Left / Right) */}
-                    <div className="mt-1 grid grid-cols-4 gap-1">
+                    <div className="grid grid-cols-4 gap-1">
                       {(
                         [
                           { id: 'front', label: 'Front' },
@@ -834,7 +1415,7 @@ export function CustomizationModal({
                           key={d.id}
                           type="button"
                           onClick={() => setViewDir(d.id)}
-                          className={`py-1 rounded-lg border text-[10.5px] font-extrabold cursor-pointer ${
+                          className={`py-1 rounded-lg border text-[10px] sm:text-[10.5px] font-extrabold cursor-pointer ${
                             viewDir === d.id
                               ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
                               : 'bg-[#F6E8CC] text-[#5A3F2D] border-[#DEC498]'
@@ -846,7 +1427,7 @@ export function CustomizationModal({
                     </div>
 
                     {/* Motion Toggle */}
-                    <div className="mt-1 grid grid-cols-3 gap-1">
+                    <div className="grid grid-cols-3 gap-1">
                       {(
                         [
                           { id: 'idle', label: 'Idle', icon: RotateCw },
@@ -871,12 +1452,12 @@ export function CustomizationModal({
                   </div>
                 </div>
 
-                {/* Save & Equip Actions */}
-                <div className="space-y-1.5">
+                {/* Desktop & Landscape Save & Equip Actions */}
+                <div className="hidden md:block [@media(max-height:540px)]:block space-y-1.5">
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="ui-btn w-full py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-sm sm:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="ui-btn w-full py-2 [@media(max-height:540px)]:py-1.5 md:py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-xs sm:text-sm md:text-base font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
                     <span>{savedNotice ? 'Saved!' : 'Save Character'}</span>
@@ -890,7 +1471,7 @@ export function CustomizationModal({
                         inventory.activeCustomId === draft.id ? null : draft.id,
                       );
                     }}
-                    className={`w-full py-1.5 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${
+                    className={`w-full py-1.5 rounded-xl border-2 text-[10.5px] sm:text-xs font-extrabold cursor-pointer ${
                       inventory.activeCustomId === draft.id
                         ? 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]'
                         : 'bg-[#FFFDF8] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#DEC498]'
@@ -906,7 +1487,7 @@ export function CustomizationModal({
               {/* Right Part Categories + Options */}
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 {/* Category Tabs */}
-                <div className="flex items-center gap-1 px-3 sm:px-4 py-2 bg-[#EFE1C5] border-b border-[#DEC498] overflow-x-auto shrink-0">
+                <div className="flex items-center gap-1 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-[#EFE1C5] border-b border-[#DEC498] overflow-x-auto touch-pan-x shrink-0">
                   {(
                     [
                       { id: 'body', label: 'Body & Skin', icon: UserIcon },
@@ -925,7 +1506,7 @@ export function CustomizationModal({
                           sound.playClick();
                           setActiveTab(id);
                         }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer ${
+                        className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border-2 text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 ${
                           active
                             ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12]'
                             : 'bg-[#FFFDF8] hover:bg-[#FFF9EE] text-[#5A3F2D] border-[#DEC498]'
@@ -939,7 +1520,7 @@ export function CustomizationModal({
                 </div>
 
                 {/* Scrollable Options */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-4 pb-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
                   {activeTab === 'body' && (
                     <>
                       <div>
@@ -1439,6 +2020,32 @@ export function CustomizationModal({
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* Mobile Portrait Sticky Bottom Save & Equip Bar */}
+            <div className="md:hidden [@media(max-height:540px)]:hidden flex items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] bg-[#F7E8CC] border-t-2 border-[#E5CFA9] shrink-0">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="ui-btn flex-1 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-display text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+                <span>{savedNotice ? 'Saved!' : 'Save Character'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  onSelectActiveCustom(inventory.activeCustomId === draft.id ? null : draft.id);
+                }}
+                className={`px-3 py-2.5 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer ${
+                  inventory.activeCustomId === draft.id
+                    ? 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]'
+                    : 'bg-[#FFFDF8] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#2B1B12]'
+                }`}
+              >
+                {inventory.activeCustomId === draft.id ? 'Equipped (SP)' : 'Use in SP'}
+              </button>
             </div>
           </div>
         )}

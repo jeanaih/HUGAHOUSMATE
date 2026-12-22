@@ -30,14 +30,18 @@ import {
   type CloudPlayerProfile,
 } from '../lib/firebase';
 import { isCustomCharacterId, type CustomCharacterConfig } from '../game/customCharacter';
+import type { HousemateRosterState } from '../game/newHousemates';
 import type {
   MultiplayerMode,
   MultiplayerSnapshot,
   PublicRoomSummary,
 } from '../game/multiplayerTypes';
+import { FlexedArmIcon } from './ArmWrestleIcon';
+import { ARM_ROSTER } from './ArmWrestlingGame';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 import { CoinBadge } from './CoinBadge';
 import { RankBadgeCard } from './RankBadgeCard';
+import { SpeedSodaSvg } from './SagaBoosterIcons';
 
 type HubTab = 'browse' | 'create' | 'code';
 
@@ -54,6 +58,7 @@ interface MultiplayerHubModalProps {
   rankStars: number;
   equippedSkins: Record<string, string>;
   customCharacters?: CustomCharacterConfig[];
+  housemateRoster?: HousemateRosterState;
   sessionTransport?: 'local' | 'online';
   serverConnected?: boolean;
   lanUrls?: string[];
@@ -61,6 +66,9 @@ interface MultiplayerHubModalProps {
   roomSnapshot: MultiplayerSnapshot | null;
   errorToast: string | null;
   maintenanceMessage?: string | null;
+  speedSodaCount?: number;
+  equipSpeedSodaForTag?: boolean;
+  onToggleEquipSpeedSoda?: () => void;
   onClose: () => void;
   onOpenProfile?: () => void;
   onGoogleSignIn: () => void;
@@ -73,6 +81,7 @@ interface MultiplayerHubModalProps {
     maxPlayers: number;
     tagTargetPlayers?: number;
     tagChaserCount?: number;
+    tagMode?: 'rescue' | 'no_save';
     characterId: string;
     transport: 'local' | 'online';
   }) => void;
@@ -85,11 +94,13 @@ interface MultiplayerHubModalProps {
     isPrivate?: boolean;
     tagTargetPlayers?: number;
     tagChaserCount?: number;
+    tagMode?: 'rescue' | 'no_save';
   }) => void;
   onToggleReady: () => void;
   onStartMatch: () => void;
   onSwapTeam?: () => void;
   onSetTeam?: (team: 'a' | 'b') => void;
+  onSetTagRole?: (role: 'auto' | 'hero' | 'taya') => void;
 }
 
 const MODE_LABELS: Record<
@@ -124,8 +135,8 @@ const MODE_LABELS: Record<
   },
   tag: {
     title: 'Tag / Habulan',
-    shortTag: '1–4 Chasers · AI Fill',
-    desc: 'No hugs · Free Sprint · Dynamic Chasers vs Runners',
+    shortTag: 'Freeze Tag · Rescue / No-Save',
+    desc: 'Up to 3 Heroes crack frozen allies (3 clicks) or No-Save Mode!',
     badge: 'bg-[#DBEAFE] text-[#1E40AF] border-[#3B82F6]',
     accent: '#2563EB',
     icon: Flame,
@@ -149,6 +160,15 @@ const MODE_LABELS: Record<
     icon: Gamepad2,
     preview: previewDonut,
   },
+  arm_wrestling: {
+    title: 'Arm Wrestling 1v1',
+    shortTag: '1v1 Live · Boy Cast',
+    desc: 'Real-time 1v1 table slam timing clash · AI Boss fills if solo!',
+    badge: 'bg-[#FEF3C7] text-[#92400E] border-[#B45309]',
+    accent: '#B45309',
+    icon: FlexedArmIcon as unknown as typeof Heart,
+    preview: previewHug,
+  },
 };
 
 export function MultiplayerHubModal({
@@ -164,12 +184,16 @@ export function MultiplayerHubModal({
   rankStars,
   equippedSkins,
   customCharacters = [],
+  housemateRoster,
   sessionTransport: _sessionTransport = 'online',
   serverConnected = false,
   publicRooms,
   roomSnapshot,
   errorToast,
   maintenanceMessage,
+  speedSodaCount = 0,
+  equipSpeedSodaForTag = false,
+  onToggleEquipSpeedSoda,
   onClose,
   onOpenProfile,
   onGoogleSignIn,
@@ -183,6 +207,7 @@ export function MultiplayerHubModal({
   onStartMatch,
   onSwapTeam,
   onSetTeam,
+  onSetTagRole,
 }: MultiplayerHubModalProps) {
   const [tab, setTab] = useState<HubTab>('browse');
   const [roomName, setRoomName] = useState<string>(() => `${localName || 'Kuya'}'s PBB Room`);
@@ -192,6 +217,7 @@ export function MultiplayerHubModal({
   const [maxPlayers, setMaxPlayers] = useState<number>(20);
   const [tagTargetPlayers, setTagTargetPlayers] = useState<number>(18);
   const [tagChaserCount, setTagChaserCount] = useState<number>(2);
+  const [tagMode, setTagMode] = useState<'rescue' | 'no_save'>('rescue');
   const [preferredChar, setPreferredChar] = useState<string>(
     cloudProfile?.favoriteCharacter || favoriteCharacter || 'ronnie',
   );
@@ -200,7 +226,7 @@ export function MultiplayerHubModal({
 
   const [inspectedProfile, setInspectedProfile] = useState<CloudPlayerProfile | null>(null);
 
-  const playableCast = buildPlayableCastList(customCharacters);
+  const playableCast = buildPlayableCastList(customCharacters, housemateRoster);
 
   useEffect(() => {
     const nextChar = cloudProfile?.favoriteCharacter || favoriteCharacter;
@@ -244,7 +270,7 @@ export function MultiplayerHubModal({
                   ? `${MODE_LABELS[roomSnapshot.mode].title} · Code ${roomSnapshot.code} (${roomSnapshot.players.length}/${roomSnapshot.maxPlayers})`
                   : maintenanceMessage
                     ? 'Under Maintenance'
-                    : 'Tambay · Hug a Housemate · Habulan · Activity Tasks'}
+                    : 'Tambay · Hug · Freeze Tag · Activity Tasks · 1v1 Arm Wrestling'}
               </p>
             </div>
           </div>
@@ -326,6 +352,7 @@ export function MultiplayerHubModal({
               .every((c) => roomSnapshot.players.some((p) => p.characterId === c.id));
             const isMiniGame =
               roomSnapshot.mode === 'pasa_picha' || roomSnapshot.mode === 'dowee_donut';
+            const isArmWrestling = roomSnapshot.mode === 'arm_wrestling';
             const assignments = roomSnapshot.teamAssignments ?? {};
             const teamAPlayers = isMiniGame
               ? roomSnapshot.players.filter((p, idx) => (assignments[p.uid] ?? (idx % 2 === 0 ? 'a' : 'b')) === 'a')
@@ -653,6 +680,166 @@ export function MultiplayerHubModal({
                       </div>
                     </div>
                   </div>
+                ) : isArmWrestling ? (
+                  /* 1v1 ARM WRESTLING ONLINE LOBBY */
+                  (() => {
+                    const leftP =
+                      roomSnapshot.players.find((p) => p.uid === roomSnapshot.hostUid) ??
+                      roomSnapshot.players[0];
+                    const rightP =
+                      roomSnapshot.players.find((p) => p.uid !== leftP?.uid) ?? null;
+                    const leftChar = ARM_ROSTER.some((w) => w.id === leftP?.characterId)
+                      ? leftP!.characterId
+                      : 'jeo';
+                    const aiBossChar = leftChar === 'jeo' ? 'anthony' : 'jeo';
+                    const myArmChar = ARM_ROSTER.some((w) => w.id === localMember?.characterId)
+                      ? localMember!.characterId
+                      : 'jeo';
+
+                    return (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-stretch">
+                          {/* Fighter 1 (Host / Left) */}
+                          <div className="rounded-2xl bg-[#FFFDF8] border-[2.5px] border-[#D97706] p-3 flex items-center gap-3 shadow-[0_3px_0_rgba(43,27,18,0.16)]">
+                            <div className="relative shrink-0">
+                              <CastAvatar
+                                characterId={leftChar}
+                                equippedSkins={leftP?.equippedSkins ?? equippedSkins}
+                                className="w-14 h-14"
+                              />
+                              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FACC15] border border-[#2B1B12] flex items-center justify-center">
+                                <Crown className="w-3 h-3 text-[#2B1B12]" />
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#B45309]">
+                                Challenger 1 (Host)
+                              </div>
+                              <div className="font-display text-base font-bold text-[#2B1B12] truncate">
+                                {leftP?.displayName ?? 'Host'}
+                              </div>
+                              <div className="text-xs font-bold text-[#6E513E]">
+                                {ARM_ROSTER.find((w) => w.id === leftChar)?.name ?? 'Jeo'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-center">
+                            <div className="w-11 h-11 rounded-2xl bg-[#2B1B12] text-[#FDE047] border-2 border-[#FFF9EE] shadow-[0_3px_0_rgba(0,0,0,0.3)] flex items-center justify-center font-display text-lg font-bold">
+                              VS
+                            </div>
+                          </div>
+
+                          {/* Fighter 2 (Challenger / Right or AI Boss) */}
+                          <div className="rounded-2xl bg-[#FFFDF8] border-[2.5px] border-[#DC2626] p-3 flex items-center gap-3 shadow-[0_3px_0_rgba(43,27,18,0.16)]">
+                            <CastAvatar
+                              characterId={
+                                rightP
+                                  ? ARM_ROSTER.some((w) => w.id === rightP.characterId)
+                                    ? rightP.characterId
+                                    : aiBossChar
+                                  : aiBossChar
+                              }
+                              equippedSkins={rightP?.equippedSkins}
+                              className="w-14 h-14 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#DC2626]">
+                                {rightP ? 'Challenger 2 (Live)' : 'Open Slot (AI Boss Fill)'}
+                              </div>
+                              <div className="font-display text-base font-bold text-[#2B1B12] truncate">
+                                {rightP ? rightP.displayName : 'Waiting for Opponent...'}
+                              </div>
+                              <div className="text-xs font-bold text-[#6E513E]">
+                                {rightP
+                                  ? `${ARM_ROSTER.find((w) => w.id === rightP.characterId)?.name ?? rightP.characterId}${rightP.ready ? ' · Ready' : ''}`
+                                  : `Starts vs ${aiBossChar === 'anthony' ? 'Anthony' : 'Jeo'} AI Boss if empty`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3">
+                          <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-3">
+                            <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#6E513E] mb-2">
+                              <span>Pick Your Fighter</span>
+                              <span className="text-[#B45309]">
+                                {ARM_ROSTER.find((w) => w.id === myArmChar)?.name ?? 'Jeo'}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 place-items-center py-1">
+                              {ARM_ROSTER.map((w) => {
+                                const mine = myArmChar === w.id;
+                                const locked = takenByOthers.has(w.id);
+                                return (
+                                  <button
+                                    key={w.id}
+                                    type="button"
+                                    disabled={locked}
+                                    onClick={() => onSelectCharacter(w.id)}
+                                    title={w.name}
+                                    className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-transform bg-transparent p-0 focus:outline-none ${mine
+                                      ? 'scale-110 ring-[3px] ring-[#B45309] ring-offset-2 ring-offset-[#FFFDF8] cursor-default'
+                                      : locked
+                                        ? 'opacity-40 grayscale cursor-not-allowed'
+                                        : 'hover:scale-105 cursor-pointer'
+                                      }`}
+                                  >
+                                    <CastAvatar
+                                      characterId={w.id}
+                                      equippedSkins={equippedSkins}
+                                      className="w-full h-full"
+                                    />
+                                    {locked && (
+                                      <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#2B1B12] text-white flex items-center justify-center">
+                                        <Lock className="w-2.5 h-2.5" />
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl bg-[#F6E8CC] border-2 border-[#DEC498] p-3 flex flex-col justify-between gap-2">
+                            <p className="text-[11px] font-bold text-[#5A3F2D] leading-snug">
+                              Hit the moving sweet spot to slam your opponent&apos;s arm to the table! Winner earns <span className="font-extrabold text-[#B45309]">+85 Coins</span>.
+                            </p>
+                            <div className="space-y-1.5">
+                              {isHost ? (
+                                <button
+                                  type="button"
+                                  onClick={onStartMatch}
+                                  className="w-full py-2.5 rounded-2xl bg-[#B45309] hover:bg-[#92400E] text-white font-display text-base sm:text-lg font-bold border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                  <Play className="w-4 h-4 fill-white" />
+                                  <span>{rightP ? 'Start 1v1 Showdown' : 'Start vs AI Boss'}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={onToggleReady}
+                                  className={`w-full py-2.5 rounded-2xl font-display text-base font-bold border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] cursor-pointer ${localMember?.ready
+                                    ? 'bg-[#059669] text-white'
+                                    : 'bg-[#FEF3C7] text-[#2B1B12]'
+                                    }`}
+                                >
+                                  {localMember?.ready ? 'Ready! Waiting for Host...' : 'Mark Ready'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={onLeaveRoom}
+                                className="w-full py-1.5 rounded-xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#7F1D1D] font-extrabold text-xs border-2 border-[#DEC498] cursor-pointer"
+                              >
+                                Leave Room
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
                   /* STANDARD HOUSE LOBBY (Hug a Housemate & Tag — Mode Locked) */
                   <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
@@ -786,29 +973,98 @@ export function MultiplayerHubModal({
                             <p className="text-xs font-extrabold uppercase tracking-wider text-[#6E513E] mb-1.5">
                               Match Timer
                             </p>
-                            <div className="grid grid-cols-2 gap-2">
-                              {[300, 600].map((sec) => (
+                            <div className={`grid gap-2 ${roomSnapshot.mode === 'tag' ? 'grid-cols-4' : 'grid-cols-2'}`}>
+                              {(roomSnapshot.mode === 'tag' ? [60, 120, 180, 300] : [300, 600]).map((sec) => (
                                 <button
                                   key={sec}
                                   type="button"
                                   disabled={!isHost}
                                   onClick={() => onUpdateRoomConfig({ durationSec: sec })}
-                                  className={`py-2 rounded-xl border-2 font-display text-sm font-bold ${roomSnapshot.durationSec === sec
+                                  className={`py-1.5 rounded-xl border-2 font-display text-xs sm:text-sm font-bold ${roomSnapshot.durationSec === sec
                                     ? 'bg-[#D92654] text-white border-[#2B1B12]'
                                     : 'bg-[#FFF9EE] text-[#2B1B12] border-[#D7BD8E]'
                                     } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
                                 >
-                                  {sec / 60} Minutes
+                                  {sec / 60}m
                                 </button>
                               ))}
                             </div>
                           </div>
                         )}
                         {roomSnapshot.mode === 'tag' && (
-                          <div className="rounded-xl bg-[#FFF9EE] border-2 border-[#DEC498] p-2.5 space-y-2">
-                            <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
-                              Tag / Habulan AI Slot Fill
-                            </p>
+                          <div className="rounded-xl bg-[#FFF9EE] border-2 border-[#DEC498] p-2.5 space-y-2.5">
+                            <div>
+                              <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#1E40AF] mb-1.5">
+                                Freeze Tag Rules
+                              </p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {(
+                                  [
+                                    { id: 'rescue', label: 'Rescue (3 Heroes)' },
+                                    { id: 'no_save', label: 'No-Save Mode' },
+                                  ] as const
+                                ).map((opt) => {
+                                  const active = (roomSnapshot.tagMode ?? 'rescue') === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      disabled={!isHost}
+                                      onClick={() => onUpdateRoomConfig({ tagMode: opt.id })}
+                                      className={`py-1.5 px-2 rounded-xl border-2 font-display text-[11px] font-bold transition-all ${active
+                                        ? 'bg-[#2563EB] text-white border-[#2B1B12]'
+                                        : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                                        } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {onSetTagRole && (
+                              <div>
+                                <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#0F766E] mb-1.5">
+                                  Your Preferred Role
+                                </p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {(
+                                    [
+                                      { id: 'auto', label: 'Auto' },
+                                      { id: 'hero', label: 'Hero 🦸' },
+                                      { id: 'taya', label: 'Taya 🔥' },
+                                    ] as const
+                                  ).map((opt) => {
+                                    const currentPref = roomSnapshot.tagRolePreferences?.[localUid] ?? 'auto';
+                                    const active = currentPref === opt.id;
+                                    const disabledHero =
+                                      opt.id === 'hero' && (roomSnapshot.tagMode ?? 'rescue') === 'no_save';
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        disabled={disabledHero}
+                                        onClick={() => onSetTagRole(opt.id)}
+                                        className={`py-1.5 px-1.5 rounded-xl border-2 font-display text-[11px] font-bold transition-all ${active
+                                          ? opt.id === 'taya'
+                                            ? 'bg-[#DC2626] text-white border-[#2B1B12]'
+                                            : opt.id === 'hero'
+                                              ? 'bg-[#0D9488] text-white border-[#2B1B12]'
+                                              : 'bg-[#2B1B12] text-white border-[#2B1B12]'
+                                          : disabledHero
+                                            ? 'bg-[#E7E5E4] text-[#9CA3AF] border-[#D6D3D1] cursor-not-allowed'
+                                            : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E] hover:bg-[#FEF3C7] cursor-pointer'
+                                          }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
                                 <div className="flex justify-between text-[10px] font-extrabold text-[#5A3F2D]">
@@ -845,6 +1101,37 @@ export function MultiplayerHubModal({
                                 />
                               </div>
                             </div>
+
+                            {speedSodaCount > 0 && onToggleEquipSpeedSoda && (
+                              <button
+                                type="button"
+                                onClick={onToggleEquipSpeedSoda}
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${equipSpeedSodaForTag
+                                  ? 'bg-[#ECFEFF] border-[#0891B2] text-[#0E7490]'
+                                  : 'bg-[#FFFDF8] border-[#DEC498] text-[#5A3F2D]'
+                                  }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <SpeedSodaSvg className="w-6 h-6 shrink-0" />
+                                  <span className="min-w-0">
+                                    <span className="block text-[11px] font-extrabold leading-tight">
+                                      Use Speed Soda (×{speedSodaCount})
+                                    </span>
+                                    <span className="block text-[9.5px] font-bold opacity-80">
+                                      12s Turbo Start · Consumes 1
+                                    </span>
+                                  </span>
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${equipSpeedSodaForTag
+                                    ? 'bg-[#0891B2] text-white border-[#155E75]'
+                                    : 'bg-[#EFE1C5] text-[#6E513E] border-[#C9AF82]'
+                                    }`}
+                                >
+                                  {equipSpeedSodaForTag ? 'ON' : 'OFF'}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1021,9 +1308,18 @@ export function MultiplayerHubModal({
 
               {tab === 'create' && (
                 <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 sm:gap-4 items-start">
-                  {/* Left Sidebar: Choose Game Mode */}
+                  {/* Left Sidebar: Choose Game Mode (All Multiplayer Modes — Excludes Housemate Saga) */}
                   <nav className="flex flex-col gap-1.5" aria-label="Multiplayer game modes">
-                    {(['tambay', 'classic', 'tag', 'pasa_picha', 'dowee_donut'] as MultiplayerMode[]).map((m) => {
+                    {(
+                      [
+                        'tambay',
+                        'classic',
+                        'tag',
+                        'pasa_picha',
+                        'dowee_donut',
+                        'arm_wrestling',
+                      ] as MultiplayerMode[]
+                    ).map((m) => {
                       const info = MODE_LABELS[m];
                       const Icon = info.icon;
                       const active = mode === m;
@@ -1033,12 +1329,21 @@ export function MultiplayerHubModal({
                           type="button"
                           onClick={() => {
                             setMode(m);
-                            if (m === 'pasa_picha') {
+                            if (m === 'arm_wrestling') {
+                              setDurationSec(180);
+                              setMaxPlayers(2);
+                              if (!ARM_ROSTER.some((w) => w.id === preferredChar)) {
+                                setPreferredChar('jeo');
+                              }
+                            } else if (m === 'pasa_picha') {
                               setDurationSec(180);
                               setMaxPlayers(6);
                             } else if (m === 'dowee_donut') {
                               setDurationSec(480);
                               setMaxPlayers(6);
+                            } else if (m === 'tag') {
+                              setDurationSec(180);
+                              if (maxPlayers < 6) setMaxPlayers(18);
                             } else {
                               if (durationSec < 300) setDurationSec(300);
                               if (maxPlayers < 6) setMaxPlayers(20);
@@ -1075,28 +1380,59 @@ export function MultiplayerHubModal({
                   <div className="flex flex-col gap-2.5">
 
                     {/* Preview Banner */}
-                    <div className="relative w-full h-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#2B1B12] bg-[#2B1B12]">
-                      <img
-                        src={MODE_LABELS[mode].preview}
-                        alt={MODE_LABELS[mode].title}
-                        className="w-full h-full object-cover"
-                        draggable={false}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#221710]/80 via-[#221710]/20 to-transparent" />
-                      <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_0_#2B1B12] leading-none truncate">
-                            {MODE_LABELS[mode].title}
-                          </h3>
-                          <p className="text-[10.5px] font-bold text-[#FDE68A] drop-shadow truncate mt-0.5">
-                            {MODE_LABELS[mode].desc}
-                          </p>
+                    {mode === 'arm_wrestling' ? (
+                      <div className="relative w-full h-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#2B1B12] bg-gradient-to-r from-[#78350F] via-[#B45309] to-[#7F1D1D] flex items-center justify-between px-4">
+                        <div className="flex items-center gap-2.5">
+                          <CastAvatar
+                            characterId={
+                              ARM_ROSTER.some((w) => w.id === preferredChar) ? preferredChar : 'jeo'
+                            }
+                            equippedSkins={equippedSkins}
+                            className="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-[0_3px_0_rgba(0,0,0,0.45)]"
+                          />
+                          <div>
+                            <h3 className="font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_0_#2B1B12] leading-tight">
+                              Arm Wrestling 1v1
+                            </h3>
+                            <p className="text-[10.5px] font-bold text-[#FDE68A] mt-0.5">
+                              Live Table Slam · 2 Players (or vs AI Boss)
+                            </p>
+                          </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-lg bg-[#FFF9EE]/95 border border-[#2B1B12] text-[10px] font-extrabold text-[#2B1B12] shrink-0">
-                          {MODE_LABELS[mode].shortTag}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-2.5 py-1 rounded-xl bg-[#2B1B12] text-[#FDE047] font-display text-sm font-bold border border-[#FDE68A]/50">
+                            VS
+                          </span>
+                          <CastAvatar
+                            characterId={preferredChar === 'jeo' ? 'anthony' : 'jeo'}
+                            className="w-12 h-12 sm:w-14 sm:h-14 drop-shadow-[0_3px_0_rgba(0,0,0,0.45)] hidden sm:block"
+                          />
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="relative w-full h-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#2B1B12] bg-[#2B1B12]">
+                        <img
+                          src={MODE_LABELS[mode].preview}
+                          alt={MODE_LABELS[mode].title}
+                          className="w-full h-full object-cover"
+                          draggable={false}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#221710]/80 via-[#221710]/20 to-transparent" />
+                        <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_0_#2B1B12] leading-none truncate">
+                              {MODE_LABELS[mode].title}
+                            </h3>
+                            <p className="text-[10.5px] font-bold text-[#FDE68A] drop-shadow truncate mt-0.5">
+                              {MODE_LABELS[mode].desc}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-lg bg-[#FFF9EE]/95 border border-[#2B1B12] text-[10px] font-extrabold text-[#2B1B12] shrink-0">
+                            {MODE_LABELS[mode].shortTag}
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Room Settings Row */}
                     <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_auto_1fr] gap-2 items-end">
@@ -1128,12 +1464,26 @@ export function MultiplayerHubModal({
 
                       <div>
                         <div className="flex justify-between text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E] mb-1">
-                          <span>{mode === 'pasa_picha' || mode === 'dowee_donut' ? 'Team Cap' : 'Max Players'}</span>
+                          <span>
+                            {mode === 'arm_wrestling'
+                              ? 'Match Format'
+                              : mode === 'pasa_picha' || mode === 'dowee_donut'
+                                ? 'Team Cap'
+                                : 'Max Players'}
+                          </span>
                           <span className="text-[#D92654] tabular-nums">
-                            {mode === 'pasa_picha' || mode === 'dowee_donut' ? '3v3 (6)' : maxPlayers}
+                            {mode === 'arm_wrestling'
+                              ? '1v1 (2)'
+                              : mode === 'pasa_picha' || mode === 'dowee_donut'
+                                ? '3v3 (6)'
+                                : maxPlayers}
                           </span>
                         </div>
-                        {mode === 'pasa_picha' || mode === 'dowee_donut' ? (
+                        {mode === 'arm_wrestling' ? (
+                          <div className="h-[38px] px-3 rounded-xl bg-[#FEF3C7] border-2 border-[#B45309] text-[#92400E] font-display text-xs font-bold flex items-center justify-center">
+                            1v1 (2 Players Max)
+                          </div>
+                        ) : mode === 'pasa_picha' || mode === 'dowee_donut' ? (
                           <div className="h-[38px] px-3 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] text-[#92400E] font-display text-xs font-bold flex items-center justify-center">
                             Max 6 Players
                           </div>
@@ -1152,36 +1502,63 @@ export function MultiplayerHubModal({
                       </div>
                     </div>
 
-                    {/* Timer + Tag AI Fill Controls */}
-                    {mode !== 'tambay' && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E]">
-                          Timer
-                        </span>
-                        {(mode === 'pasa_picha'
-                          ? [120, 180]
-                          : mode === 'dowee_donut'
-                            ? [300, 480]
-                            : [300, 600]
-                        ).map((sec) => (
-                          <button
-                            key={sec}
-                            type="button"
-                            onClick={() => setDurationSec(sec)}
-                            className={`px-3.5 py-1 rounded-xl border-2 font-display text-xs font-bold cursor-pointer ${durationSec === sec
-                              ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
-                              : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
-                              }`}
-                          >
-                            {sec / 60} min
-                          </button>
-                        ))}
+                    {/* Timer + Tag Rules Controls */}
+                    {mode !== 'tambay' && mode !== 'arm_wrestling' && (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E]">
+                            Timer
+                          </span>
+                          {(mode === 'pasa_picha'
+                            ? [120, 180]
+                            : mode === 'dowee_donut'
+                              ? [300, 480]
+                              : mode === 'tag'
+                                ? [60, 120, 180, 300]
+                                : [300, 600]
+                          ).map((sec) => (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => setDurationSec(sec)}
+                              className={`px-3 py-1 rounded-xl border-2 font-display text-xs font-bold cursor-pointer ${durationSec === sec
+                                ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
+                                : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                                }`}
+                            >
+                              {sec / 60} min
+                            </button>
+                          ))}
+
+                          {mode === 'tag' && (
+                            <div className="flex items-center gap-1.5 ml-auto">
+                              {(
+                                [
+                                  { id: 'rescue', label: 'Rescue (3 Heroes)' },
+                                  { id: 'no_save', label: 'No-Save' },
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => setTagMode(opt.id)}
+                                  className={`px-2.5 py-1 rounded-xl border-2 font-display text-[11px] font-bold cursor-pointer ${tagMode === opt.id
+                                    ? 'bg-[#2563EB] text-white border-[#2B1B12]'
+                                    : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                                    }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
 
                         {mode === 'tag' && (
-                          <div className="flex-1 min-w-[200px] grid grid-cols-2 gap-2.5 pl-1">
+                          <div className="grid grid-cols-2 gap-3 px-1">
                             <div>
                               <div className="flex justify-between text-[10px] font-extrabold text-[#1E3A8A]">
-                                <span>Cast</span>
+                                <span>Total Cast</span>
                                 <span className="tabular-nums">{tagTargetPlayers}/18</span>
                               </div>
                               <input
@@ -1195,7 +1572,7 @@ export function MultiplayerHubModal({
                             </div>
                             <div>
                               <div className="flex justify-between text-[10px] font-extrabold text-[#991B1B]">
-                                <span>Taya</span>
+                                <span>Taya Count</span>
                                 <span className="tabular-nums">{tagChaserCount}</span>
                               </div>
                               <input
@@ -1223,6 +1600,45 @@ export function MultiplayerHubModal({
                           <span className="font-extrabold">Gehlee</span>, and <span className="font-extrabold">Jeo</span>.
                           Unassigned housemates are controlled by AI so the entire PBB House cast plays!
                         </p>
+                      </div>
+                    ) : mode === 'arm_wrestling' ? (
+                      <div className="pt-0.5">
+                        <div className="flex items-center justify-between text-[11px] font-extrabold text-[#5A3F2D] mb-1.5 px-0.5">
+                          <span className="uppercase tracking-wider">Pick Your Fighter</span>
+                          <span style={{ color: MODE_LABELS[mode].accent }}>
+                            {ARM_ROSTER.find((w) => w.id === preferredChar)?.name ?? 'Jeo'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 place-items-center py-1">
+                          {ARM_ROSTER.map((w) => {
+                            const selected = preferredChar === w.id;
+                            return (
+                              <button
+                                key={w.id}
+                                type="button"
+                                onClick={() => setPreferredChar(w.id)}
+                                title={w.name}
+                                className={`w-10 h-10 sm:w-11 sm:h-11 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                                  ? 'scale-110'
+                                  : 'hover:scale-105 opacity-90 hover:opacity-100'
+                                  }`}
+                                style={
+                                  selected
+                                    ? {
+                                      boxShadow: `0 0 0 3px #FFF9EE, 0 0 0 6px ${MODE_LABELS[mode].accent}, 0 4px 10px rgba(43,27,18,0.28)`,
+                                    }
+                                    : undefined
+                                }
+                              >
+                                <CastAvatar
+                                  characterId={w.id}
+                                  equippedSkins={equippedSkins}
+                                  className="w-full h-full"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     ) : (
                       <div className="pt-0.5">
@@ -1276,10 +1692,18 @@ export function MultiplayerHubModal({
                           isPrivate,
                           durationSec,
                           maxPlayers:
-                            mode === 'pasa_picha' || mode === 'dowee_donut' ? 6 : maxPlayers,
+                            mode === 'arm_wrestling'
+                              ? 2
+                              : mode === 'pasa_picha' || mode === 'dowee_donut'
+                                ? 6
+                                : maxPlayers,
                           tagTargetPlayers: mode === 'tag' ? tagTargetPlayers : undefined,
                           tagChaserCount: mode === 'tag' ? tagChaserCount : undefined,
-                          characterId: preferredChar,
+                          tagMode: mode === 'tag' ? tagMode : undefined,
+                          characterId:
+                            mode === 'arm_wrestling' && !ARM_ROSTER.some((w) => w.id === preferredChar)
+                              ? 'jeo'
+                              : preferredChar,
                           transport: 'online',
                         })
                       }
@@ -1416,8 +1840,14 @@ export function MultiplayerHubModal({
 
         {/* Inspect Other Player Card Modal */}
         {inspectedProfile && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55">
-            <div className="max-w-sm w-full rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12] p-5 text-center relative animate-pop-in">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55"
+            onClick={() => setInspectedProfile(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-sm w-full max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12] p-4 sm:p-5 text-center relative animate-pop-in"
+            >
               <button
                 type="button"
                 onClick={() => setInspectedProfile(null)}

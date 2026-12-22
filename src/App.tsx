@@ -1,5 +1,7 @@
 import type { User } from 'firebase/auth';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BagModal } from './components/BagModal';
+import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { GameHud } from './components/GameHud';
 import {
   enterFullscreenLandscape,
@@ -11,10 +13,12 @@ import {
   MobileFullscreenGate,
   NamePromptModal,
   ShopModal,
+  type CrateRewardOutcome,
   type InfoModalSection,
   type ShopCharacterTab,
   type TouchControlsMode,
 } from './components/IntroScreens';
+import { type SagaStageId } from './components/HousemateSagaGame';
 import { HOUSE_ANNOUNCEMENT_MAILS, MailModal, type HouseMailItem } from './components/MailModal';
 import { MenuOverlay, type MenuView } from './components/MenuOverlay';
 import { MiniGameOverlay } from './components/MiniGameOverlay';
@@ -41,11 +45,25 @@ const LeaderboardModal = lazy(() =>
 const SingleMiniGameModal = lazy(() =>
   import('./components/SingleMiniGameModal').then((m) => ({ default: m.SingleMiniGameModal })),
 );
+const ArmWrestlingGame = lazy(() =>
+  import('./components/ArmWrestlingGame').then((m) => ({ default: m.ArmWrestlingGame })),
+);
+const HousemateSagaGame = lazy(() =>
+  import('./components/HousemateSagaGame').then((m) => ({ default: m.HousemateSagaGame })),
+);
+const JigsawPuzzleGame = lazy(() =>
+  import('./components/JigsawPuzzleGame').then((m) => ({ default: m.JigsawPuzzleGame })),
+);
+const ShipVotingModal = lazy(() =>
+  import('./components/ShipVotingModal').then((m) => ({ default: m.ShipVotingModal })),
+);
+import type { CustomJigsawUpload, JigsawPuzzleResult } from './components/JigsawPuzzleGame';
 import {
   ACHIEVEMENT_TRACKS,
   DIFFICULTIES,
   getTrackStatValue,
   HOUSEMATE_PROFILES,
+  NPC_PROFILES,
   PROFILE_STORAGE_KEY,
   SHOP_SKINS,
   SKINS_STORAGE_KEY,
@@ -53,7 +71,21 @@ import {
   STORAGE_KEY,
 } from './game/config';
 import {
+  applyRosterToProfiles,
+  emptyHousemateRoster,
+  equipShopHousemateInRoster,
+  HOUSEMATE_ROSTER_STORAGE_KEY,
+  loadHousemateRoster,
+  mergeHousemateRoster,
+  sanitizeHousemateRoster,
+  saveHousemateRoster,
+  unequipShopHousemateInRoster,
+  type HousemateRosterState,
+  type ShopHousemateDef,
+} from './game/newHousemates';
+import {
   createDefaultCustomConfig,
+  CUSTOM_CHARS_STORAGE_KEY,
   getNextCustomSlotCost,
   isCustomCharacterId,
   loadCustomCharacterInventory,
@@ -61,6 +93,16 @@ import {
   type CustomCharacterConfig,
   type CustomCharacterInventory,
 } from './game/customCharacter';
+import {
+  claimDailyQuest,
+  DAILY_QUESTS_STORAGE_KEY,
+  getDailyQuestClaimableCount,
+  loadDailyQuestsState,
+  recordDailyQuestProgress,
+  saveDailyQuestsState,
+  type DailyQuestId,
+  type DailyQuestsState,
+} from './game/dailyQuests';
 import { GameEngine } from './game/engine';
 import { GAMEPAD_BINDINGS_CHANGED_EVENT, GamepadManager } from './game/gamepad';
 import {
@@ -73,7 +115,39 @@ import {
   LocalTagRunner,
   type LocalTagStartOptions,
 } from './game/localTagRunner';
-import { MultiplayerClient } from './game/multiplayerClient';
+import { getMultiplayerServerUrl, MultiplayerClient } from './game/multiplayerClient';
+import {
+  BAG_ITEMS_STORAGE_KEY,
+  emptyBagInventory,
+  EQUIP_MOP_STORAGE_KEY,
+  EQUIP_SHIELD_STORAGE_KEY,
+  EQUIP_SPEED_SODA_STORAGE_KEY,
+  loadBagInventory,
+  loadEquipMopForHug,
+  loadEquipShieldForHug,
+  loadEquipSpeedSodaForTag,
+  loadEquipSummonSheaForHug,
+  mergeBagInventory,
+  sanitizeBagInventory,
+  saveBagInventory,
+  saveEquipMopForHug,
+  saveEquipShieldForHug,
+  saveEquipSpeedSodaForTag,
+  saveEquipSummonSheaForHug,
+  type BagInventory,
+  type HouseShopItem,
+} from './game/bagItems';
+import {
+  emptySagaBoosters,
+  loadSagaBoosters,
+  mergeSagaBoosters,
+  SAGA_BOOSTERS_STORAGE_KEY,
+  sanitizeSagaBoosters,
+  saveSagaBoosters,
+  type SagaBoosterId,
+  type SagaBoosterInventory,
+  type SagaBoosterShopItem,
+} from './game/sagaBoosters';
 import type {
   InteractiveSpotPrompt,
   MultiplayerMatchResult,
@@ -86,35 +160,43 @@ import {
   getStarsForActivityResult,
   getStarsForHugRound,
   loadRankState,
+  RANK_STORAGE_KEY,
   saveRankState,
   type RankState,
 } from './game/rank';
-import { sound } from './game/sound';
+import { sound, type BgmTrack } from './game/sound';
 import type {
   AchievementTier,
   BestRecordsMap,
   CareerStats,
   DifficultyId,
+  EmoteKind,
   GameResult,
   HousemateSkin,
   HudSnapshot,
+  HugPlayerRole,
   PlayerProfile,
   RoundStatsSummary,
   SkinInventory,
 } from './game/types';
 import {
   claimBroadcastMailReward,
-  ensureCloudPlayerProfile,
+  ensureCloudAccountSync,
   fetchClaimedMailIds,
   fetchCloudPlayerProfile,
   fetchMailBroadcasts,
+  invalidateLeaderboardCache,
   recordMatchStatsToFirestore,
+  saveCloudUserSave,
   signInWithGooglePopup,
   signOutFirebase,
+  subscribeCloudPlayerProfile,
+  subscribeCloudUserSave,
   subscribeInboxMails,
   subscribeToAuth,
   updateCloudPlayerProfile,
   type CloudPlayerProfile,
+  type CloudUserSave,
 } from './lib/firebase';
 
 function emptyRecords(): BestRecordsMap {
@@ -138,6 +220,8 @@ function emptyStats(): CareerStats {
     tagGamesPlayed: 0,
     tagWins: 0,
     tagTagsMade: 0,
+    tagRescues: 0,
+    tagNoSaveWins: 0,
     pasaPichaPlayed: 0,
     pasaPichaWins: 0,
     pasaPichaDeliveries: 0,
@@ -146,6 +230,21 @@ function emptyStats(): CareerStats {
     donutWins: 0,
     donutCaptures: 0,
     donutKings: 0,
+    jeoDefenderPlayed: 0,
+    jeoDefenderWins: 0,
+    jeoDefenderBonks: 0,
+    jeoDefenderSaved: 0,
+    armWrestlingPlayed: 0,
+    armWrestlingWins: 0,
+    armWrestlingBossWins: 0,
+    armWrestlingBestCombo: 0,
+    sagaPlayed: 0,
+    sagaWins: 0,
+    sagaBestScore: 0,
+    sagaStarsEarned: 0,
+    roletaSpins: 0,
+    roletaGrandPrizes: 0,
+    shipVotesCast: 0,
     mpMatchesPlayed: 0,
     mpWins: 0,
     totalStarsEarned: 0,
@@ -174,6 +273,8 @@ function loadCareerStats(): CareerStats {
       tagGamesPlayed: nonNegInt(parsed.tagGamesPlayed),
       tagWins: nonNegInt(parsed.tagWins),
       tagTagsMade: nonNegInt(parsed.tagTagsMade),
+      tagRescues: nonNegInt(parsed.tagRescues),
+      tagNoSaveWins: nonNegInt(parsed.tagNoSaveWins),
       pasaPichaPlayed: nonNegInt(parsed.pasaPichaPlayed),
       pasaPichaWins: nonNegInt(parsed.pasaPichaWins),
       pasaPichaDeliveries: nonNegInt(parsed.pasaPichaDeliveries),
@@ -182,6 +283,21 @@ function loadCareerStats(): CareerStats {
       donutWins: nonNegInt(parsed.donutWins),
       donutCaptures: nonNegInt(parsed.donutCaptures),
       donutKings: nonNegInt(parsed.donutKings),
+      jeoDefenderPlayed: nonNegInt(parsed.jeoDefenderPlayed),
+      jeoDefenderWins: nonNegInt(parsed.jeoDefenderWins),
+      jeoDefenderBonks: nonNegInt(parsed.jeoDefenderBonks),
+      jeoDefenderSaved: nonNegInt(parsed.jeoDefenderSaved),
+      armWrestlingPlayed: nonNegInt(parsed.armWrestlingPlayed),
+      armWrestlingWins: nonNegInt(parsed.armWrestlingWins),
+      armWrestlingBossWins: nonNegInt(parsed.armWrestlingBossWins),
+      armWrestlingBestCombo: nonNegInt(parsed.armWrestlingBestCombo),
+      sagaPlayed: nonNegInt(parsed.sagaPlayed),
+      sagaWins: nonNegInt(parsed.sagaWins),
+      sagaBestScore: nonNegInt(parsed.sagaBestScore),
+      sagaStarsEarned: nonNegInt(parsed.sagaStarsEarned),
+      roletaSpins: nonNegInt(parsed.roletaSpins),
+      roletaGrandPrizes: nonNegInt(parsed.roletaGrandPrizes),
+      shipVotesCast: nonNegInt(parsed.shipVotesCast),
       mpMatchesPlayed: nonNegInt(parsed.mpMatchesPlayed),
       mpWins: nonNegInt(parsed.mpWins),
       totalStarsEarned: nonNegInt(parsed.totalStarsEarned),
@@ -302,13 +418,14 @@ function initialHud(difficulty: DifficultyId): HudSnapshot {
     currentRoom: 'Living Area',
     roundCoins: 0,
     jeoHits: 0,
+    kuyaEvent: null,
+    activeEmote: null,
   };
 }
 
 const TOUCH_MODE_STORAGE_KEY = 'hah-touch-controls-mode';
 const FAV_CHAR_STORAGE_KEY = 'hah-fav-char-v1';
-const MULTIPLAYER_MAINTENANCE_MESSAGE =
-  'Ang multiplayer mode ay pansamantalang naka-lock habang ino-optimize ng dev team. Balik soon — enjoy Single Player in the meantime!';
+const MULTIPLAYER_MAINTENANCE_MESSAGE: string | null = null;
 
 function loadFavoriteCharacter(): string {
   try {
@@ -379,6 +496,146 @@ function saveClaimedMailRewardIds(ids: string[]) {
   }
 }
 
+const SESSION_MODE_STORAGE_KEY = 'hah-session-mode-v1';
+type SessionMode = 'guest' | 'google' | '';
+
+function loadSessionMode(): SessionMode {
+  try {
+    const raw = window.localStorage.getItem(SESSION_MODE_STORAGE_KEY);
+    if (raw === 'guest' || raw === 'google') return raw;
+    // Legacy local player who played before login gate existed -> treat as guest so data merges to Google
+    const legacyProfile = loadPlayerProfile();
+    if (legacyProfile.name) return 'guest';
+  } catch {
+    // ignore storage errors
+  }
+  return '';
+}
+
+function saveSessionMode(mode: SessionMode) {
+  try {
+    if (!mode) {
+      window.localStorage.removeItem(SESSION_MODE_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(SESSION_MODE_STORAGE_KEY, mode);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearAllPlayerLocalStorage() {
+  const keys = [
+    PROFILE_STORAGE_KEY,
+    STATS_STORAGE_KEY,
+    STORAGE_KEY,
+    SKINS_STORAGE_KEY,
+    CUSTOM_CHARS_STORAGE_KEY,
+    RANK_STORAGE_KEY,
+    FAV_CHAR_STORAGE_KEY,
+    MAIL_READ_STORAGE_KEY,
+    MAIL_REWARD_CLAIMED_KEY,
+    DAILY_QUESTS_STORAGE_KEY,
+    SAGA_BOOSTERS_STORAGE_KEY,
+    BAG_ITEMS_STORAGE_KEY,
+    EQUIP_MOP_STORAGE_KEY,
+    EQUIP_SHIELD_STORAGE_KEY,
+    EQUIP_SPEED_SODA_STORAGE_KEY,
+    HOUSEMATE_ROSTER_STORAGE_KEY,
+    SESSION_MODE_STORAGE_KEY,
+  ];
+  try {
+    for (const k of keys) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function mergeCareerStats(base: CareerStats, incoming?: Partial<CareerStats> | null): CareerStats {
+  if (!incoming) return { ...base };
+  const mergedBadges = Array.from(
+    new Set([
+      ...(base.claimedBadgeIds ?? []),
+      ...(Array.isArray(incoming.claimedBadgeIds)
+        ? incoming.claimedBadgeIds.filter((id): id is string => typeof id === 'string')
+        : []),
+    ]),
+  );
+  return {
+    totalHugs: Math.max(base.totalHugs, nonNegInt(incoming.totalHugs)),
+    gehleeHugs: Math.max(base.gehleeHugs, nonNegInt(incoming.gehleeHugs)),
+    gamesPlayed: Math.max(base.gamesPlayed, nonNegInt(incoming.gamesPlayed)),
+    gamesWon: Math.max(base.gamesWon, nonNegInt(incoming.gamesWon)),
+    dodgerWins: Math.max(base.dodgerWins, nonNegInt(incoming.dodgerWins)),
+    threeStarWins: Math.max(base.threeStarWins, nonNegInt(incoming.threeStarWins)),
+    comboHugs: Math.max(base.comboHugs, nonNegInt(incoming.comboHugs)),
+    powerupsCollected: Math.max(base.powerupsCollected, nonNegInt(incoming.powerupsCollected)),
+    tagGamesPlayed: Math.max(base.tagGamesPlayed, nonNegInt(incoming.tagGamesPlayed)),
+    tagWins: Math.max(base.tagWins, nonNegInt(incoming.tagWins)),
+    tagTagsMade: Math.max(base.tagTagsMade, nonNegInt(incoming.tagTagsMade)),
+    tagRescues: Math.max(base.tagRescues, nonNegInt(incoming.tagRescues)),
+    tagNoSaveWins: Math.max(base.tagNoSaveWins, nonNegInt(incoming.tagNoSaveWins)),
+    pasaPichaPlayed: Math.max(base.pasaPichaPlayed, nonNegInt(incoming.pasaPichaPlayed)),
+    pasaPichaWins: Math.max(base.pasaPichaWins, nonNegInt(incoming.pasaPichaWins)),
+    pasaPichaDeliveries: Math.max(base.pasaPichaDeliveries, nonNegInt(incoming.pasaPichaDeliveries)),
+    pasaPichaTags: Math.max(base.pasaPichaTags, nonNegInt(incoming.pasaPichaTags)),
+    donutPlayed: Math.max(base.donutPlayed, nonNegInt(incoming.donutPlayed)),
+    donutWins: Math.max(base.donutWins, nonNegInt(incoming.donutWins)),
+    donutCaptures: Math.max(base.donutCaptures, nonNegInt(incoming.donutCaptures)),
+    donutKings: Math.max(base.donutKings, nonNegInt(incoming.donutKings)),
+    jeoDefenderPlayed: Math.max(base.jeoDefenderPlayed, nonNegInt(incoming.jeoDefenderPlayed)),
+    jeoDefenderWins: Math.max(base.jeoDefenderWins, nonNegInt(incoming.jeoDefenderWins)),
+    jeoDefenderBonks: Math.max(base.jeoDefenderBonks, nonNegInt(incoming.jeoDefenderBonks)),
+    jeoDefenderSaved: Math.max(base.jeoDefenderSaved, nonNegInt(incoming.jeoDefenderSaved)),
+    armWrestlingPlayed: Math.max(base.armWrestlingPlayed, nonNegInt(incoming.armWrestlingPlayed)),
+    armWrestlingWins: Math.max(base.armWrestlingWins, nonNegInt(incoming.armWrestlingWins)),
+    armWrestlingBossWins: Math.max(base.armWrestlingBossWins, nonNegInt(incoming.armWrestlingBossWins)),
+    armWrestlingBestCombo: Math.max(base.armWrestlingBestCombo, nonNegInt(incoming.armWrestlingBestCombo)),
+    sagaPlayed: Math.max(base.sagaPlayed, nonNegInt(incoming.sagaPlayed)),
+    sagaWins: Math.max(base.sagaWins, nonNegInt(incoming.sagaWins)),
+    sagaBestScore: Math.max(base.sagaBestScore, nonNegInt(incoming.sagaBestScore)),
+    sagaStarsEarned: Math.max(base.sagaStarsEarned, nonNegInt(incoming.sagaStarsEarned)),
+    roletaSpins: Math.max(base.roletaSpins, nonNegInt(incoming.roletaSpins)),
+    roletaGrandPrizes: Math.max(base.roletaGrandPrizes, nonNegInt(incoming.roletaGrandPrizes)),
+    shipVotesCast: Math.max(base.shipVotesCast, nonNegInt(incoming.shipVotesCast)),
+    mpMatchesPlayed: Math.max(base.mpMatchesPlayed, nonNegInt(incoming.mpMatchesPlayed)),
+    mpWins: Math.max(base.mpWins, nonNegInt(incoming.mpWins)),
+    totalStarsEarned: Math.max(base.totalStarsEarned, nonNegInt(incoming.totalStarsEarned)),
+    claimedBadgeIds: mergedBadges,
+  };
+}
+
+function mergeBestRecords(
+  base: BestRecordsMap,
+  incoming?: Partial<BestRecordsMap> | null,
+): BestRecordsMap {
+  const out: BestRecordsMap = {
+    chill: { ...base.chill },
+    classic: { ...base.classic },
+    rush: { ...base.rush },
+  };
+  if (!incoming) return out;
+  for (const key of ['chill', 'classic', 'rush'] as DifficultyId[]) {
+    const inc = incoming[key];
+    if (!inc || typeof inc !== 'object') continue;
+    const prevSec = out[key].bestElapsedSec;
+    const incSec =
+      typeof inc.bestElapsedSec === 'number' && Number.isFinite(inc.bestElapsedSec)
+        ? inc.bestElapsedSec
+        : null;
+    out[key] = {
+      bestElapsedSec:
+        prevSec !== null && incSec !== null
+          ? Math.min(prevSec, incSec)
+          : (prevSec ?? incSec),
+      bestHugs: Math.max(out[key].bestHugs, nonNegInt(inc.bestHugs)),
+    };
+  }
+  return out;
+}
+
 function hasPlayedBefore(stats: CareerStats): boolean {
   return (
     stats.gamesPlayed > 0 ||
@@ -386,6 +643,8 @@ function hasPlayedBefore(stats: CareerStats): boolean {
     stats.tagGamesPlayed > 0 ||
     stats.pasaPichaPlayed > 0 ||
     stats.donutPlayed > 0 ||
+    stats.armWrestlingPlayed > 0 ||
+    stats.sagaPlayed > 0 ||
     stats.mpMatchesPlayed > 0
   );
 }
@@ -459,6 +718,7 @@ export function App() {
     () => loadCustomCharacterInventory().activeCustomId || 'ronnie',
   );
   const hugAvatarIdRef = useRef<string>(hugAvatarId);
+  const [hugRole, setHugRole] = useState<HugPlayerRole>('ronnie');
 
   const [isTouchClient] = useState<boolean>(() => detectTouchClient());
   const [mobileUnlocked, setMobileUnlocked] = useState<boolean>(() => !detectTouchClient());
@@ -485,8 +745,65 @@ export function App() {
     }
   });
   const [showShop, setShowShop] = useState<boolean>(false);
+  const [showBagModal, setShowBagModal] = useState<boolean>(false);
   const [shopInitialTab, setShopInitialTab] = useState<ShopCharacterTab>('all');
   const [showMail, setShowMail] = useState<boolean>(false);
+  const [showDailyQuests, setShowDailyQuests] = useState<boolean>(false);
+  const [dailyQuests, setDailyQuests] = useState<DailyQuestsState>(() => loadDailyQuestsState());
+  const [showArmWrestling, setShowArmWrestling] = useState<boolean>(false);
+  const [armPlayerId, setArmPlayerId] = useState<string>('jeo');
+  const [armOpponentId, setArmOpponentId] = useState<string>('eugene');
+  const [showHousemateSaga, setShowHousemateSaga] = useState<boolean>(false);
+  const [sagaStageId, setSagaStageId] = useState<SagaStageId>('moves');
+  const [sagaBoosters, setSagaBoosters] = useState<SagaBoosterInventory>(() => loadSagaBoosters());
+  const sagaBoostersRef = useRef<SagaBoosterInventory>(sagaBoosters);
+  sagaBoostersRef.current = sagaBoosters;
+  const [bagItems, setBagItems] = useState<BagInventory>(() => loadBagInventory());
+  const bagItemsRef = useRef<BagInventory>(bagItems);
+  bagItemsRef.current = bagItems;
+  const [housemateRoster, setHousemateRoster] = useState<HousemateRosterState>(() =>
+    loadHousemateRoster(),
+  );
+  const housemateRosterRef = useRef<HousemateRosterState>(housemateRoster);
+  housemateRosterRef.current = housemateRoster;
+  const [equipMopForHug, setEquipMopForHug] = useState<boolean>(() => {
+    const inv = loadBagInventory();
+    return inv.mop > 0 && loadEquipMopForHug();
+  });
+  const equipMopForHugRef = useRef<boolean>(equipMopForHug);
+  equipMopForHugRef.current = equipMopForHug;
+  const [equipShieldForHug, setEquipShieldForHug] = useState<boolean>(() => {
+    const inv = loadBagInventory();
+    // Strict 1-item-per-game rule for Hug a Housemate: Mop takes precedence if both were saved
+    if (inv.mop > 0 && loadEquipMopForHug()) return false;
+    return inv.shield_charm > 0 && loadEquipShieldForHug();
+  });
+  const equipShieldForHugRef = useRef<boolean>(equipShieldForHug);
+  equipShieldForHugRef.current = equipShieldForHug;
+  const [equipSummonSheaForHug, setEquipSummonSheaForHug] = useState<boolean>(() => {
+    const inv = loadBagInventory();
+    if (inv.mop > 0 && loadEquipMopForHug()) return false;
+    if (inv.shield_charm > 0 && loadEquipShieldForHug()) return false;
+    return inv.summon_shea > 0 && loadEquipSummonSheaForHug();
+  });
+  const equipSummonSheaForHugRef = useRef<boolean>(equipSummonSheaForHug);
+  equipSummonSheaForHugRef.current = equipSummonSheaForHug;
+  const [equipSpeedSodaForTag, setEquipSpeedSodaForTag] = useState<boolean>(() => {
+    const inv = loadBagInventory();
+    return inv.speed_soda > 0 && loadEquipSpeedSodaForTag();
+  });
+  const equipSpeedSodaForTagRef = useRef<boolean>(equipSpeedSodaForTag);
+  equipSpeedSodaForTagRef.current = equipSpeedSodaForTag;
+  const [tagSpeedSodaReady, setTagSpeedSodaReady] = useState<boolean>(false);
+  const tagSpeedSodaReadyRef = useRef<boolean>(false);
+  tagSpeedSodaReadyRef.current = tagSpeedSodaReady;
+  const [jigsawModal, setJigsawModal] = useState<{
+    open: boolean;
+    forceNewRandom: boolean;
+    customPhoto: CustomJigsawUpload | null;
+  }>({ open: false, forceNewRandom: false, customPhoto: null });
+  const lastMpTagSodaMatchKeyRef = useRef<string>('');
+  const [showShipVoting, setShowShipVoting] = useState<boolean>(false);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [readMailIds, setReadMailIds] = useState<string[]>(() => loadReadMailIds());
   const [claimedMailRewardIds, setClaimedMailRewardIds] = useState<string[]>(() => loadClaimedMailRewardIds());
@@ -527,7 +844,19 @@ export function App() {
   });
   const [authLoading, setAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
+  const [wasSignedOut, setWasSignedOut] = useState<boolean>(false);
   const [cloudProfile, setCloudProfile] = useState<CloudPlayerProfile | null>(null);
+  const hydratingCloudRef = useRef<boolean>(false);
+  const lastSavedCloudHashRef = useRef<string>('');
+  const favoriteCharacterRef = useRef<string>(favoriteCharacter);
+  favoriteCharacterRef.current = favoriteCharacter;
+  const dailyQuestsRef = useRef<DailyQuestsState>(dailyQuests);
+  dailyQuestsRef.current = dailyQuests;
+  const readMailIdsRef = useRef<string[]>(readMailIds);
+  readMailIdsRef.current = readMailIds;
+  const claimedMailRewardIdsRef = useRef<string[]>(claimedMailRewardIds);
+  claimedMailRewardIdsRef.current = claimedMailRewardIds;
 
   const [showMultiplayer, setShowMultiplayer] = useState<boolean>(false);
   const [mpConnected, setMpConnected] = useState<boolean>(false);
@@ -542,10 +871,145 @@ export function App() {
   const [mpErrorToast, setMpErrorToast] = useState<string | null>(null);
   const mpToastTimerRef = useRef<number | null>(null);
   const inMultiplayerMatchRef = useRef<boolean>(false);
+  const lastShopBuyAtRef = useRef<number>(0);
+  const localCoinMutationUntilRef = useRef<number>(0);
+  const coinSyncTimerRef = useRef<number | null>(null);
+  const coinSyncInFlightRef = useRef<boolean>(false);
+  const coinSyncDirtyRef = useRef<boolean>(false);
+  const coinSyncIncludeSkinsRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    sound.startBgm();
+  const scheduleCloudCoinsSync = useCallback((includeEquippedSkins = false) => {
+    // Protect local coins from stale Firestore onSnapshot bounce-backs while syncing
+    localCoinMutationUntilRef.current = Date.now() + 6000;
+    if (includeEquippedSkins) {
+      coinSyncIncludeSkinsRef.current = true;
+    }
+    const uid = mpUserRef.current?.uid;
+    if (!uid) return;
+
+    const flush = () => {
+      coinSyncTimerRef.current = null;
+      const activeUid = mpUserRef.current?.uid;
+      if (!activeUid) return;
+      if (coinSyncInFlightRef.current) {
+        coinSyncDirtyRef.current = true;
+        return;
+      }
+      coinSyncInFlightRef.current = true;
+      coinSyncDirtyRef.current = false;
+      const sendSkins = coinSyncIncludeSkinsRef.current;
+      coinSyncIncludeSkinsRef.current = false;
+      const patch: { coins: number; equippedSkins?: Record<string, string> } = {
+        coins: Math.max(0, Math.floor(playerProfileRef.current.coins)),
+      };
+      if (sendSkins) {
+        patch.equippedSkins = skinInventoryRef.current.equippedByHousemate;
+      }
+      void updateCloudPlayerProfile(activeUid, patch)
+        .then((prof) => {
+          setCloudProfile(prof);
+        })
+        .catch(() => { })
+        .finally(() => {
+          coinSyncInFlightRef.current = false;
+          if (coinSyncDirtyRef.current) {
+            localCoinMutationUntilRef.current = Date.now() + 6000;
+            flush();
+          } else {
+            // Keep brief settle window after commit so out-of-order snapshots cannot revert coins
+            localCoinMutationUntilRef.current = Date.now() + 2500;
+          }
+        });
+    };
+
+    if (coinSyncInFlightRef.current) {
+      coinSyncDirtyRef.current = true;
+      return;
+    }
+    if (coinSyncTimerRef.current !== null) {
+      window.clearTimeout(coinSyncTimerRef.current);
+    }
+    coinSyncTimerRef.current = window.setTimeout(flush, 260);
   }, []);
+
+  // Immediate flush for critical claim actions (badges, daily quests, mail rewards)
+  // so switching devices right after claiming can NEVER allow re-claiming.
+  const flushCloudUserSaveNow = useCallback((override?: Partial<CloudUserSave>) => {
+    const uid = mpUserRef.current?.uid;
+    if (!uid || hydratingCloudRef.current) return;
+    const payload: CloudUserSave = {
+      ownedSkinIds: skinInventoryRef.current.ownedSkinIds,
+      equippedSkins: skinInventoryRef.current.equippedByHousemate,
+      careerStats: careerStatsRef.current,
+      bestRecords: bestRecordsRef.current,
+      rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+      favoriteCharacter: favoriteCharacterRef.current,
+      claimedMailIds: claimedMailRewardIdsRef.current,
+      readMailIds: readMailIdsRef.current,
+      dailyQuests: dailyQuestsRef.current,
+      sagaBoosters: sagaBoostersRef.current,
+      bagItems: bagItemsRef.current,
+      housemateRoster: housemateRosterRef.current,
+      ...override,
+    };
+    const nextHash = JSON.stringify(payload);
+    if (nextHash === lastSavedCloudHashRef.current) return;
+    lastSavedCloudHashRef.current = nextHash;
+    void saveCloudUserSave(uid, payload).catch(() => {
+      if (lastSavedCloudHashRef.current === nextHash) {
+        lastSavedCloudHashRef.current = '';
+      }
+    });
+  }, []);
+
+  // Debounced cross-device cloud save of private player progress (/users/{uid})
+  useEffect(() => {
+    const uid = mpUser?.uid;
+    if (!uid || !authInitialized || hydratingCloudRef.current) return;
+    const payload: CloudUserSave = {
+      ownedSkinIds: skinInventory.ownedSkinIds,
+      equippedSkins: skinInventory.equippedByHousemate,
+      careerStats,
+      bestRecords,
+      rankStars: Math.max(rankState.stars, careerStats.totalStarsEarned),
+      favoriteCharacter,
+      claimedMailIds: claimedMailRewardIds,
+      readMailIds,
+      dailyQuests,
+      sagaBoosters,
+      bagItems,
+      housemateRoster,
+    };
+    const nextHash = JSON.stringify(payload);
+    if (nextHash === lastSavedCloudHashRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (mpUserRef.current?.uid !== uid || hydratingCloudRef.current) return;
+      lastSavedCloudHashRef.current = nextHash;
+      void saveCloudUserSave(uid, payload).catch(() => {
+        // Allow retry on next state change if write failed
+        if (lastSavedCloudHashRef.current === nextHash) {
+          lastSavedCloudHashRef.current = '';
+        }
+      });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    mpUser?.uid,
+    authInitialized,
+    skinInventory,
+    careerStats,
+    bestRecords,
+    rankState.stars,
+    favoriteCharacter,
+    claimedMailRewardIds,
+    readMailIds,
+    dailyQuests,
+    sagaBoosters,
+    bagItems,
+    housemateRoster,
+  ]);
 
   useEffect(() => {
     sound.setBgmDucked(hud.phase === 'PAUSED');
@@ -643,10 +1107,19 @@ export function App() {
   }, []);
 
   const handleBuySkin = useCallback((skin: HousemateSkin) => {
+    const now = Date.now();
+    if (now - lastShopBuyAtRef.current < 340) return;
     const currentInv = skinInventoryRef.current;
     const ownedSet = new Set(currentInv.ownedSkinIds);
     const currentProfile = playerProfileRef.current;
-    if (ownedSet.has(skin.id) || currentProfile.coins < skin.price) return;
+    if (
+      skin.spinOnly ||
+      skin.rarity === 'limited' ||
+      ownedSet.has(skin.id) ||
+      currentProfile.coins < skin.price
+    )
+      return;
+    lastShopBuyAtRef.current = now;
 
     const nextProfile: PlayerProfile = {
       ...currentProfile,
@@ -664,16 +1137,350 @@ export function App() {
     skinInventoryRef.current = nextInv;
     setSkinInventory(nextInv);
     saveSkinInventory(nextInv);
-    if (mpUserRef.current) {
-      void updateCloudPlayerProfile(mpUserRef.current.uid, {
-        equippedSkins: nextInv.equippedByHousemate,
-        coins: nextProfile.coins,
-      })
-        .then((prof) => setCloudProfile(prof))
-        .catch(() => { });
+    scheduleCloudCoinsSync(true);
+    sound.playPickup();
+  }, [scheduleCloudCoinsSync]);
+
+  const handleBuySagaBooster = useCallback((item: SagaBoosterShopItem) => {
+    const now = Date.now();
+    if (now - lastShopBuyAtRef.current < 340) return;
+    const currentProfile = playerProfileRef.current;
+    const cur = sagaBoostersRef.current;
+    if (currentProfile.coins < item.price || (cur[item.id] ?? 0) >= 99) return;
+    lastShopBuyAtRef.current = now;
+
+    const nextProfile: PlayerProfile = {
+      ...currentProfile,
+      coins: Math.max(0, currentProfile.coins - item.price),
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+
+    const nextBoosters: SagaBoosterInventory = {
+      ...cur,
+      [item.id]: Math.min(99, (cur[item.id] ?? 0) + 1),
+    };
+    sagaBoostersRef.current = nextBoosters;
+    setSagaBoosters(nextBoosters);
+    saveSagaBoosters(nextBoosters);
+
+    scheduleCloudCoinsSync(false);
+    sound.playPickup();
+  }, [scheduleCloudCoinsSync]);
+
+  const handleConsumeSagaBooster = useCallback((id: SagaBoosterId) => {
+    const cur = sagaBoostersRef.current;
+    if ((cur[id] ?? 0) <= 0) return;
+    const nextBoosters: SagaBoosterInventory = {
+      ...cur,
+      [id]: Math.max(0, (cur[id] ?? 0) - 1),
+    };
+    sagaBoostersRef.current = nextBoosters;
+    setSagaBoosters(nextBoosters);
+    saveSagaBoosters(nextBoosters);
+  }, []);
+
+  const handleBuyBagItem = useCallback((item: HouseShopItem) => {
+    const now = Date.now();
+    if (now - lastShopBuyAtRef.current < 340) return;
+    const currentProfile = playerProfileRef.current;
+    const curBag = bagItemsRef.current;
+    if (currentProfile.coins < item.price || (curBag[item.id] ?? 0) >= 99) return;
+    lastShopBuyAtRef.current = now;
+
+    const nextProfile: PlayerProfile = {
+      ...currentProfile,
+      coins: Math.max(0, currentProfile.coins - item.price),
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+
+    const nextBag: BagInventory = {
+      ...curBag,
+      [item.id]: Math.min(99, (curBag[item.id] ?? 0) + 1),
+    };
+    bagItemsRef.current = nextBag;
+    setBagItems(nextBag);
+    saveBagInventory(nextBag);
+
+    scheduleCloudCoinsSync(false);
+    sound.playPickup();
+  }, [scheduleCloudCoinsSync]);
+
+  const handleToggleEquipMop = useCallback(() => {
+    if ((bagItemsRef.current.mop ?? 0) <= 0) {
+      equipMopForHugRef.current = false;
+      setEquipMopForHug(false);
+      saveEquipMopForHug(false);
+      return;
+    }
+    sound.playClick();
+    const next = !equipMopForHugRef.current;
+    equipMopForHugRef.current = next;
+    setEquipMopForHug(next);
+    saveEquipMopForHug(next);
+    // Strict 1-item-per-game rule for Hug a Housemate
+    if (next && equipShieldForHugRef.current) {
+      equipShieldForHugRef.current = false;
+      setEquipShieldForHug(false);
+      saveEquipShieldForHug(false);
+    }
+    if (next && equipSummonSheaForHugRef.current) {
+      equipSummonSheaForHugRef.current = false;
+      setEquipSummonSheaForHug(false);
+      saveEquipSummonSheaForHug(false);
+    }
+  }, []);
+
+  const handleToggleEquipShield = useCallback(() => {
+    if ((bagItemsRef.current.shield_charm ?? 0) <= 0) {
+      equipShieldForHugRef.current = false;
+      setEquipShieldForHug(false);
+      saveEquipShieldForHug(false);
+      return;
+    }
+    sound.playClick();
+    const next = !equipShieldForHugRef.current;
+    equipShieldForHugRef.current = next;
+    setEquipShieldForHug(next);
+    saveEquipShieldForHug(next);
+    // Strict 1-item-per-game rule for Hug a Housemate
+    if (next && equipMopForHugRef.current) {
+      equipMopForHugRef.current = false;
+      setEquipMopForHug(false);
+      saveEquipMopForHug(false);
+    }
+    if (next && equipSummonSheaForHugRef.current) {
+      equipSummonSheaForHugRef.current = false;
+      setEquipSummonSheaForHug(false);
+      saveEquipSummonSheaForHug(false);
+    }
+  }, []);
+
+  const handleToggleEquipSummonShea = useCallback(() => {
+    if ((bagItemsRef.current.summon_shea ?? 0) <= 0) {
+      equipSummonSheaForHugRef.current = false;
+      setEquipSummonSheaForHug(false);
+      saveEquipSummonSheaForHug(false);
+      return;
+    }
+    sound.playClick();
+    const next = !equipSummonSheaForHugRef.current;
+    equipSummonSheaForHugRef.current = next;
+    setEquipSummonSheaForHug(next);
+    saveEquipSummonSheaForHug(next);
+    // Strict 1-item-per-game rule for Hug a Housemate
+    if (next && equipMopForHugRef.current) {
+      equipMopForHugRef.current = false;
+      setEquipMopForHug(false);
+      saveEquipMopForHug(false);
+    }
+    if (next && equipShieldForHugRef.current) {
+      equipShieldForHugRef.current = false;
+      setEquipShieldForHug(false);
+      saveEquipShieldForHug(false);
+    }
+  }, []);
+
+  const handleToggleEquipSpeedSoda = useCallback(() => {
+    if ((bagItemsRef.current.speed_soda ?? 0) <= 0) {
+      equipSpeedSodaForTagRef.current = false;
+      setEquipSpeedSodaForTag(false);
+      saveEquipSpeedSodaForTag(false);
+      return;
+    }
+    sound.playClick();
+    const next = !equipSpeedSodaForTagRef.current;
+    equipSpeedSodaForTagRef.current = next;
+    setEquipSpeedSodaForTag(next);
+    saveEquipSpeedSodaForTag(next);
+  }, []);
+
+  const handleTriggerSpeedSoda = useCallback(() => {
+    if (!tagSpeedSodaReadyRef.current || (bagItemsRef.current.speed_soda ?? 0) <= 0) return;
+    let activated = false;
+    if (inSingleTagRef.current) {
+      activated = localTagRef.current?.activateSpeedSoda() ?? false;
+    } else if (inMultiplayerMatchRef.current && mpClientRef.current) {
+      mpClientRef.current.emitUseSpeedSoda();
+      sound.playPickup();
+      activated = true;
+    }
+    if (!activated) return;
+    tagSpeedSodaReadyRef.current = false;
+    setTagSpeedSodaReady(false);
+    const nextCount = Math.max(0, (bagItemsRef.current.speed_soda ?? 0) - 1);
+    const nextBag: BagInventory = { ...bagItemsRef.current, speed_soda: nextCount };
+    bagItemsRef.current = nextBag;
+    setBagItems(nextBag);
+    saveBagInventory(nextBag);
+    if (nextCount <= 0) {
+      equipSpeedSodaForTagRef.current = false;
+      setEquipSpeedSodaForTag(false);
+      saveEquipSpeedSodaForTag(false);
+    }
+  }, []);
+
+  const handleBuyHousemate = useCallback((hm: ShopHousemateDef) => {
+    const now = Date.now();
+    if (now - lastShopBuyAtRef.current < 340) return;
+    const currentProfile = playerProfileRef.current;
+    const curRoster = housemateRosterRef.current;
+    if (curRoster.ownedIds.includes(hm.id) || currentProfile.coins < hm.price) return;
+    lastShopBuyAtRef.current = now;
+
+    const nextProfile: PlayerProfile = {
+      ...currentProfile,
+      coins: Math.max(0, currentProfile.coins - hm.price),
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+
+    const nextRoster: HousemateRosterState = sanitizeHousemateRoster({
+      ownedIds: [...curRoster.ownedIds, hm.id],
+      replacements: { ...curRoster.replacements },
+    });
+    housemateRosterRef.current = nextRoster;
+    setHousemateRoster(nextRoster);
+    saveHousemateRoster(nextRoster);
+
+    scheduleCloudCoinsSync(false);
+    const uid = mpUserRef.current?.uid;
+    if (uid) {
+      void saveCloudUserSave(uid, { housemateRoster: nextRoster }).catch(() => { });
     }
     sound.playPickup();
+  }, [scheduleCloudCoinsSync]);
+
+  const handleEquipShopHousemate = useCallback((shopHousemateId: string, replaceDefaultId: string) => {
+    const nextRoster = equipShopHousemateInRoster(
+      housemateRosterRef.current,
+      shopHousemateId,
+      replaceDefaultId,
+    );
+    housemateRosterRef.current = nextRoster;
+    setHousemateRoster(nextRoster);
+    saveHousemateRoster(nextRoster);
+    engineRef.current?.syncHousemateRoster();
+    const uid = mpUserRef.current?.uid;
+    if (uid) {
+      void saveCloudUserSave(uid, { housemateRoster: nextRoster }).catch(() => { });
+    }
   }, []);
+
+  const handleUnequipShopHousemate = useCallback((shopHousemateId: string) => {
+    const nextRoster = unequipShopHousemateInRoster(
+      housemateRosterRef.current,
+      shopHousemateId,
+    );
+    housemateRosterRef.current = nextRoster;
+    setHousemateRoster(nextRoster);
+    saveHousemateRoster(nextRoster);
+    engineRef.current?.syncHousemateRoster();
+    if (hugAvatarIdRef.current === shopHousemateId) {
+      hugAvatarIdRef.current = 'ronnie';
+      setHugAvatarId('ronnie');
+    }
+    if (favoriteCharacterRef.current === shopHousemateId) {
+      favoriteCharacterRef.current = 'ronnie';
+      setFavoriteCharacter('ronnie');
+      saveFavoriteCharacter('ronnie');
+    }
+    const uid = mpUserRef.current?.uid;
+    if (uid) {
+      void saveCloudUserSave(uid, {
+        housemateRoster: nextRoster,
+        favoriteCharacter: favoriteCharacterRef.current,
+      }).catch(() => { });
+    }
+  }, []);
+
+  const handleOpenCrates = useCallback((cost: number, outcomes: CrateRewardOutcome[]) => {
+    if (outcomes.length === 0) return;
+    const currentProfile = playerProfileRef.current;
+    if (currentProfile.coins < cost) return;
+
+    const totalCoinsWon = outcomes.reduce((sum, o) => sum + Math.max(0, o.coinsWon), 0);
+    const nextCoins = Math.max(0, currentProfile.coins - cost + totalCoinsWon);
+    const nextProfile: PlayerProfile = {
+      ...currentProfile,
+      coins: nextCoins,
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+
+    let unlockedAnySkin = false;
+    let nextInv = skinInventoryRef.current;
+    const ownedSet = new Set(nextInv.ownedSkinIds);
+    for (const o of outcomes) {
+      if (o.skinUnlocked && !ownedSet.has(o.skinUnlocked.id)) {
+        ownedSet.add(o.skinUnlocked.id);
+        unlockedAnySkin = true;
+      }
+    }
+    if (unlockedAnySkin) {
+      nextInv = {
+        ownedSkinIds: Array.from(ownedSet),
+        equippedByHousemate: { ...nextInv.equippedByHousemate },
+      };
+      skinInventoryRef.current = nextInv;
+      setSkinInventory(nextInv);
+      saveSkinInventory(nextInv);
+    }
+
+    let grantedBag = false;
+    const nextBag: BagInventory = { ...bagItemsRef.current };
+    for (const o of outcomes) {
+      if (o.bagItemWon) {
+        nextBag[o.bagItemWon] = Math.min(99, (nextBag[o.bagItemWon] ?? 0) + 1);
+        grantedBag = true;
+      }
+    }
+    if (grantedBag) {
+      bagItemsRef.current = nextBag;
+      setBagItems(nextBag);
+      saveBagInventory(nextBag);
+    }
+
+    let grantedSaga = false;
+    const nextSaga: SagaBoosterInventory = { ...sagaBoostersRef.current };
+    for (const o of outcomes) {
+      if (o.sagaBoosterWon) {
+        nextSaga[o.sagaBoosterWon] = Math.min(99, (nextSaga[o.sagaBoosterWon] ?? 0) + 1);
+        grantedSaga = true;
+      }
+    }
+    if (grantedSaga) {
+      sagaBoostersRef.current = nextSaga;
+      setSagaBoosters(nextSaga);
+      saveSagaBoosters(nextSaga);
+    }
+
+    const grandCount = outcomes.filter((o) => o.tier === 'jackpot').length;
+    const prevStats = careerStatsRef.current;
+    const nextStats: CareerStats = {
+      ...prevStats,
+      roletaSpins: (prevStats.roletaSpins ?? 0) + outcomes.length,
+      roletaGrandPrizes: (prevStats.roletaGrandPrizes ?? 0) + grandCount,
+    };
+    careerStatsRef.current = nextStats;
+    setCareerStats(nextStats);
+    try {
+      localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(nextStats));
+    } catch {
+      // ignore storage quota errors
+    }
+
+    scheduleCloudCoinsSync(unlockedAnySkin);
+  }, [scheduleCloudCoinsSync]);
+
+  const handleOpenCrate = useCallback((cost: number, outcome: CrateRewardOutcome) => {
+    handleOpenCrates(cost, [outcome]);
+  }, [handleOpenCrates]);
 
   const claimMailReward = useCallback((mailId: string) => {
     const mailItem = HOUSE_ANNOUNCEMENT_MAILS.find((m) => m.id === mailId);
@@ -692,19 +1499,15 @@ export function App() {
     playerProfileRef.current = nextProfile;
     setPlayerProfile(nextProfile);
     savePlayerProfile(nextProfile);
-    if (mpUserRef.current) {
-      void updateCloudPlayerProfile(mpUserRef.current.uid, {
-        coins: nextProfile.coins,
-      })
-        .then((prof) => setCloudProfile(prof))
-        .catch(() => { });
-    }
+    scheduleCloudCoinsSync(false);
 
-    const nextClaimed = [...claimed, mailId];
+    const nextClaimed = Array.from(new Set([...claimedMailRewardIdsRef.current, ...claimed, mailId]));
+    claimedMailRewardIdsRef.current = nextClaimed;
     saveClaimedMailRewardIds(nextClaimed);
     setClaimedMailRewardIds(nextClaimed);
+    flushCloudUserSaveNow({ claimedMailIds: nextClaimed });
     sound.playPickup();
-  }, []);
+  }, [scheduleCloudCoinsSync, flushCloudUserSaveNow]);
 
   const mapRemoteMail = useCallback((prefix: 'bc' | 'im') => (b: {
     id: string;
@@ -1025,11 +1828,20 @@ export function App() {
         playerProfileRef.current = nextProfile;
         setPlayerProfile(nextProfile);
         savePlayerProfile(nextProfile);
+        if (mpUserRef.current) {
+          void updateCloudPlayerProfile(mpUserRef.current.uid, {
+            coins: nextProfile.coins,
+          })
+            .then((prof) => setCloudProfile(prof))
+            .catch(() => { });
+        }
       }
+
+      flushCloudUserSaveNow({ careerStats: nextStats });
     }
 
     setConfessionRewards([]);
-  }, []);
+  }, [flushCloudUserSaveNow]);
 
   const persistCareerStats = useCallback((nextStats: CareerStats) => {
     careerStatsRef.current = nextStats;
@@ -1049,6 +1861,210 @@ export function App() {
     setRankState(nextRank);
     saveRankState(nextRank);
   }, []);
+
+  const trackDailyQuest = useCallback((kind: DailyQuestId, amount = 1) => {
+    if (amount <= 0) return;
+    setDailyQuests(recordDailyQuestProgress(kind, amount));
+  }, []);
+
+  const handleCompleteArmWrestling = useCallback(
+    (won: boolean, coinsEarned: number, meta?: { bestCombo?: number; isBoss?: boolean }) => {
+      const gain = Math.max(0, Math.floor(coinsEarned));
+      if (gain > 0) {
+        const prevProfile = playerProfileRef.current;
+        const nextProfile: PlayerProfile = {
+          ...prevProfile,
+          coins: prevProfile.coins + gain,
+        };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+      }
+
+      const starsEarned = won ? (meta?.isBoss ? 2 : 1) : 0;
+      if (starsEarned > 0) awardStars(starsEarned);
+
+      const prevStats = careerStatsRef.current;
+      const nextStats: CareerStats = {
+        ...prevStats,
+        armWrestlingPlayed: (prevStats.armWrestlingPlayed ?? 0) + 1,
+        armWrestlingWins: (prevStats.armWrestlingWins ?? 0) + (won ? 1 : 0),
+        armWrestlingBossWins:
+          (prevStats.armWrestlingBossWins ?? 0) + (won && meta?.isBoss ? 1 : 0),
+        armWrestlingBestCombo: Math.max(
+          prevStats.armWrestlingBestCombo ?? 0,
+          meta?.bestCombo ?? 0,
+        ),
+        totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
+      };
+      persistCareerStats(nextStats);
+
+      trackDailyQuest('arcade_play', 1);
+      if (won) {
+        trackDailyQuest('win_match', 1);
+      }
+      if (mpUserRef.current && (gain > 0 || won || starsEarned > 0)) {
+        void recordMatchStatsToFirestore(mpUserRef.current.uid, {
+          coins: gain,
+          wins: won ? 1 : 0,
+          matchesPlayed: 1,
+          totalStarsEarned: starsEarned,
+        })
+          .then((prof) => {
+            if (prof) setCloudProfile(prof);
+          })
+          .catch(() => { });
+      }
+    },
+    [awardStars, persistCareerStats, trackDailyQuest],
+  );
+
+  const handleCompleteSaga = useCallback(
+    (won: boolean, coinsEarned: number, meta?: { score?: number; stars?: number }) => {
+      const gain = Math.max(0, Math.floor(coinsEarned));
+      if (gain > 0) {
+        const prevProfile = playerProfileRef.current;
+        const nextProfile: PlayerProfile = {
+          ...prevProfile,
+          coins: prevProfile.coins + gain,
+        };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+      }
+
+      const sagaStars = Math.max(0, Math.floor(meta?.stars ?? (won ? 1 : 0)));
+      const rankStarsEarned = won ? (sagaStars >= 3 ? 2 : 1) : 0;
+      if (rankStarsEarned > 0) awardStars(rankStarsEarned);
+
+      const prevStats = careerStatsRef.current;
+      const nextStats: CareerStats = {
+        ...prevStats,
+        sagaPlayed: (prevStats.sagaPlayed ?? 0) + 1,
+        sagaWins: (prevStats.sagaWins ?? 0) + (won ? 1 : 0),
+        sagaBestScore: Math.max(prevStats.sagaBestScore ?? 0, Math.floor(meta?.score ?? 0)),
+        sagaStarsEarned: (prevStats.sagaStarsEarned ?? 0) + sagaStars,
+        totalStarsEarned: prevStats.totalStarsEarned + rankStarsEarned,
+      };
+      persistCareerStats(nextStats);
+
+      trackDailyQuest('arcade_play', 1);
+      if (won) {
+        trackDailyQuest('win_match', 1);
+      }
+      if (mpUserRef.current && (gain > 0 || won || rankStarsEarned > 0)) {
+        void recordMatchStatsToFirestore(mpUserRef.current.uid, {
+          coins: gain,
+          wins: won ? 1 : 0,
+          matchesPlayed: 1,
+          totalStarsEarned: rankStarsEarned,
+        })
+          .then((prof) => {
+            if (prof) setCloudProfile(prof);
+          })
+          .catch(() => { });
+      }
+    },
+    [awardStars, persistCareerStats, trackDailyQuest],
+  );
+
+  const handleCompleteJigsaw = useCallback(
+    (res: JigsawPuzzleResult) => {
+      const gain = Math.max(0, Math.floor(res.coinsEarned));
+      if (gain > 0) {
+        const prevProfile = playerProfileRef.current;
+        const nextProfile: PlayerProfile = {
+          ...prevProfile,
+          coins: prevProfile.coins + gain,
+        };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+      }
+      const starsEarned = res.totalPieces >= 24 ? 2 : 1;
+      awardStars(starsEarned);
+
+      const prevStats = careerStatsRef.current;
+      persistCareerStats({
+        ...prevStats,
+        totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
+      });
+
+      trackDailyQuest('arcade_play', 1);
+      trackDailyQuest('win_match', 1);
+
+      if (mpUserRef.current) {
+        void recordMatchStatsToFirestore(mpUserRef.current.uid, {
+          coins: gain,
+          wins: 1,
+          matchesPlayed: 1,
+          totalStarsEarned: starsEarned,
+        })
+          .then((prof) => {
+            if (prof) setCloudProfile(prof);
+          })
+          .catch(() => { });
+      }
+    },
+    [awardStars, persistCareerStats, trackDailyQuest],
+  );
+
+  // Auto-consume equipped Speed Soda at the start of an online Multiplayer Tag / Habulan match
+  useEffect(() => {
+    if (!onlineSnapshot || onlineSnapshot.mode !== 'tag' || onlineSnapshot.status !== 'playing') {
+      lastMpTagSodaMatchKeyRef.current = '';
+      if (!inSingleTagRef.current) {
+        tagSpeedSodaReadyRef.current = false;
+        setTagSpeedSodaReady(false);
+      }
+      return;
+    }
+    const matchKey = `${onlineSnapshot.code}:${onlineSnapshot.durationSec}`;
+    if (lastMpTagSodaMatchKeyRef.current === matchKey) return;
+    lastMpTagSodaMatchKeyRef.current = matchKey;
+
+    if (equipSpeedSodaForTagRef.current && (bagItemsRef.current.speed_soda ?? 0) > 0) {
+      tagSpeedSodaReadyRef.current = true;
+      setTagSpeedSodaReady(true);
+    } else {
+      tagSpeedSodaReadyRef.current = false;
+      setTagSpeedSodaReady(false);
+    }
+  }, [onlineSnapshot?.code, onlineSnapshot?.mode, onlineSnapshot?.status, onlineSnapshot?.durationSec]);
+
+  const handleShipVoteCast = useCallback(() => {
+    const prevStats = careerStatsRef.current;
+    persistCareerStats({
+      ...prevStats,
+      shipVotesCast: (prevStats.shipVotesCast ?? 0) + 1,
+    });
+  }, [persistCareerStats]);
+
+  const handleClaimDailyQuest = useCallback((questId: DailyQuestId) => {
+    const { coins, state } = claimDailyQuest(questId);
+    dailyQuestsRef.current = state;
+    setDailyQuests(state);
+    if (coins <= 0) return;
+
+    const prev = playerProfileRef.current;
+    const nextProfile: PlayerProfile = {
+      ...prev,
+      coins: Math.max(0, prev.coins + coins),
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+
+    if (mpUserRef.current) {
+      void updateCloudPlayerProfile(mpUserRef.current.uid, {
+        coins: nextProfile.coins,
+      })
+        .then((prof) => setCloudProfile(prof))
+        .catch(() => { });
+    }
+    flushCloudUserSaveNow({ dailyQuests: state });
+    sound.playPickup();
+  }, [flushCloudUserSaveNow]);
 
   const applyActivityStats = useCallback(
     (res: MultiplayerMatchResult, localUid: string, isMultiplayer: boolean) => {
@@ -1085,6 +2101,9 @@ export function App() {
         tagGamesPlayed: prevStats.tagGamesPlayed + (res.mode === 'tag' ? 1 : 0),
         tagWins: prevStats.tagWins + (res.mode === 'tag' && me.won ? 1 : 0),
         tagTagsMade: prevStats.tagTagsMade + (res.mode === 'tag' ? me.tags : 0),
+        tagNoSaveWins:
+          (prevStats.tagNoSaveWins ?? 0) +
+          (res.mode === 'tag' && res.tagMode === 'no_save' && me.won ? 1 : 0),
         pasaPichaPlayed: prevStats.pasaPichaPlayed + (res.mode === 'pasa_picha' ? 1 : 0),
         pasaPichaWins: prevStats.pasaPichaWins + (res.mode === 'pasa_picha' && me.won ? 1 : 0),
         pasaPichaDeliveries:
@@ -1094,6 +2113,14 @@ export function App() {
         donutWins: prevStats.donutWins + (res.mode === 'dowee_donut' && me.won ? 1 : 0),
         donutCaptures: prevStats.donutCaptures + (res.mode === 'dowee_donut' ? me.tags : 0),
         donutKings: prevStats.donutKings + (res.mode === 'dowee_donut' ? me.bonks : 0),
+        jeoDefenderPlayed:
+          prevStats.jeoDefenderPlayed + (res.mode === 'classic' && me.role === 'jeo_guard' ? 1 : 0),
+        jeoDefenderWins:
+          prevStats.jeoDefenderWins +
+          (res.mode === 'classic' && me.role === 'jeo_guard' && me.won ? 1 : 0),
+        jeoDefenderBonks:
+          prevStats.jeoDefenderBonks +
+          (res.mode === 'classic' && me.role === 'jeo_guard' ? me.bonks : 0),
         mpMatchesPlayed: prevStats.mpMatchesPlayed + (isMultiplayer ? 1 : 0),
         mpWins: prevStats.mpWins + (isMultiplayer && me.won ? 1 : 0),
         totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
@@ -1109,6 +2136,10 @@ export function App() {
       if (!signedInUid) return;
       const me = res.players.find((p) => p.uid === localUid);
       if (!me) return;
+      if (me.won) {
+        setCloudProfile((prev) => (prev ? { ...prev, wins: prev.wins + 1 } : prev));
+        invalidateLeaderboardCache();
+      }
       void recordMatchStatsToFirestore(signedInUid, {
         coins: me.coinsEarned,
         totalHugs: me.hugs,
@@ -1122,6 +2153,7 @@ export function App() {
         pizzaDeliveries: res.mode === 'pasa_picha' ? me.hugs : 0,
         donutCaptures: res.mode === 'dowee_donut' ? me.tags : 0,
         donutKings: res.mode === 'dowee_donut' ? me.bonks : 0,
+        totalStarsEarned: 0, // Multiplayer doesn't award stars yet
       })
         .then((prof) => {
           if (prof) setCloudProfile(prof);
@@ -1156,7 +2188,8 @@ export function App() {
       setPlayerProfile(nextProfile);
       savePlayerProfile(nextProfile);
 
-      const won = elapsedSec !== null;
+      const isDefender = summary.role === 'jeo';
+      const won = isDefender ? stars > 0 : elapsedSec !== null;
       const spRankStars = getStarsForHugRound(won, stars);
       if (spRankStars > 0) {
         awardStars(spRankStars);
@@ -1165,33 +2198,63 @@ export function App() {
       const prevStats = careerStatsRef.current;
       const nextStats: CareerStats = {
         ...prevStats,
-        totalHugs: prevStats.totalHugs + huggedCount,
-        gehleeHugs: prevStats.gehleeHugs + (gehleeHugged ? 1 : 0),
-        gamesPlayed: prevStats.gamesPlayed + 1,
-        gamesWon: prevStats.gamesWon + (won ? 1 : 0),
-        dodgerWins: prevStats.dodgerWins + (won && jeoHits === 0 ? 1 : 0),
-        threeStarWins: prevStats.threeStarWins + (won && stars >= 3 ? 1 : 0),
-        comboHugs: prevStats.comboHugs + comboHugs,
-        powerupsCollected: prevStats.powerupsCollected + powerupsCollected,
+        totalHugs: prevStats.totalHugs + (isDefender ? 0 : huggedCount),
+        gehleeHugs: prevStats.gehleeHugs + (!isDefender && gehleeHugged ? 1 : 0),
+        gamesPlayed: prevStats.gamesPlayed + (isDefender ? 0 : 1),
+        gamesWon: prevStats.gamesWon + (!isDefender && won ? 1 : 0),
+        dodgerWins: prevStats.dodgerWins + (!isDefender && won && jeoHits === 0 ? 1 : 0),
+        threeStarWins: prevStats.threeStarWins + (!isDefender && won && stars >= 3 ? 1 : 0),
+        comboHugs: prevStats.comboHugs + (isDefender ? 0 : comboHugs),
+        powerupsCollected: prevStats.powerupsCollected + (isDefender ? 0 : powerupsCollected),
+        jeoDefenderPlayed: prevStats.jeoDefenderPlayed + (isDefender ? 1 : 0),
+        jeoDefenderWins: prevStats.jeoDefenderWins + (isDefender && won ? 1 : 0),
+        jeoDefenderBonks: prevStats.jeoDefenderBonks + (isDefender ? jeoHits : 0),
+        jeoDefenderSaved: prevStats.jeoDefenderSaved + (isDefender ? (summary.savedCount ?? 0) : 0),
         totalStarsEarned: prevStats.totalStarsEarned + spRankStars,
       };
       persistCareerStats(nextStats);
 
+      if (!isDefender && huggedCount > 0) {
+        trackDailyQuest('hug_housemates', huggedCount);
+      }
+      if (won) {
+        trackDailyQuest('win_match', 1);
+      }
+      if ((summary.kuyaEventsSurvived ?? 0) > 0) {
+        trackDailyQuest('kuya_or_tag', summary.kuyaEventsSurvived ?? 0);
+      }
+      if (isDefender && jeoHits > 0) {
+        trackDailyQuest('rescue_or_bonk', jeoHits);
+      }
+
       // Sync single-player stats to Firestore (if signed in)
+      // IMPORTANT: bonksLanded only counts bonks landed AS Jeo (Defender mode),
+      // never times Ronnie got bonked by AI Jeo.
       const signedInUid = mpUserRef.current?.uid ?? null;
       if (signedInUid) {
+        if (won) {
+          setCloudProfile((prev) => (prev ? { ...prev, wins: prev.wins + 1 } : prev));
+          invalidateLeaderboardCache();
+        }
+        const defenderBonks = isDefender ? jeoHits : 0;
         void recordMatchStatsToFirestore(signedInUid, {
           coins: Math.max(0, coinsEarned),
-          totalHugs: huggedCount,
-          gehleeHugs: gehleeHugged ? 1 : 0,
+          totalHugs: isDefender ? 0 : huggedCount,
+          gehleeHugs: !isDefender && gehleeHugged ? 1 : 0,
           wins: won ? 1 : 0,
           matchesPlayed: 1,
-          bonksLanded: jeoHits,
+          bonksLanded: defenderBonks,
           tagsMade: 0,
           pizzaDeliveries: 0,
           donutCaptures: 0,
           donutKings: 0,
-        }).catch(() => { });
+          totalStarsEarned: spRankStars,
+        })
+          .then((prof) => {
+            if (prof) setCloudProfile(prof);
+            if (defenderBonks > 0) invalidateLeaderboardCache();
+          })
+          .catch(() => { });
       }
 
       const newlyUnlockedBadges: AchievementTier[] = [];
@@ -1205,35 +2268,36 @@ export function App() {
         }
       }
 
-      const current = bestRecordsRef.current;
-      const prev = current[diff];
       let isNewBest = false;
-
-      let nextElapsed = prev.bestElapsedSec;
-      if (elapsedSec !== null) {
-        if (prev.bestElapsedSec === null || elapsedSec < prev.bestElapsedSec) {
-          nextElapsed = elapsedSec;
-          isNewBest = true;
+      if (!isDefender) {
+        const current = bestRecordsRef.current;
+        const prev = current[diff];
+        let nextElapsed = prev.bestElapsedSec;
+        if (elapsedSec !== null) {
+          if (prev.bestElapsedSec === null || elapsedSec < prev.bestElapsedSec) {
+            nextElapsed = elapsedSec;
+            isNewBest = true;
+          }
         }
-      }
-      const nextHugs = Math.max(prev.bestHugs, huggedCount);
+        const nextHugs = Math.max(prev.bestHugs, huggedCount);
 
-      if (nextElapsed !== prev.bestElapsedSec || nextHugs !== prev.bestHugs) {
-        const updated: BestRecordsMap = {
-          ...current,
-          [diff]: { bestElapsedSec: nextElapsed, bestHugs: nextHugs },
-        };
-        bestRecordsRef.current = updated;
-        setBestRecords(updated);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        } catch {
-          // ignore storage quota errors
+        if (nextElapsed !== prev.bestElapsedSec || nextHugs !== prev.bestHugs) {
+          const updated: BestRecordsMap = {
+            ...current,
+            [diff]: { bestElapsedSec: nextElapsed, bestHugs: nextHugs },
+          };
+          bestRecordsRef.current = updated;
+          setBestRecords(updated);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+          } catch {
+            // ignore storage quota errors
+          }
         }
       }
       return { isNewBest, newlyUnlockedBadges };
     },
-    [awardStars, persistCareerStats],
+    [awardStars, persistCareerStats, trackDailyQuest],
   );
 
   // Initialize Canvas 2D GameEngine
@@ -1248,7 +2312,9 @@ export function App() {
       getBestRecords: () => bestRecordsRef.current,
       saveBestRecord,
       getEquippedSkins: () => skinInventoryRef.current.equippedByHousemate,
+      getHousemateRoster: () => housemateRosterRef.current,
       getPlayerCustomAvatar: () => resolveCustomAvatar(hugAvatarIdRef.current),
+      onKuyaEventSurvived: () => trackDailyQuest('kuya_or_tag', 1),
     });
     engineRef.current = engine;
 
@@ -1293,7 +2359,7 @@ export function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [saveBestRecord]);
+  }, [saveBestRecord, trackDailyQuest]);
 
   const handleChangeTouchControlsMode = useCallback((mode: TouchControlsMode) => {
     touchControlsModeRef.current = mode;
@@ -1353,6 +2419,8 @@ export function App() {
 
         applyActivityStats(res, activeUid, true);
         syncMatchStatsToCloud(res, activeUid);
+        if (me.won) trackDailyQuest('win_match', 1);
+        if (res.mode === 'tag' && me.tags > 0) trackDailyQuest('kuya_or_tag', me.tags);
       },
       onErrorToast: (msg) => showToast(msg),
       onPromptChange: (prompt, roomLabel) => {
@@ -1364,7 +2432,8 @@ export function App() {
     client.setCameraFollow(loadPpCameraFollow());
 
     // Fetch Wi-Fi LAN URLs from server for wireless phone/tablet play
-    fetch('/api/network-info')
+    const mpServerBase = getMultiplayerServerUrl();
+    fetch(`${mpServerBase}/api/network-info`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { lanUrls?: string[] } | null) => {
         if (Array.isArray(data?.lanUrls)) setLanUrls(data.lanUrls);
@@ -1374,101 +2443,529 @@ export function App() {
     // Connect right away as Guest so Same-Wi-Fi LAN devices don't need Google login
     client.connectGuest(guestUid, playerProfileRef.current.name || 'Housemate');
 
+    let unsubCloudProfile: (() => void) | null = null;
+    let unsubCloudUserSave: (() => void) | null = null;
+
+    const applyLiveCloudUserSave = (userSave: CloudUserSave) => {
+      if (hydratingCloudRef.current) return;
+      hydratingCloudRef.current = true;
+      try {
+        // Monotonic merge for claimed badges (union so another device's claim sticks immediately)
+        if (userSave.careerStats?.claimedBadgeIds?.length) {
+          const prevStats = careerStatsRef.current;
+          const merged = Array.from(
+            new Set([
+              ...prevStats.claimedBadgeIds,
+              ...userSave.careerStats.claimedBadgeIds.filter((id): id is string => typeof id === 'string'),
+            ]),
+          );
+          if (merged.length > prevStats.claimedBadgeIds.length) {
+            const nextStats = mergeCareerStats(prevStats, userSave.careerStats);
+            nextStats.claimedBadgeIds = merged;
+            persistCareerStats(nextStats);
+          }
+        }
+
+        // Monotonic merge for claimed/read built-in mails
+        if (userSave.claimedMailIds?.length) {
+          const prev = claimedMailRewardIdsRef.current;
+          const merged = Array.from(new Set([...prev, ...userSave.claimedMailIds]));
+          if (merged.length > prev.length) {
+            claimedMailRewardIdsRef.current = merged;
+            setClaimedMailRewardIds(merged);
+            saveClaimedMailRewardIds(merged);
+          }
+        }
+        if (userSave.readMailIds?.length) {
+          const prev = readMailIdsRef.current;
+          const merged = Array.from(new Set([...prev, ...userSave.readMailIds]));
+          if (merged.length > prev.length) {
+            readMailIdsRef.current = merged;
+            setReadMailIds(merged);
+            saveReadMailIds(merged);
+          }
+        }
+
+        // Monotonic merge for same-day Daily Quests (claimed: local || cloud)
+        if (userSave.dailyQuests && userSave.dailyQuests.dateKey === dailyQuestsRef.current.dateKey) {
+          const cur = dailyQuestsRef.current;
+          let changed = false;
+          const nextQuests = cur.quests.map((lq) => {
+            const cq = userSave.dailyQuests?.quests.find((q) => q.id === lq.id);
+            if (!cq) return lq;
+            const nextProgress = Math.min(lq.target, Math.max(lq.progress, cq.progress));
+            const nextClaimed = lq.claimed || cq.claimed;
+            if (nextProgress !== lq.progress || nextClaimed !== lq.claimed) {
+              changed = true;
+            }
+            return { ...lq, progress: nextProgress, claimed: nextClaimed };
+          });
+          if (changed) {
+            const nextDaily = { dateKey: cur.dateKey, quests: nextQuests };
+            dailyQuestsRef.current = nextDaily;
+            setDailyQuests(nextDaily);
+            saveDailyQuestsState(nextDaily);
+          }
+        }
+
+        // Union owned skins if unlocked on another device
+        if (userSave.ownedSkinIds?.length) {
+          const cur = skinInventoryRef.current;
+          const mergedOwned = Array.from(new Set([...cur.ownedSkinIds, ...userSave.ownedSkinIds]));
+          if (mergedOwned.length > cur.ownedSkinIds.length) {
+            const nextInv: SkinInventory = {
+              ownedSkinIds: mergedOwned,
+              equippedByHousemate: cur.equippedByHousemate,
+            };
+            skinInventoryRef.current = nextInv;
+            setSkinInventory(nextInv);
+            saveSkinInventory(nextInv);
+          }
+        }
+      } finally {
+        window.setTimeout(() => {
+          hydratingCloudRef.current = false;
+        }, 0);
+      }
+    };
+
+    const applyLiveCloudProfile = (profile: CloudPlayerProfile) => {
+      setCloudProfile(profile);
+      const cs = careerStatsRef.current;
+      const nextStats: CareerStats = { ...cs };
+      let statsDirty = false;
+      if (profile.totalHugs > cs.totalHugs) {
+        nextStats.totalHugs = profile.totalHugs;
+        statsDirty = true;
+      }
+      if (profile.gehleeHugs > cs.gehleeHugs) {
+        nextStats.gehleeHugs = profile.gehleeHugs;
+        statsDirty = true;
+      }
+      if (profile.wins > cs.mpWins + cs.gamesWon) {
+        nextStats.mpWins = Math.max(cs.mpWins, profile.wins - nextStats.gamesWon);
+        statsDirty = true;
+      }
+      if (profile.matchesPlayed > cs.mpMatchesPlayed) {
+        nextStats.mpMatchesPlayed = profile.matchesPlayed;
+        statsDirty = true;
+      }
+      if (profile.bonksLanded > cs.jeoDefenderBonks) {
+        nextStats.jeoDefenderBonks = profile.bonksLanded;
+        statsDirty = true;
+      }
+      if (profile.tagsMade > cs.tagTagsMade) {
+        nextStats.tagTagsMade = profile.tagsMade;
+        statsDirty = true;
+      }
+      if (profile.pizzaDeliveries > cs.pasaPichaDeliveries) {
+        nextStats.pasaPichaDeliveries = profile.pizzaDeliveries;
+        statsDirty = true;
+      }
+      if (profile.donutCaptures > cs.donutCaptures) {
+        nextStats.donutCaptures = profile.donutCaptures;
+        statsDirty = true;
+      }
+      if (profile.donutKings > cs.donutKings) {
+        nextStats.donutKings = profile.donutKings;
+        statsDirty = true;
+      }
+      if (profile.totalStarsEarned > cs.totalStarsEarned) {
+        nextStats.totalStarsEarned = profile.totalStarsEarned;
+        statsDirty = true;
+      }
+      if (statsDirty) persistCareerStats(nextStats);
+
+      const rankStars = Math.max(profile.totalStarsEarned, rankStateRef.current.stars);
+      if (rankStars !== rankStateRef.current.stars) {
+        const nextRank: RankState = { stars: rankStars };
+        rankStateRef.current = nextRank;
+        setRankState(nextRank);
+        saveRankState(nextRank);
+      }
+
+      const pp = playerProfileRef.current;
+      const localCoinsLocked =
+        Date.now() < localCoinMutationUntilRef.current ||
+        coinSyncInFlightRef.current ||
+        coinSyncDirtyRef.current ||
+        coinSyncTimerRef.current !== null;
+      if (!localCoinsLocked && profile.coins > pp.coins) {
+        const nextProfile: PlayerProfile = { ...pp, coins: profile.coins };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+      }
+
+      if (profile.customCharacters) {
+        const cloudInv = profile.customCharacters;
+        const localInv = customInventoryRef.current;
+        const cloudIds = new Set(cloudInv.characters.map((c) => c.id));
+        const mergedChars = [
+          ...cloudInv.characters,
+          ...localInv.characters.filter((c) => !cloudIds.has(c.id)),
+        ];
+        const mergedInv: CustomCharacterInventory = {
+          unlockedSlots: Math.max(cloudInv.unlockedSlots, localInv.unlockedSlots, mergedChars.length),
+          characters: mergedChars,
+          activeCustomId:
+            cloudInv.activeCustomId && mergedChars.some((c) => c.id === cloudInv.activeCustomId)
+              ? cloudInv.activeCustomId
+              : localInv.activeCustomId && mergedChars.some((c) => c.id === localInv.activeCustomId)
+                ? localInv.activeCustomId
+                : mergedChars[0]?.id ?? null,
+        };
+        const invChanged =
+          mergedInv.characters.length !== localInv.characters.length ||
+          mergedInv.unlockedSlots !== localInv.unlockedSlots ||
+          mergedInv.activeCustomId !== localInv.activeCustomId;
+        if (invChanged) {
+          customInventoryRef.current = mergedInv;
+          setCustomInventory(mergedInv);
+          saveCustomCharacterInventory(mergedInv);
+          if (
+            mergedInv.activeCustomId &&
+            isCustomCharacterId(hugAvatarIdRef.current) &&
+            !mergedInv.characters.some((c) => c.id === hugAvatarIdRef.current)
+          ) {
+            hugAvatarIdRef.current = mergedInv.activeCustomId;
+            setHugAvatarId(mergedInv.activeCustomId);
+          }
+        }
+      }
+    };
+
+    const hydrateLocalFromCloud = (
+      profile: CloudPlayerProfile,
+      userSave: CloudUserSave | null,
+      mergeGuest: boolean,
+    ): CloudUserSave => {
+      hydratingCloudRef.current = true;
+      setCloudProfile(profile);
+
+      // 1. Player Profile (name + coins)
+      const nextProfile: PlayerProfile = {
+        name: (profile.displayName || playerProfileRef.current.name || 'Housemate').slice(0, 18),
+        coins: Math.max(0, Math.floor(profile.coins)),
+      };
+      playerProfileRef.current = nextProfile;
+      setPlayerProfile(nextProfile);
+      savePlayerProfile(nextProfile);
+
+      // 2. Owned & Equipped Skins
+      const cloudOwned = new Set<string>([
+        ...(userSave?.ownedSkinIds ?? []),
+        ...Object.values(profile.equippedSkins ?? {}),
+        ...Object.values(userSave?.equippedSkins ?? {}),
+      ]);
+      if (mergeGuest) {
+        for (const id of skinInventoryRef.current.ownedSkinIds) {
+          cloudOwned.add(id);
+        }
+      }
+      const rawEquipped: Record<string, string> = mergeGuest
+        ? {
+            ...skinInventoryRef.current.equippedByHousemate,
+            ...(profile.equippedSkins ?? {}),
+            ...(userSave?.equippedSkins ?? {}),
+          }
+        : {
+            ...(profile.equippedSkins ?? {}),
+            ...(userSave?.equippedSkins ?? {}),
+          };
+      const cleanEquipped: Record<string, string> = {};
+      for (const [hmId, skinId] of Object.entries(rawEquipped)) {
+        if (cloudOwned.has(skinId)) cleanEquipped[hmId] = skinId;
+      }
+      const nextSkinInv: SkinInventory = {
+        ownedSkinIds: Array.from(cloudOwned),
+        equippedByHousemate: cleanEquipped,
+      };
+      skinInventoryRef.current = nextSkinInv;
+      setSkinInventory(nextSkinInv);
+      saveSkinInventory(nextSkinInv);
+      engineRef.current?.syncEquippedSkins(nextSkinInv.equippedByHousemate);
+
+      // 3. Full Career Stats & Claimed Achievement Badges
+      const baseStats = mergeGuest ? careerStatsRef.current : emptyStats();
+      const nextStats = mergeCareerStats(baseStats, userSave?.careerStats);
+      nextStats.totalHugs = Math.max(nextStats.totalHugs, profile.totalHugs);
+      nextStats.gehleeHugs = Math.max(nextStats.gehleeHugs, profile.gehleeHugs);
+      nextStats.mpMatchesPlayed = Math.max(nextStats.mpMatchesPlayed, profile.matchesPlayed);
+      nextStats.jeoDefenderBonks = Math.max(nextStats.jeoDefenderBonks, profile.bonksLanded);
+      nextStats.tagTagsMade = Math.max(nextStats.tagTagsMade, profile.tagsMade);
+      nextStats.pasaPichaDeliveries = Math.max(nextStats.pasaPichaDeliveries, profile.pizzaDeliveries);
+      nextStats.donutCaptures = Math.max(nextStats.donutCaptures, profile.donutCaptures);
+      nextStats.donutKings = Math.max(nextStats.donutKings, profile.donutKings);
+      nextStats.totalStarsEarned = Math.max(
+        nextStats.totalStarsEarned,
+        profile.totalStarsEarned,
+        userSave?.rankStars ?? 0,
+      );
+      if (profile.wins > nextStats.mpWins + nextStats.gamesWon) {
+        nextStats.mpWins = Math.max(nextStats.mpWins, profile.wins - nextStats.gamesWon);
+      }
+      persistCareerStats(nextStats);
+
+      // 4. Best Records
+      const nextRecords = mergeBestRecords(
+        mergeGuest ? bestRecordsRef.current : emptyRecords(),
+        userSave?.bestRecords,
+      );
+      bestRecordsRef.current = nextRecords;
+      setBestRecords(nextRecords);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
+      } catch {
+        // ignore storage quota errors
+      }
+
+      // 5. Rank Stars
+      const nextRank: RankState = {
+        stars: Math.max(
+          profile.totalStarsEarned,
+          userSave?.rankStars ?? 0,
+          nextStats.totalStarsEarned,
+          mergeGuest ? rankStateRef.current.stars : 0,
+        ),
+      };
+      rankStateRef.current = nextRank;
+      setRankState(nextRank);
+      saveRankState(nextRank);
+
+      // 6. Favorite Character
+      const nextFav =
+        userSave?.favoriteCharacter ||
+        profile.favoriteCharacter ||
+        (mergeGuest ? favoriteCharacterRef.current : 'ronnie');
+      favoriteCharacterRef.current = nextFav;
+      setFavoriteCharacter(nextFav);
+      saveFavoriteCharacter(nextFav);
+
+      // 7. Custom Characters
+      if (profile.customCharacters) {
+        const cloudInv = profile.customCharacters;
+        const localInv = customInventoryRef.current;
+        const nextCustomInv: CustomCharacterInventory = mergeGuest
+          ? (() => {
+              const cloudIds = new Set(cloudInv.characters.map((c) => c.id));
+              const mergedChars = [
+                ...cloudInv.characters,
+                ...localInv.characters.filter((c) => !cloudIds.has(c.id)),
+              ];
+              return {
+                unlockedSlots: Math.max(cloudInv.unlockedSlots, localInv.unlockedSlots, mergedChars.length),
+                characters: mergedChars,
+                activeCustomId:
+                  cloudInv.activeCustomId && mergedChars.some((c) => c.id === cloudInv.activeCustomId)
+                    ? cloudInv.activeCustomId
+                    : localInv.activeCustomId && mergedChars.some((c) => c.id === localInv.activeCustomId)
+                      ? localInv.activeCustomId
+                      : mergedChars[0]?.id ?? null,
+              };
+            })()
+          : cloudInv;
+        customInventoryRef.current = nextCustomInv;
+        setCustomInventory(nextCustomInv);
+        saveCustomCharacterInventory(nextCustomInv);
+      } else if (!mergeGuest) {
+        const emptyCustom: CustomCharacterInventory = {
+          unlockedSlots: 0,
+          characters: [],
+          activeCustomId: null,
+        };
+        customInventoryRef.current = emptyCustom;
+        setCustomInventory(emptyCustom);
+        saveCustomCharacterInventory(emptyCustom);
+      }
+
+      // 8. Mail read/claimed & Daily Quests
+      const nextClaimedMails = mergeGuest
+        ? Array.from(new Set([...claimedMailRewardIdsRef.current, ...(userSave?.claimedMailIds ?? [])]))
+        : Array.from(new Set(userSave?.claimedMailIds ?? []));
+      claimedMailRewardIdsRef.current = nextClaimedMails;
+      setClaimedMailRewardIds(nextClaimedMails);
+      saveClaimedMailRewardIds(nextClaimedMails);
+
+      const nextReadMails = mergeGuest
+        ? Array.from(new Set([...readMailIdsRef.current, ...(userSave?.readMailIds ?? [])]))
+        : Array.from(new Set(userSave?.readMailIds ?? []));
+      readMailIdsRef.current = nextReadMails;
+      setReadMailIds(nextReadMails);
+      saveReadMailIds(nextReadMails);
+
+      const localDaily = loadDailyQuestsState();
+      let resolvedDaily = localDaily;
+      if (userSave?.dailyQuests && userSave.dailyQuests.dateKey === localDaily.dateKey) {
+        resolvedDaily = mergeGuest
+          ? {
+              dateKey: localDaily.dateKey,
+              quests: localDaily.quests.map((lq) => {
+                const cq = userSave.dailyQuests?.quests.find((q) => q.id === lq.id);
+                if (!cq) return lq;
+                return {
+                  ...lq,
+                  progress: Math.min(lq.target, Math.max(lq.progress, cq.progress)),
+                  claimed: lq.claimed || cq.claimed,
+                };
+              }),
+            }
+          : userSave.dailyQuests;
+      }
+      dailyQuestsRef.current = resolvedDaily;
+      setDailyQuests(resolvedDaily);
+      saveDailyQuestsState(resolvedDaily);
+
+      const resolvedBoosters = mergeGuest
+        ? mergeSagaBoosters(sagaBoostersRef.current, userSave?.sagaBoosters)
+        : sanitizeSagaBoosters(userSave?.sagaBoosters);
+      sagaBoostersRef.current = resolvedBoosters;
+      setSagaBoosters(resolvedBoosters);
+      saveSagaBoosters(resolvedBoosters);
+
+      const resolvedBagItems = mergeGuest
+        ? mergeBagInventory(bagItemsRef.current, userSave?.bagItems)
+        : sanitizeBagInventory(userSave?.bagItems);
+      bagItemsRef.current = resolvedBagItems;
+      setBagItems(resolvedBagItems);
+      saveBagInventory(resolvedBagItems);
+      if (resolvedBagItems.mop <= 0 && equipMopForHugRef.current) {
+        equipMopForHugRef.current = false;
+        setEquipMopForHug(false);
+        saveEquipMopForHug(false);
+      }
+      if (resolvedBagItems.shield_charm <= 0 && equipShieldForHugRef.current) {
+        equipShieldForHugRef.current = false;
+        setEquipShieldForHug(false);
+        saveEquipShieldForHug(false);
+      }
+      if ((resolvedBagItems.summon_shea ?? 0) <= 0 && equipSummonSheaForHugRef.current) {
+        equipSummonSheaForHugRef.current = false;
+        setEquipSummonSheaForHug(false);
+        saveEquipSummonSheaForHug(false);
+      }
+      if (resolvedBagItems.speed_soda <= 0 && equipSpeedSodaForTagRef.current) {
+        equipSpeedSodaForTagRef.current = false;
+        setEquipSpeedSodaForTag(false);
+        saveEquipSpeedSodaForTag(false);
+      }
+
+      const resolvedRoster = mergeGuest
+        ? mergeHousemateRoster(housemateRosterRef.current, userSave?.housemateRoster)
+        : sanitizeHousemateRoster(userSave?.housemateRoster);
+      housemateRosterRef.current = resolvedRoster;
+      setHousemateRoster(resolvedRoster);
+      saveHousemateRoster(resolvedRoster);
+      engineRef.current?.syncHousemateRoster();
+
+      const resolvedSave: CloudUserSave = {
+        ownedSkinIds: nextSkinInv.ownedSkinIds,
+        equippedSkins: nextSkinInv.equippedByHousemate,
+        careerStats: nextStats,
+        bestRecords: nextRecords,
+        rankStars: nextRank.stars,
+        favoriteCharacter: nextFav,
+        claimedMailIds: nextClaimedMails,
+        readMailIds: nextReadMails,
+        dailyQuests: resolvedDaily,
+        sagaBoosters: resolvedBoosters,
+        bagItems: resolvedBagItems,
+        housemateRoster: resolvedRoster,
+      };
+      lastSavedCloudHashRef.current = JSON.stringify(resolvedSave);
+      window.setTimeout(() => {
+        hydratingCloudRef.current = false;
+      }, 0);
+      return resolvedSave;
+    };
+
     const unsubAuth = subscribeToAuth(async (user) => {
+      unsubCloudProfile?.();
+      unsubCloudProfile = null;
+      unsubCloudUserSave?.();
+      unsubCloudUserSave = null;
       mpUserRef.current = user;
       setMpUser(user);
       setAuthError(null);
       if (!user) {
         setCloudProfile(null);
+        setAuthInitialized(true);
         client.connectGuest(guestUid, playerProfileRef.current.name || 'Housemate');
         return;
       }
 
+      const currentSessionMode = loadSessionMode();
+      const shouldMergeGuest = currentSessionMode === 'guest';
+
       try {
-        const profile = await ensureCloudPlayerProfile(user, {
-          displayName: playerProfileRef.current.name || user.displayName || 'Housemate',
-          coins: playerProfileRef.current.coins,
-          totalHugs: careerStatsRef.current.totalHugs,
-          gehleeHugs: careerStatsRef.current.gehleeHugs,
-          wins: careerStatsRef.current.mpWins,
-          matchesPlayed: careerStatsRef.current.mpMatchesPlayed,
-          pizzaDeliveries: careerStatsRef.current.pasaPichaDeliveries,
-          donutCaptures: careerStatsRef.current.donutCaptures,
-          donutKings: careerStatsRef.current.donutKings,
-          tagsMade: careerStatsRef.current.tagTagsMade,
+        const localSaveSnapshot: CloudUserSave = {
+          ownedSkinIds: skinInventoryRef.current.ownedSkinIds,
           equippedSkins: skinInventoryRef.current.equippedByHousemate,
-          customInventory: customInventoryRef.current,
-        });
-        setCloudProfile(profile);
+          careerStats: careerStatsRef.current,
+          bestRecords: bestRecordsRef.current,
+          rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+          favoriteCharacter: favoriteCharacterRef.current,
+          claimedMailIds: claimedMailRewardIdsRef.current,
+          readMailIds: readMailIdsRef.current,
+          dailyQuests: dailyQuestsRef.current,
+          sagaBoosters: sagaBoostersRef.current,
+          bagItems: bagItemsRef.current,
+          housemateRoster: housemateRosterRef.current,
+        };
 
-        // Adopt cloud-ahead values into local state (covers guest→cloud merge & cross-device sync)
-        const cs = careerStatsRef.current;
-        const nextStats: CareerStats = { ...cs };
-        let statsDirty = false;
-        if (profile.totalHugs > cs.totalHugs) {
-          nextStats.totalHugs = profile.totalHugs;
-          statsDirty = true;
-        }
-        if (profile.gehleeHugs > cs.gehleeHugs) {
-          nextStats.gehleeHugs = profile.gehleeHugs;
-          statsDirty = true;
-        }
-        if (profile.wins > cs.mpWins) {
-          nextStats.mpWins = profile.wins;
-          statsDirty = true;
-        }
-        if (profile.matchesPlayed > cs.mpMatchesPlayed) {
-          nextStats.mpMatchesPlayed = profile.matchesPlayed;
-          statsDirty = true;
-        }
-        if (statsDirty) persistCareerStats(nextStats);
+        const { profile, userSave, isNewAccount } = await ensureCloudAccountSync(
+          user,
+          {
+            displayName: playerProfileRef.current.name || user.displayName || 'Housemate',
+            coins: playerProfileRef.current.coins,
+            totalHugs: careerStatsRef.current.totalHugs,
+            gehleeHugs: careerStatsRef.current.gehleeHugs,
+            wins: careerStatsRef.current.mpWins + careerStatsRef.current.gamesWon,
+            matchesPlayed: careerStatsRef.current.mpMatchesPlayed,
+            pizzaDeliveries: careerStatsRef.current.pasaPichaDeliveries,
+            donutCaptures: careerStatsRef.current.donutCaptures,
+            donutKings: careerStatsRef.current.donutKings,
+            bonksLanded: careerStatsRef.current.jeoDefenderBonks,
+            tagsMade: careerStatsRef.current.tagTagsMade,
+            totalStarsEarned: Math.max(
+              careerStatsRef.current.totalStarsEarned,
+              rankStateRef.current.stars,
+            ),
+            equippedSkins: skinInventoryRef.current.equippedByHousemate,
+            favoriteCharacter: favoriteCharacterRef.current,
+            customInventory: customInventoryRef.current,
+            userSave: shouldMergeGuest ? localSaveSnapshot : undefined,
+          },
+          { mergeLocalGuest: shouldMergeGuest },
+        );
 
-        const pp = playerProfileRef.current;
-        if (profile.coins > pp.coins) {
-          const nextProfile: PlayerProfile = { ...pp, coins: profile.coins };
-          playerProfileRef.current = nextProfile;
-          setPlayerProfile(nextProfile);
-          savePlayerProfile(nextProfile);
-        }
+        const resolvedSave = hydrateLocalFromCloud(profile, userSave, shouldMergeGuest);
+        saveSessionMode('google');
+        setWasSignedOut(false);
 
-        if (profile.customCharacters) {
-          const cloudInv = profile.customCharacters;
-          const localInv = customInventoryRef.current;
-          const cloudIds = new Set(cloudInv.characters.map((c) => c.id));
-          const mergedChars = [
-            ...cloudInv.characters,
-            ...localInv.characters.filter((c) => !cloudIds.has(c.id)),
-          ];
-          const mergedInv: CustomCharacterInventory = {
-            unlockedSlots: Math.max(cloudInv.unlockedSlots, localInv.unlockedSlots, mergedChars.length),
-            characters: mergedChars,
-            activeCustomId:
-              cloudInv.activeCustomId && mergedChars.some((c) => c.id === cloudInv.activeCustomId)
-                ? cloudInv.activeCustomId
-                : localInv.activeCustomId && mergedChars.some((c) => c.id === localInv.activeCustomId)
-                  ? localInv.activeCustomId
-                  : mergedChars[0]?.id ?? null,
-          };
-          const invChanged =
-            mergedInv.characters.length !== localInv.characters.length ||
-            mergedInv.unlockedSlots !== localInv.unlockedSlots ||
-            mergedInv.activeCustomId !== localInv.activeCustomId;
-          if (invChanged) {
-            customInventoryRef.current = mergedInv;
-            setCustomInventory(mergedInv);
-            saveCustomCharacterInventory(mergedInv);
-            if (
-              mergedInv.activeCustomId &&
-              isCustomCharacterId(hugAvatarIdRef.current) &&
-              !mergedInv.characters.some((c) => c.id === hugAvatarIdRef.current)
-            ) {
-              hugAvatarIdRef.current = mergedInv.activeCustomId;
-              setHugAvatarId(mergedInv.activeCustomId);
-            }
+        // Push full cross-device save immediately if upgrading from Guest or migrating an existing Google account without userSave yet
+        if (shouldMergeGuest || !userSave || isNewAccount) {
+          void saveCloudUserSave(user.uid, resolvedSave).catch(() => { });
+          if (shouldMergeGuest && Object.keys(resolvedSave.equippedSkins ?? {}).length > 0) {
+            void updateCloudPlayerProfile(user.uid, {
+              equippedSkins: resolvedSave.equippedSkins,
+            }).catch(() => { });
+          }
+          if (shouldMergeGuest) {
+            showToast('Guest progress synced to your Google account!');
           }
         }
+
+        unsubCloudProfile = subscribeCloudPlayerProfile(user.uid, (liveProfile) => {
+          if (liveProfile) applyLiveCloudProfile(liveProfile);
+        });
+        unsubCloudUserSave = subscribeCloudUserSave(user.uid, (liveSave) => {
+          if (liveSave) applyLiveCloudUserSave(liveSave);
+        });
       } catch (err) {
         setAuthError(err instanceof Error ? err.message : 'Unable to sync profile');
+      } finally {
+        setAuthInitialized(true);
       }
 
       try {
@@ -1482,11 +2979,13 @@ export function App() {
       if (mpToastTimerRef.current !== null) {
         window.clearTimeout(mpToastTimerRef.current);
       }
+      unsubCloudProfile?.();
+      unsubCloudUserSave?.();
       unsubAuth();
       client.disconnect();
       mpClientRef.current = null;
     };
-  }, [applyActivityStats, guestUid, syncMatchStatsToCloud]);
+  }, [applyActivityStats, guestUid, persistCareerStats, syncMatchStatsToCloud, trackDailyQuest]);
 
   const roomSnapshot = onlineSnapshot;
   const chatMessages = onlineChatMessages;
@@ -1539,6 +3038,8 @@ export function App() {
         setSingleMiniResult(res);
         applyActivityStats(res, runner.getLocalUid(), false);
         syncMatchStatsToCloud(res, runner.getLocalUid());
+        const me = res.players.find((p) => p.uid === runner.getLocalUid());
+        if (me?.won) trackDailyQuest('win_match', 1);
       },
       onToast: (msg) => {
         setMpErrorToast(msg);
@@ -1556,7 +3057,7 @@ export function App() {
       runner.detachCanvas();
       localMiniRef.current = null;
     };
-  }, [applyActivityStats, syncMatchStatsToCloud]);
+  }, [applyActivityStats, syncMatchStatsToCloud, trackDailyQuest]);
 
   // Attach/detach dedicated canvas while in Single Player Activity Game
   useEffect(() => {
@@ -1593,15 +3094,26 @@ export function App() {
         setSingleTagResult(res);
         applyActivityStats(res, LOCAL_TAG_UID, false);
         syncMatchStatsToCloud(res, LOCAL_TAG_UID);
+        const me = res.players.find((p) => p.uid === LOCAL_TAG_UID);
+        if (me?.won) trackDailyQuest('win_match', 1);
       },
       onRoomLabel: (label) => setSingleTagRoomLabel(label),
+      onRescueMade: () => {
+        trackDailyQuest('rescue_or_bonk', 1);
+        const prev = careerStatsRef.current;
+        persistCareerStats({
+          ...prev,
+          tagRescues: (prev.tagRescues ?? 0) + 1,
+        });
+      },
+      onTagMade: () => trackDailyQuest('kuya_or_tag', 1),
     });
     localTagRef.current = runner;
     return () => {
       runner.detachCanvas();
       localTagRef.current = null;
     };
-  }, [applyActivityStats, syncMatchStatsToCloud]);
+  }, [applyActivityStats, persistCareerStats, syncMatchStatsToCloud, trackDailyQuest]);
 
   // Attach/detach dedicated canvas while in Single Player Tag / Habulan
   useEffect(() => {
@@ -1626,6 +3138,43 @@ export function App() {
       runner.detachCanvas();
     };
   }, [inSingleTagMatch]);
+
+  const mpMode = roomSnapshot?.mode;
+  const singleMiniMode = singleMiniSnapshot?.mode;
+  useEffect(() => {
+    let nextTrack: BgmTrack = 'menu';
+    if (inMultiplayerMatch) {
+      if (mpMode === 'pasa_picha') nextTrack = 'pizza';
+      else if (mpMode === 'arm_wrestling') nextTrack = 'arm';
+      else if (mpMode === 'dowee_donut') nextTrack = 'donut_saga';
+      else nextTrack = 'hug_tag';
+    } else if (inSingleMiniMatch) {
+      nextTrack = singleMiniMode === 'pasa_picha' ? 'pizza' : 'donut_saga';
+    } else if (inSingleTagMatch) {
+      nextTrack = 'hug_tag';
+    } else if (showArmWrestling) {
+      nextTrack = 'arm';
+    } else if (showHousemateSaga) {
+      nextTrack = 'donut_saga';
+    } else if (jigsawModal.open) {
+      nextTrack = 'hug_tag';
+    } else if (hud.phase !== 'TITLE_MENU') {
+      nextTrack = 'hug_tag';
+    } else {
+      nextTrack = 'menu';
+    }
+    sound.setBgmTrack(nextTrack);
+  }, [
+    inMultiplayerMatch,
+    mpMode,
+    inSingleMiniMatch,
+    singleMiniMode,
+    inSingleTagMatch,
+    showArmWrestling,
+    showHousemateSaga,
+    jigsawModal.open,
+    hud.phase,
+  ]);
 
   // Keyboard & window-blur listeners (routes to SP engine, MP client, or Solo Activity runner)
   useEffect(() => {
@@ -1658,6 +3207,9 @@ export function App() {
         if (e.code === 'KeyG' && !e.repeat) {
           localTagRef.current?.triggerSpecial('gehlee_voice');
         }
+        if (e.code === 'Digit2' && !e.repeat) {
+          handleTriggerSpeedSoda();
+        }
         localTagRef.current?.setKey(e.code, true);
         return;
       }
@@ -1678,6 +3230,9 @@ export function App() {
         }
         if (e.code === 'KeyG' && !e.repeat) {
           activeMp?.triggerSpecial('gehlee_voice');
+        }
+        if (e.code === 'Digit2' && !e.repeat) {
+          handleTriggerSpeedSoda();
         }
         activeMp?.setKey(e.code, true);
         return;
@@ -1705,8 +3260,17 @@ export function App() {
       }
 
       if (phase === 'PLAYING') {
-        if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) {
+        if (e.code === 'Space' && !e.repeat) {
           engine.triggerHug();
+        }
+        if (e.code === 'KeyE' && !e.repeat) {
+          engine.triggerKeyE();
+        }
+        if (e.code === 'Digit1' && !e.repeat) {
+          engine.summonShea();
+        }
+        if (e.code === 'KeyF' && !e.repeat) {
+          engine.triggerMopAttack();
         }
         engine.setKey(e.code, true);
       }
@@ -1728,6 +3292,29 @@ export function App() {
       engineRef.current?.setKey(e.code, false);
     };
 
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      if (isTypingTarget(e.target)) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('[role="dialog"], [data-touch-controls="true"], header, button, a, select')) return;
+
+      if (inSingleTagRef.current) {
+        e.preventDefault();
+        localTagRef.current?.triggerTagAction();
+        return;
+      }
+      if (inMultiplayerMatchRef.current) {
+        e.preventDefault();
+        mpClientRef.current?.triggerAction();
+        return;
+      }
+      const engine = engineRef.current;
+      if (engine && engine.getPhase() === 'PLAYING') {
+        e.preventDefault();
+        engine.triggerHug();
+      }
+    };
+
     const onBlur = () => {
       engineRef.current?.clearInputs();
       mpClientRef.current?.clearInputs();
@@ -1737,10 +3324,12 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown, { passive: false });
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('mousedown', onMouseDown);
     window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('blur', onBlur);
     };
   }, []);
@@ -1804,8 +3393,62 @@ export function App() {
       void enterFullscreenLandscape();
     }
     setResult(null);
-    engineRef.current?.startGame(difficulty);
-  }, [difficulty, isTouchClient]);
+    const shouldUseMop =
+      hugRole === 'ronnie' &&
+      equipMopForHugRef.current &&
+      (bagItemsRef.current.mop ?? 0) > 0;
+    const shouldUseShield =
+      !shouldUseMop &&
+      hugRole === 'ronnie' &&
+      equipShieldForHugRef.current &&
+      (bagItemsRef.current.shield_charm ?? 0) > 0;
+    const shouldUseSummonShea =
+      !shouldUseMop &&
+      !shouldUseShield &&
+      hugRole === 'ronnie' &&
+      equipSummonSheaForHugRef.current &&
+      (bagItemsRef.current.summon_shea ?? 0) > 0;
+    if (shouldUseMop || shouldUseShield || shouldUseSummonShea) {
+      const nextMop = shouldUseMop
+        ? Math.max(0, (bagItemsRef.current.mop ?? 0) - 1)
+        : bagItemsRef.current.mop ?? 0;
+      const nextShield = shouldUseShield
+        ? Math.max(0, (bagItemsRef.current.shield_charm ?? 0) - 1)
+        : bagItemsRef.current.shield_charm ?? 0;
+      const nextShea = shouldUseSummonShea
+        ? Math.max(0, (bagItemsRef.current.summon_shea ?? 0) - 1)
+        : bagItemsRef.current.summon_shea ?? 0;
+      const nextBag: BagInventory = {
+        ...bagItemsRef.current,
+        mop: nextMop,
+        shield_charm: nextShield,
+        summon_shea: nextShea,
+      };
+      bagItemsRef.current = nextBag;
+      setBagItems(nextBag);
+      saveBagInventory(nextBag);
+      if (nextMop <= 0 && equipMopForHugRef.current) {
+        equipMopForHugRef.current = false;
+        setEquipMopForHug(false);
+        saveEquipMopForHug(false);
+      }
+      if (nextShield <= 0 && equipShieldForHugRef.current) {
+        equipShieldForHugRef.current = false;
+        setEquipShieldForHug(false);
+        saveEquipShieldForHug(false);
+      }
+      if (nextShea <= 0 && equipSummonSheaForHugRef.current) {
+        equipSummonSheaForHugRef.current = false;
+        setEquipSummonSheaForHug(false);
+        saveEquipSummonSheaForHug(false);
+      }
+    }
+    engineRef.current?.startGame(difficulty, hugRole, {
+      startWithMop: shouldUseMop,
+      startWithShield: shouldUseShield,
+      startWithSummonShea: shouldUseSummonShea,
+    });
+  }, [difficulty, hugRole, isTouchClient]);
 
   const handleToggleMute = useCallback(() => {
     setMuted(sound.toggleMute());
@@ -1874,9 +3517,122 @@ export function App() {
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    const uid = mpUserRef.current?.uid;
+    // Flush latest private cloud save before signing out so nothing is lost across devices
+    if (uid) {
+      const finalSave: CloudUserSave = {
+        ownedSkinIds: skinInventoryRef.current.ownedSkinIds,
+        equippedSkins: skinInventoryRef.current.equippedByHousemate,
+        careerStats: careerStatsRef.current,
+        bestRecords: bestRecordsRef.current,
+        rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+        favoriteCharacter: favoriteCharacterRef.current,
+        claimedMailIds: claimedMailRewardIdsRef.current,
+        readMailIds: readMailIdsRef.current,
+        dailyQuests: dailyQuestsRef.current,
+        sagaBoosters: sagaBoostersRef.current,
+        bagItems: bagItemsRef.current,
+        housemateRoster: housemateRosterRef.current,
+      };
+      try {
+        await saveCloudUserSave(uid, finalSave);
+      } catch {
+        // best-effort flush before sign out
+      }
+    }
+
     await signOutFirebase();
+
+    // Cleanly reset local session storage & state so the next login starts fresh (no account bleed!)
+    clearAllPlayerLocalStorage();
+    lastSavedCloudHashRef.current = '';
+
+    const cleanProfile: PlayerProfile = { name: '', coins: 0 };
+    playerProfileRef.current = cleanProfile;
+    setPlayerProfile(cleanProfile);
+
+    const cleanStats = emptyStats();
+    careerStatsRef.current = cleanStats;
+    setCareerStats(cleanStats);
+
+    const cleanRecords = emptyRecords();
+    bestRecordsRef.current = cleanRecords;
+    setBestRecords(cleanRecords);
+
+    const cleanSkins = emptySkinInventory();
+    skinInventoryRef.current = cleanSkins;
+    setSkinInventory(cleanSkins);
+    engineRef.current?.syncEquippedSkins({});
+
+    const cleanCustom: CustomCharacterInventory = {
+      unlockedSlots: 0,
+      characters: [],
+      activeCustomId: null,
+    };
+    customInventoryRef.current = cleanCustom;
+    setCustomInventory(cleanCustom);
+    hugAvatarIdRef.current = 'ronnie';
+    setHugAvatarId('ronnie');
+
+    const cleanRank: RankState = { stars: 0 };
+    rankStateRef.current = cleanRank;
+    setRankState(cleanRank);
+
+    favoriteCharacterRef.current = 'ronnie';
+    setFavoriteCharacter('ronnie');
+    readMailIdsRef.current = [];
+    setReadMailIds([]);
+    claimedMailRewardIdsRef.current = [];
+    setClaimedMailRewardIds([]);
+    setDailyQuests(loadDailyQuestsState());
+
+    const cleanBoosters = emptySagaBoosters();
+    sagaBoostersRef.current = cleanBoosters;
+    setSagaBoosters(cleanBoosters);
+
+    const cleanBag = emptyBagInventory();
+    bagItemsRef.current = cleanBag;
+    setBagItems(cleanBag);
+    equipMopForHugRef.current = false;
+    setEquipMopForHug(false);
+    equipShieldForHugRef.current = false;
+    setEquipShieldForHug(false);
+    equipSummonSheaForHugRef.current = false;
+    setEquipSummonSheaForHug(false);
+    equipSpeedSodaForTagRef.current = false;
+    setEquipSpeedSodaForTag(false);
+    tagSpeedSodaReadyRef.current = false;
+    setTagSpeedSodaReady(false);
+
+    const cleanRoster = emptyHousemateRoster();
+    housemateRosterRef.current = cleanRoster;
+    setHousemateRoster(cleanRoster);
+    engineRef.current?.syncHousemateRoster();
+
+    setCloudProfile(null);
+    setShowAchievements(false);
     setShowMultiplayer(false);
+    setShowShop(false);
+    setShowBagModal(false);
+    setShowCustomization(false);
+    setShowShipVoting(false);
+    setShowLeaderboard(false);
+    setShowMail(false);
+    setShowDailyQuests(false);
+    setMenuView('menu');
+    setAuthError(null);
+    setWasSignedOut(true);
   }, []);
+
+  const handleEnterAsGuest = useCallback(
+    (name: string) => {
+      saveSessionMode('guest');
+      setWasSignedOut(false);
+      setAuthError(null);
+      handleUpdatePlayerName(name);
+    },
+    [handleUpdatePlayerName],
+  );
 
   const handleSaveProfile = useCallback(
     async (patch: { displayName: string; favoriteCharacter: string }) => {
@@ -1902,7 +3658,8 @@ export function App() {
       setCloudProfile(updated);
       try {
         const idToken = await user.getIdToken();
-        void fetch('/api/profile', {
+        const mpServerBase = getMultiplayerServerUrl();
+        void fetch(`${mpServerBase}/api/profile`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1922,10 +3679,19 @@ export function App() {
   );
 
   const inSession = hud.phase !== 'TITLE_MENU';
-  const showNamePrompt = mobileUnlocked && loadingDone && !playerProfile.name;
+  const showNamePrompt =
+    mobileUnlocked && loadingDone && authInitialized && !mpUser && !playerProfile.name;
   const resolvedFavoriteChar = isCustomCharacterId(favoriteCharacter)
     ? favoriteCharacter
     : cloudProfile?.favoriteCharacter || favoriteCharacter;
+  const syncedRankWins = useMemo(
+    () => (cloudProfile ? cloudProfile.wins : careerStats.mpWins + careerStats.gamesWon),
+    [cloudProfile, careerStats.mpWins, careerStats.gamesWon],
+  );
+  const dailyQuestClaimableCount = useMemo(
+    () => getDailyQuestClaimableCount(dailyQuests),
+    [dailyQuests],
+  );
 
   return (
     <div
@@ -1948,9 +3714,15 @@ export function App() {
         />
       )}
 
-      {/* First-Time Player Name Prompt */}
+      {/* Login / Guest Gate Modal (New players & Post-Logout) */}
       {showNamePrompt && (
-        <NamePromptModal onSubmitName={handleUpdatePlayerName} />
+        <NamePromptModal
+          onSubmitName={handleEnterAsGuest}
+          onGoogleSignIn={() => void handleGoogleSignIn()}
+          authLoading={authLoading}
+          authError={authError}
+          wasSignedOut={wasSignedOut}
+        />
       )}
 
       {/* Full-viewport Game Stage (no top brown bar, no bottom footer bar) */}
@@ -1958,7 +3730,7 @@ export function App() {
         <canvas
           ref={canvasRef}
           className="block w-full h-full"
-          aria-label="Hug a Housemate play arena"
+          aria-label="The Housemates play arena"
         />
 
         {/* Dedicated Multiplayer 2.5D Canvas */}
@@ -2065,6 +3837,8 @@ export function App() {
             customCharacters={customInventory.characters}
             muted={muted}
             isSinglePlayer={true}
+            speedSodaReady={tagSpeedSodaReady}
+            onTriggerSpeedSoda={handleTriggerSpeedSoda}
             onToggleMute={handleToggleMute}
             onAction={() => localTagRef.current?.triggerTagAction()}
             onPush={() => { }}
@@ -2075,14 +3849,20 @@ export function App() {
             onToggleActivityEvent={() => { }}
             onSelectCharacter={() => { }}
             onReturnToLobby={() => {
+              tagSpeedSodaReadyRef.current = false;
+              setTagSpeedSodaReady(false);
               localTagRef.current?.stop();
               setSingleTagResult(null);
             }}
             onStartAgain={() => {
               setSingleTagResult(null);
+              tagSpeedSodaReadyRef.current = false;
+              setTagSpeedSodaReady(false);
               localTagRef.current?.restart();
             }}
             onLeaveRoom={() => {
+              tagSpeedSodaReadyRef.current = false;
+              setTagSpeedSodaReady(false);
               localTagRef.current?.stop();
               setSingleTagResult(null);
             }}
@@ -2141,6 +3921,37 @@ export function App() {
           roomSnapshot &&
           (() => {
             const activeMp = mpClientRef.current;
+            if (roomSnapshot.mode === 'arm_wrestling' && roomSnapshot.armWrestling) {
+              return (
+                <Suspense fallback={null}>
+                  <ArmWrestlingGame
+                    equippedSkins={skinInventory.equippedByHousemate}
+                    onlineSession={{
+                      state: roomSnapshot.armWrestling,
+                      myUid: mpLocalUid,
+                      isHost: roomSnapshot.hostUid === mpLocalUid,
+                      roomCode: roomSnapshot.code,
+                      onStrike: (acc) => activeMp?.emitArmStrike(acc),
+                      onReturnToLobby: () => {
+                        setOnlineMatchResult(null);
+                        activeMp?.returnToLobby();
+                      },
+                      onStartRematch: () => {
+                        setOnlineMatchResult(null);
+                        activeMp?.startMatch();
+                      },
+                    }}
+                    onClose={() => {
+                      activeMp?.leaveRoom();
+                      setOnlineMatchResult(null);
+                    }}
+                    onCompleteMatch={() => {
+                      // Coin rewards and stats are already recorded via the authoritative match:ended event
+                    }}
+                  />
+                </Suspense>
+              );
+            }
             if (roomSnapshot.mode === 'pasa_picha' || roomSnapshot.mode === 'dowee_donut') {
               return (
                 <MiniGameOverlay
@@ -2204,6 +4015,8 @@ export function App() {
                 equippedSkins={skinInventory.equippedByHousemate}
                 customCharacters={customInventory.characters}
                 isLocalMode={false}
+                speedSodaReady={tagSpeedSodaReady}
+                onTriggerSpeedSoda={handleTriggerSpeedSoda}
                 muted={muted}
                 onToggleMute={handleToggleMute}
                 onAction={() => activeMp?.triggerAction()}
@@ -2243,6 +4056,7 @@ export function App() {
             gamepadConnected={gamepadConnected}
             onToggleMute={handleToggleMute}
             onPause={handlePause}
+            onSummonShea={() => engineRef.current?.summonShea()}
           />
         )}
 
@@ -2258,7 +4072,28 @@ export function App() {
         {/* Touch controls on mobile/tablet/touch devices */}
         {!inMultiplayerMatch && !inSingleMiniMatch && !inSingleTagMatch && hud.phase === 'PLAYING' && showTouchPad && (
           <TouchControls
-            canHugNow={hud.canHugNow}
+            canHugNow={hud.canHugNow || Boolean(hud.canPickUpMop)}
+            actionLabel={
+              hud.role === 'jeo'
+                ? 'Bonk'
+                : hud.canPickUpMop
+                  ? 'Grab'
+                  : hud.hasStolenMop && !hud.canHugNow
+                    ? 'Bonk'
+                    : 'Hug'
+            }
+            actionKind={
+              hud.role === 'jeo' || (hud.hasStolenMop && !hud.canHugNow && !hud.canPickUpMop)
+                ? 'bonk'
+                : 'hug'
+            }
+            actionCooldown={
+              hud.role === 'jeo'
+                ? hud.jeoActionCooldown ?? 0
+                : hud.hasStolenMop && !hud.canHugNow
+                  ? hud.mopAttackCooldown ?? 0
+                  : 0
+            }
             onJoystick={handleJoystick}
             onSprintChange={handleSprintChange}
             onHug={handleHug}
@@ -2274,9 +4109,35 @@ export function App() {
             bestRecords={bestRecords}
             careerStats={careerStats}
             rankState={rankState}
+            rankWins={syncedRankWins}
+            dailyQuestClaimableCount={dailyQuestClaimableCount}
             equippedSkins={skinInventory.equippedByHousemate}
             customCharacters={customInventory.characters}
+            housemateRoster={housemateRoster}
             hugAvatarId={hugAvatarId}
+            hugRole={hugRole}
+            bagItemCount={
+              (bagItems.mop ?? 0) +
+              (bagItems.shield_charm ?? 0) +
+              (bagItems.summon_shea ?? 0) +
+              (bagItems.speed_soda ?? 0) +
+              (sagaBoosters.fudgee ?? 0) +
+              (sagaBoosters.pizza ?? 0) +
+              (sagaBoosters.donut ?? 0) +
+              (sagaBoosters.domino ?? 0)
+            }
+            mopCount={bagItems.mop}
+            equipMopForHug={equipMopForHug}
+            onToggleEquipMop={handleToggleEquipMop}
+            shieldCount={bagItems.shield_charm}
+            equipShieldForHug={equipShieldForHug}
+            onToggleEquipShield={handleToggleEquipShield}
+            summonSheaCount={bagItems.summon_shea}
+            equipSummonSheaForHug={equipSummonSheaForHug}
+            onToggleEquipSummonShea={handleToggleEquipSummonShea}
+            speedSodaCount={bagItems.speed_soda}
+            equipSpeedSodaForTag={equipSpeedSodaForTag}
+            onToggleEquipSpeedSoda={handleToggleEquipSpeedSoda}
             unreadMailCount={
               allMailItems.filter((m) => !readMailIds.includes(m.id)).length
             }
@@ -2295,6 +4156,10 @@ export function App() {
             }}
             onSelectDifficulty={handleSelectDifficulty}
             onSelectHugAvatar={handleSelectHugAvatar}
+            onSelectHugRole={(nextRole) => {
+              sound.playClick();
+              setHugRole(nextRole);
+            }}
             onStart={handleStart}
             onStartSoloTag={(opts: Omit<LocalTagStartOptions, 'displayName' | 'equippedSkins'>) => {
               sound.playClick();
@@ -2303,8 +4168,22 @@ export function App() {
               }
               setSingleTagResult(null);
               setSingleTagRoomLabel('Living Area');
+              // Speed Soda is click-to-trigger (button or key [2]) during the match — do NOT consume at start
+              const sodaReady =
+                equipSpeedSodaForTagRef.current &&
+                (bagItemsRef.current.speed_soda ?? 0) > 0;
+              tagSpeedSodaReadyRef.current = sodaReady;
+              setTagSpeedSodaReady(sodaReady);
+              const activeCastIds = [
+                'ronnie',
+                'jeo',
+                ...applyRosterToProfiles(HOUSEMATE_PROFILES, housemateRosterRef.current).map((p) => p.id),
+                ...applyRosterToProfiles(NPC_PROFILES, housemateRosterRef.current).map((p) => p.id),
+              ];
               localTagRef.current?.start({
                 ...opts,
+                activeCastIds,
+                useSpeedSoda: false,
                 customAvatar: resolveCustomAvatar(opts.characterId),
                 displayName: playerProfile.name || 'You',
                 equippedSkins: skinInventory.equippedByHousemate,
@@ -2322,6 +4201,25 @@ export function App() {
                 customAvatar: resolveCustomAvatar(opts.characterId),
                 displayName: playerProfile.name || 'You',
                 equippedSkins: skinInventory.equippedByHousemate,
+              });
+            }}
+            onStartArmWrestling={(playerId, opponentId) => {
+              sound.playClick();
+              setArmPlayerId(playerId);
+              setArmOpponentId(opponentId);
+              setShowArmWrestling(true);
+            }}
+            onStartHousemateSaga={(stageId) => {
+              sound.playClick();
+              setSagaStageId(stageId);
+              setShowHousemateSaga(true);
+            }}
+            onStartJigsawPuzzle={(opts) => {
+              sound.playClick();
+              setJigsawModal({
+                open: true,
+                forceNewRandom: Boolean(opts?.forceNewRandom),
+                customPhoto: opts?.customPhoto ?? null,
               });
             }}
             onOpenProfile={() => {
@@ -2345,6 +4243,14 @@ export function App() {
               setShopInitialTab('all');
               setShowShop(true);
             }}
+            onOpenBag={() => {
+              sound.playClick();
+              setShowBagModal(true);
+            }}
+            onOpenShipVoting={() => {
+              sound.playClick();
+              setShowShipVoting(true);
+            }}
             onOpenLeaderboard={() => {
               sound.playClick();
               setShowLeaderboard(true);
@@ -2356,6 +4262,11 @@ export function App() {
             onOpenMail={() => {
               sound.playClick();
               setShowMail(true);
+            }}
+            onOpenDailyQuests={() => {
+              sound.playClick();
+              setDailyQuests(loadDailyQuestsState());
+              setShowDailyQuests(true);
             }}
             onClickMultiplayer={handleClickMultiplayer}
           />
@@ -2390,6 +4301,7 @@ export function App() {
               bestRecords={bestRecords}
               careerStats={careerStats}
               rankState={rankState}
+              rankWins={syncedRankWins}
               muted={muted}
               touchControlsMode={touchControlsMode}
               user={mpUser}
@@ -2398,6 +4310,7 @@ export function App() {
               cloudProfile={cloudProfile}
               equippedSkins={skinInventory.equippedByHousemate}
               customCharacters={customInventory.characters}
+              housemateRoster={housemateRoster}
               favoriteCharacter={resolvedFavoriteChar}
               onToggleMute={handleToggleMute}
               onChangeTouchControlsMode={handleChangeTouchControlsMode}
@@ -2415,11 +4328,14 @@ export function App() {
               coins={playerProfile.coins}
               inventory={customInventory}
               skinInventory={skinInventory}
+              housemateRoster={housemateRoster}
               onClose={() => setShowCustomization(false)}
               onBuySlot={handleBuyCustomSlot}
               onSaveCharacter={handleSaveCustomCharacter}
               onSelectActiveCustom={handleSelectActiveCustom}
               onEquipSkin={handleEquipSkin}
+              onEquipShopHousemate={handleEquipShopHousemate}
+              onUnequipShopHousemate={handleUnequipShopHousemate}
               onOpenShop={(tab = 'all') => {
                 setShowCustomization(false);
                 setShopInitialTab(tab);
@@ -2469,6 +4385,13 @@ export function App() {
           onClose={() => setShowMail(false)}
         />
 
+        <DailyQuestsModal
+          open={showDailyQuests}
+          state={dailyQuests}
+          onClaimQuest={handleClaimDailyQuest}
+          onClose={() => setShowDailyQuests(false)}
+        />
+
         <Suspense fallback={null}>
           <LeaderboardModal
             open={showLeaderboard}
@@ -2476,6 +4399,7 @@ export function App() {
             localUid={mpLocalUid}
             authLoading={authLoading}
             cloudProfile={cloudProfile}
+            rankWins={syncedRankWins}
             localName={playerProfile.name || 'Housemate'}
             favoriteCharacter={resolvedFavoriteChar}
             equippedSkins={skinInventory.equippedByHousemate}
@@ -2503,10 +4427,98 @@ export function App() {
           open={showShop}
           coins={playerProfile.coins}
           skinInventory={skinInventory}
+          sagaBoosters={sagaBoosters}
+          bagItems={bagItems}
+          housemateRoster={housemateRoster}
           initialTab={shopInitialTab}
           onBuySkin={handleBuySkin}
+          onBuySagaBooster={handleBuySagaBooster}
+          onBuyBagItem={handleBuyBagItem}
+          onBuyHousemate={handleBuyHousemate}
+          onOpenCustomize={() => {
+            setShowShop(false);
+            setShowCustomization(true);
+          }}
+          onOpenCrate={handleOpenCrate}
+          onOpenCrates={handleOpenCrates}
           onClose={() => setShowShop(false)}
         />
+
+        <BagModal
+          open={showBagModal}
+          bagItems={bagItems}
+          sagaBoosters={sagaBoosters}
+          equipMopForHug={equipMopForHug}
+          equipShieldForHug={equipShieldForHug}
+          equipSummonSheaForHug={equipSummonSheaForHug}
+          equipSpeedSodaForTag={equipSpeedSodaForTag}
+          onToggleEquipMop={handleToggleEquipMop}
+          onToggleEquipShield={handleToggleEquipShield}
+          onToggleEquipSummonShea={handleToggleEquipSummonShea}
+          onToggleEquipSpeedSoda={handleToggleEquipSpeedSoda}
+          onOpenShop={() => {
+            setShowBagModal(false);
+            setShopInitialTab('all');
+            setShowShop(true);
+          }}
+          onClose={() => setShowBagModal(false)}
+        />
+
+        <Suspense fallback={null}>
+          {showArmWrestling && (
+            <ArmWrestlingGame
+              initialPlayerId={armPlayerId}
+              initialOpponentId={armOpponentId}
+              equippedSkins={skinInventory.equippedByHousemate}
+              onClose={() => setShowArmWrestling(false)}
+              onCompleteMatch={handleCompleteArmWrestling}
+            />
+          )}
+        </Suspense>
+
+        <Suspense fallback={null}>
+          {showHousemateSaga && (
+            <HousemateSagaGame
+              initialStageId={sagaStageId}
+              equippedSkins={skinInventory.equippedByHousemate}
+              boosterInventory={sagaBoosters}
+              onConsumeBooster={handleConsumeSagaBooster}
+              onClose={() => setShowHousemateSaga(false)}
+              onCompleteMatch={handleCompleteSaga}
+            />
+          )}
+        </Suspense>
+
+        <Suspense fallback={null}>
+          {jigsawModal.open && (
+            <JigsawPuzzleGame
+              open={jigsawModal.open}
+              coins={playerProfile.coins}
+              forceNewRandom={jigsawModal.forceNewRandom}
+              initialCustomPhoto={jigsawModal.customPhoto}
+              onComplete={handleCompleteJigsaw}
+              onClose={() =>
+                setJigsawModal({ open: false, forceNewRandom: false, customPhoto: null })
+              }
+            />
+          )}
+        </Suspense>
+
+        <Suspense fallback={null}>
+          {showShipVoting && (
+            <ShipVotingModal
+              open={showShipVoting}
+              uid={mpUser?.uid ?? null}
+              equippedSkins={skinInventory.equippedByHousemate}
+              onVoteCast={handleShipVoteCast}
+              onRequireSignIn={() => {
+                setShowShipVoting(false);
+                void handleGoogleSignIn();
+              }}
+              onClose={() => setShowShipVoting(false)}
+            />
+          )}
+        </Suspense>
 
         <HousematesInfoModal
           open={housematesModal.open}
@@ -2527,9 +4539,10 @@ export function App() {
               localName={playerProfile.name || 'Housemate'}
               localCoins={playerProfile.coins}
               favoriteCharacter={resolvedFavoriteChar}
-              rankStars={rankState.stars}
+              rankStars={syncedRankWins}
               equippedSkins={skinInventory.equippedByHousemate}
               customCharacters={customInventory.characters}
+              housemateRoster={housemateRoster}
               sessionTransport="online"
               serverConnected={mpConnected}
               lanUrls={lanUrls}
@@ -2537,6 +4550,9 @@ export function App() {
               roomSnapshot={roomSnapshot}
               errorToast={mpErrorToast}
               maintenanceMessage={MULTIPLAYER_MAINTENANCE_MESSAGE}
+              speedSodaCount={bagItems.speed_soda}
+              equipSpeedSodaForTag={equipSpeedSodaForTag}
+              onToggleEquipSpeedSoda={handleToggleEquipSpeedSoda}
               onClose={() => setShowMultiplayer(false)}
               onOpenProfile={() => {
                 sound.playClick();
@@ -2552,6 +4568,7 @@ export function App() {
                 maxPlayers: number;
                 tagTargetPlayers?: number;
                 tagChaserCount?: number;
+                tagMode?: 'rescue' | 'no_save';
                 characterId: string;
                 transport: 'local' | 'online';
               }) => {
@@ -2603,6 +4620,9 @@ export function App() {
               onSetTeam={(team) => {
                 mpClientRef.current?.setTeam(team);
               }}
+              onSetTagRole={(role) => {
+                mpClientRef.current?.setTagRole(role);
+              }}
             />
           )}
 
@@ -2612,6 +4632,7 @@ export function App() {
               initialMode={singleMiniInitialMode}
               equippedSkins={skinInventory.equippedByHousemate}
               customCharacters={customInventory.characters}
+              housemateRoster={housemateRoster}
               onClose={() => setShowSingleMiniModal(false)}
               onStart={({
                 mode,

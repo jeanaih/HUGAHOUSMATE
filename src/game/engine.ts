@@ -37,6 +37,8 @@ import {
   JEO_COOLDOWN_SEC,
   JEO_GUARD_GEHLEE_RADIUS,
   JEO_GUARD_LINES,
+  JEO_GEHLEE_HUG_SCRIPT,
+  JEO_GEHLEE_POST_HUG_LINES,
   JEO_HIT_LINES,
   JEO_HITS_PER_COIN_PENALTY,
   JEO_IDLE_LINES,
@@ -77,23 +79,32 @@ import {
   WALL_TOP,
 } from './config';
 import type { CustomCharacterConfig } from './customCharacter';
+import {
+  applyRosterToProfiles,
+  SHOP_HOUSEMATE_PROFILES,
+  type HousemateRosterState,
+} from './newHousemates';
 import { computeCamera, HouseRenderer, type CameraState } from './renderer';
 import { sound } from './sound';
 import type {
   AchievementTier,
+  ActiveKuyaEvent,
   ActivitySpot,
   BestRecordsMap,
   CoffeePickup,
   DifficultyId,
   Direction,
   DoorEntity,
+  EmoteKind,
   GamePhase,
   GameResult,
   HouseActivityKind,
   HousemateEntity,
   HousemateProfile,
   HudSnapshot,
+  HugPlayerRole,
   JeoEntity,
+  KuyaEventKind,
   NavNode,
   Particle,
   PlayerEntity,
@@ -298,7 +309,7 @@ function segmentHitsBarrier(
         return true;
       }
     }
-    if (pointHitsObstacle(px, py, 10, ignoreObstacleId)) {
+    if (pointHitsObstacle(px, py, 14, ignoreObstacleId)) {
       return true;
     }
   }
@@ -928,6 +939,42 @@ function resolveWorldAndObstacles(
     }
   }
 
+  if (!allowPrivateRooms) {
+    for (const door of doors) {
+      if (!door.lockedForPlayer) continue;
+      if (door.id === 'door-confession') {
+        if (
+          pointInBox(entity.x, entity.y, ROOM_ZONES.confession) ||
+          pointInBox(entity.x, entity.y, ROOM_ZONES.confessionAlcove)
+        ) {
+          entity.x = Math.min(entity.x, 806 - r);
+          entity.y = clamp(entity.y, 120 + r, 198 - r);
+          hitLockedDoor = door;
+        }
+      } else if (door.id === 'door-activity') {
+        if (
+          pointInBox(entity.x, entity.y, ROOM_ZONES.activityMain) ||
+          pointInBox(entity.x, entity.y, ROOM_ZONES.activityTop) ||
+          pointInBox(entity.x, entity.y, ROOM_ZONES.activitySouthLeft)
+        ) {
+          entity.y = Math.max(entity.y, 120 + r);
+          entity.x = clamp(entity.x, 680 + r, 790 - r);
+          hitLockedDoor = door;
+        }
+      } else if (door.id === 'door-cr1') {
+        if (pointInBox(entity.x, entity.y, ROOM_ZONES.cr1)) {
+          entity.y = Math.min(entity.y, 1324 - r);
+          hitLockedDoor = door;
+        }
+      } else if (door.id === 'door-cr2') {
+        if (pointInBox(entity.x, entity.y, ROOM_ZONES.cr2)) {
+          entity.y = Math.min(entity.y, 1324 - r);
+          hitLockedDoor = door;
+        }
+      }
+    }
+  }
+
   entity.x = clamp(entity.x, WALL_LEFT + r, WALL_RIGHT - r);
   entity.y = clamp(entity.y, WALL_TOP + r, WALL_BOTTOM - r);
   return hitLockedDoor;
@@ -939,9 +986,10 @@ function tickBubble(bubble: SpeechBubble | null, dt: number): SpeechBubble | nul
   return bubble.ttl <= 0 ? null : bubble;
 }
 
-function deployRandomRoster(): HousemateProfile[] {
-  const gehlee = HOUSEMATE_PROFILES.find((p) => p.id === 'gehlee') ?? HOUSEMATE_PROFILES[0];
-  const others = shuffle(HOUSEMATE_PROFILES.filter((p) => p.id !== gehlee.id)).slice(
+function deployRandomRoster(roster?: HousemateRosterState | null): HousemateProfile[] {
+  const effectiveProfiles = applyRosterToProfiles(HOUSEMATE_PROFILES, roster);
+  const gehlee = effectiveProfiles.find((p) => p.id === 'gehlee') ?? effectiveProfiles[0];
+  const others = shuffle(effectiveProfiles.filter((p) => p.id !== gehlee.id)).slice(
     0,
     DEPLOY_COUNT - 1,
   );
@@ -953,11 +1001,26 @@ export interface EngineCallbacks {
   onFinish: (result: GameResult) => void;
   getBestRecords: () => BestRecordsMap;
   getEquippedSkins?: () => Record<string, string>;
+  getHousemateRoster?: () => HousemateRosterState | undefined;
   getPlayerCustomAvatar?: () => CustomCharacterConfig | undefined;
+  onEmoteUsed?: (kind: EmoteKind) => void;
+  onKuyaEventSurvived?: () => void;
   saveBestRecord: (
     summary: RoundStatsSummary,
   ) => { isNewBest: boolean; newlyUnlockedBadges: AchievementTier[] };
 }
+
+const JEO_SHEA_CONVO_SCRIPT: Array<{ speaker: 'shea' | 'jeo'; text: string }> = [
+  { speaker: 'shea', text: "'Di ka na nag-good morning sa'kin, no?" },
+  { speaker: 'shea', text: 'Walang tingin, walang ngiti kanina.' },
+  { speaker: 'shea', text: "Aminin mo—crush mo 'ko, no?" },
+  { speaker: 'jeo', text: 'Uy, hindi ah!' },
+  { speaker: 'jeo', text: "Ikaw nga 'tong umamin kay Kuya" },
+  { speaker: 'jeo', text: 'na crush MO ko.' },
+  { speaker: 'jeo', text: 'Dumidistansya lang ako' },
+  { speaker: 'jeo', text: 'para walang ma-misinterpret dito.' },
+  { speaker: 'shea', text: 'Grabe, biglang cold?' },
+];
 
 export class GameEngine {
   private canvas: HTMLCanvasElement;
@@ -975,6 +1038,14 @@ export class GameEngine {
 
   private phase: GamePhase = 'TITLE_MENU';
   private difficulty: DifficultyId = 'classic';
+  private playerRole: HugPlayerRole = 'ronnie';
+  private jeoStamina = 100;
+  private jeoStaminaExhausted = false;
+  private jeoAttackCooldown = 0;
+  private playerMopCooldown = 0;
+  private playerMopHitDone = false;
+  private mopDropGraceTimer = 0;
+  private jeoReclaimedProtective = false;
 
   private player: PlayerEntity;
   private housemates: HousemateEntity[] = [];
@@ -992,6 +1063,10 @@ export class GameEngine {
   };
   private rarePickupCooldown = 16;
   private timeFreezeTimer = 0;
+  private kuyaEvent: ActiveKuyaEvent | null = null;
+  private kuyaEventCooldown = 16;
+  private kuyaEventsSurvived = 0;
+  private lastKuyaEventKind: KuyaEventKind | null = null;
   private particles: Particle[] = [];
 
   private timeLeft = 300;
@@ -1019,6 +1094,20 @@ export class GameEngine {
   private gatheringCooldown = 9.5;
   private jeoSofaSpotId: string | null = null;
   private jeoNextSeatBreak = 12;
+  private jeoGehleeHugPhase: 'none' | 'approach' | 'hugging' | 'walk_away' | 'done' = 'none';
+  private jeoGehleeHugTimer = 0;
+  private jeoGehleeLineIdx = -1;
+  private jeoGehleeHeartTimer = 0;
+  private jeoSheaPhase: 'none' | 'active' | 'done' = 'none';
+  private jeoSheaTimer = 0;
+  private jeoSheaLineIdx = -1;
+  private summonSheaCharges = 0;
+  private jeoSheaSpawnedId: string | null = null;
+  private jeoApproachTimer = 0;
+  private jeoSprainCooldown = 0;
+  private jeoNextDiningBreak = 14;
+  private jeoEscapeTimer = 0;
+  private jeoEscapeAngle = 0;
 
   private keys = new Set<string>();
   private joyX = 0;
@@ -1077,13 +1166,21 @@ export class GameEngine {
       stunTimer: 0,
       knockVx: 0,
       knockVy: 0,
+      hasMop: false,
+      mopAttackTimer: 0,
+      mopAttackDuration: 0.34,
+      mopAttackAngle: 0,
+      emoteKind: null,
+      emoteTimer: 0,
       bubble: null,
     };
   }
 
   private createHousemates(): HousemateEntity[] {
     const equippedSkins = this.callbacks.getEquippedSkins?.() ?? {};
-    const roster = [...deployRandomRoster(), ...NPC_PROFILES].map((base) =>
+    const houseRoster = this.callbacks.getHousemateRoster?.();
+    const effectiveNpcs = applyRosterToProfiles(NPC_PROFILES, houseRoster);
+    const roster = [...deployRandomRoster(houseRoster), ...effectiveNpcs].map((base) =>
       applyEquippedSkinToProfile(base, equippedSkins),
     );
     const shuffledSlots = shuffle(HOUSEMATE_SPAWN_SLOTS);
@@ -1141,6 +1238,9 @@ export class GameEngine {
         isEating: false,
         isWashingDishes: false,
         isDoingLaundry: false,
+        isFoldingClothes: false,
+        isDancing: false,
+        isHuggingJeo: false,
         needsDishWash: false,
         isLiftingDumbbell: false,
         onTreadmill: false,
@@ -1189,6 +1289,13 @@ export class GameEngine {
       stuckTimer: 0,
       lastProgressX: sx,
       lastProgressY: sy,
+      isHuggingGehlee: false,
+      mopStolen: false,
+      sprainTimer: 0,
+      stunTimer: 0,
+      knockVx: 0,
+      knockVy: 0,
+      droppedMopPos: null,
     };
     resolveWorldAndObstacles(entity, this.doors, false, undefined, 'girls');
     return entity;
@@ -1210,6 +1317,8 @@ export class GameEngine {
     hm.isEating = false;
     hm.isWashingDishes = false;
     hm.isDoingLaundry = false;
+    hm.isFoldingClothes = false;
+    hm.isDancing = false;
     hm.isLiftingDumbbell = false;
     hm.onTreadmill = false;
     hm.inSauna = false;
@@ -1229,6 +1338,8 @@ export class GameEngine {
     hm.isEating = false;
     hm.isWashingDishes = false;
     hm.isDoingLaundry = false;
+    hm.isFoldingClothes = false;
+    hm.isDancing = false;
     hm.isLiftingDumbbell = false;
     hm.onTreadmill = false;
     hm.inSauna = false;
@@ -1248,6 +1359,11 @@ export class GameEngine {
       if (forbidden === 'boys' && pointInBox(spot.x, spot.y, ROOM_ZONES.boys)) return false;
       if (forbidden === 'girls' && pointInBox(spot.x, spot.y, ROOM_ZONES.girls)) return false;
       if (spot.kind === 'bed' && spot.bedOwnerId !== hm.profile.id) return false;
+      if (spot.kind === 'fold_clothes' && hm.profile.id !== 'anthony') return false;
+      if (spot.kind === 'eugene_floor_sleep' && hm.profile.id !== 'eugene') return false;
+      if (spot.kind === 'dance' && hm.profile.id !== 'lorelaine' && hm.profile.id !== 'race') {
+        return false;
+      }
       if (spot.kind === excludeKind) return false;
       if (
         (spot.kind === 'cr1' ||
@@ -1257,6 +1373,9 @@ export class GameEngine {
           spot.kind === 'cook' ||
           spot.kind === 'wash' ||
           spot.kind === 'laundry' ||
+          spot.kind === 'fold_clothes' ||
+          spot.kind === 'eugene_floor_sleep' ||
+          spot.kind === 'dance' ||
           spot.kind === 'confession' ||
           spot.kind === 'activity' ||
           spot.kind === 'lounge' ||
@@ -1306,10 +1425,34 @@ export class GameEngine {
     if (id === 'nathan') {
       preferred = available.filter((s) => s.kind === 'bed' || s.kind === 'lounge');
     } else if (id === 'anthony') {
-      preferred = available.filter((s) => s.kind === 'dumbbell' || s.kind === 'treadmill');
+      const foldSpot = available.find((s) => s.kind === 'fold_clothes');
+      if (foldSpot && Math.random() < 0.55) {
+        preferred = [foldSpot];
+      } else {
+        preferred = available.filter(
+          (s) => s.kind === 'dumbbell' || s.kind === 'treadmill' || s.kind === 'fold_clothes',
+        );
+      }
     } else if (id === 'lorelaine') {
-      preferred = available.filter((s) => s.kind === 'bed' || s.kind === 'lounge');
-    } else if (id === 'victoria' || id === 'race') {
+      const danceSpots = available.filter((s) => s.kind === 'dance');
+      if (danceSpots.length > 0 && Math.random() < 0.58) {
+        preferred = danceSpots;
+      } else {
+        preferred = available.filter((s) => s.kind === 'bed' || s.kind === 'lounge' || s.kind === 'dance');
+      }
+    } else if (id === 'eugene') {
+      const floorSleep = available.find((s) => s.kind === 'eugene_floor_sleep');
+      if (floorSleep && Math.random() < 0.58) {
+        preferred = [floorSleep];
+      }
+    } else if (id === 'race') {
+      const danceSpots = available.filter((s) => s.kind === 'dance');
+      if (danceSpots.length > 0 && Math.random() < 0.58) {
+        preferred = danceSpots;
+      } else {
+        preferred = available.filter((s) => s.kind === 'sofa' || s.kind === 'dining' || s.kind === 'dance');
+      }
+    } else if (id === 'victoria') {
       preferred = available.filter((s) => s.kind === 'sofa' || s.kind === 'dining');
     } else if (id === 'winwyn') {
       preferred = available.filter(
@@ -1319,12 +1462,25 @@ export class GameEngine {
           s.id === 'spot-kitchen-snack' ||
           s.kind === 'dining',
       );
-    } else if (id === 'gehlee' && this.jeo?.isSeated) {
-      preferred = available.filter((s) => s.kind === 'sofa');
+    } else if (id === 'gehlee') {
+      if (this.jeo?.isSeated) {
+        preferred = available.filter((s) => s.kind === 'sofa' || s.kind === 'dining');
+      } else if (this.jeoNextDiningBreak <= 0) {
+        preferred = available.filter((s) => s.kind === 'dining');
+        this.jeoNextDiningBreak = 18 + Math.random() * 8;
+      }
     }
 
     const usePreferred =
-      preferred.length > 0 && Math.random() < (id === 'gehlee' && this.jeo?.isSeated ? 0.85 : 0.44);
+      preferred.length > 0 &&
+      Math.random() <
+        (id === 'gehlee' && (this.jeo?.isSeated || preferred[0]?.kind === 'dining')
+          ? 0.85
+          : (id === 'anthony' && preferred[0]?.kind === 'fold_clothes') ||
+              (id === 'eugene' && preferred[0]?.kind === 'eugene_floor_sleep') ||
+              ((id === 'lorelaine' || id === 'race') && preferred[0]?.kind === 'dance')
+            ? 0.9
+            : 0.44);
     const fallbackPool = available.length > 0 ? available : ACTIVITY_SPOTS.filter((s) => {
       if (forbidden === 'boys' && pointInBox(s.x, s.y, ROOM_ZONES.boys)) return false;
       if (forbidden === 'girls' && pointInBox(s.x, s.y, ROOM_ZONES.girls)) return false;
@@ -1364,7 +1520,7 @@ export class GameEngine {
   }
 
   public syncEquippedSkins(equippedSkins: Record<string, string>): void {
-    const baseAll = [...HOUSEMATE_PROFILES, ...NPC_PROFILES];
+    const baseAll = [...HOUSEMATE_PROFILES, ...NPC_PROFILES, ...SHOP_HOUSEMATE_PROFILES];
     for (const hm of this.housemates) {
       const base = baseAll.find((p) => p.id === hm.profile.id);
       if (base) {
@@ -1373,31 +1529,104 @@ export class GameEngine {
     }
   }
 
+  public syncHousemateRoster(): void {
+    if (this.phase === 'TITLE_MENU') {
+      this.housemates = this.createHousemates();
+    }
+  }
+
   public getPhase(): GamePhase {
     return this.phase;
   }
 
-  public startGame(difficulty?: DifficultyId): void {
+  public startGame(
+    difficulty?: DifficultyId,
+    role?: HugPlayerRole,
+    opts?: { startWithMop?: boolean; startWithShield?: boolean; startWithSummonShea?: boolean },
+  ): void {
     if (difficulty) this.difficulty = difficulty;
+    if (role) this.playerRole = role;
     const cfg = DIFFICULTIES[this.difficulty];
 
     this.phase = 'PLAYING';
     this.doors = this.createDoors();
     this.player = this.createPlayer();
-    this.player.bubble = {
-      text: pick(RONNIE_START_LINES),
-      ttl: 1.5,
-      maxTtl: 1.5,
-      tone: 'love',
-    };
     this.housemates = this.createHousemates();
     this.jeo = this.createJeo();
-    this.jeo.bubble = {
-      text: 'Linis muna...',
-      ttl: 1.6,
-      maxTtl: 1.6,
-      tone: 'neutral',
-    };
+    this.jeoStamina = 100;
+    this.jeoStaminaExhausted = false;
+    this.jeoAttackCooldown = 0;
+    this.playerMopCooldown = 0;
+    this.playerMopHitDone = false;
+    this.mopDropGraceTimer = 0;
+    this.jeoReclaimedProtective = false;
+    this.summonSheaCharges = role !== 'jeo' && opts?.startWithSummonShea ? 1 : 0;
+
+    if (this.playerRole === 'jeo') {
+      this.player.bubble = {
+        text: 'Hahabulan ng hug!',
+        ttl: 1.5,
+        maxTtl: 1.5,
+        tone: 'alert',
+      };
+      this.jeo.bubble = {
+        text: 'Protektahan ang girls!',
+        ttl: 1.8,
+        maxTtl: 1.8,
+        tone: 'boost',
+      };
+      this.jeo.foreverFrowning = true;
+    } else {
+      if (opts?.startWithMop) {
+        this.player.hasMop = true;
+        this.player.hasOwnMop = true;
+      }
+      if (opts?.startWithShield) {
+        this.player.shieldCharges = 2;
+      }
+      if (opts?.startWithSummonShea) {
+        this.player.bubble = {
+          text: 'Summon Shea ready! [1 / E] 👑',
+          ttl: 2.0,
+          maxTtl: 2.0,
+          tone: 'boost',
+        };
+      } else if (opts?.startWithMop && opts?.startWithShield) {
+        this.player.bubble = {
+          text: 'Mop + Shield ready! 🛡️🧹',
+          ttl: 2.0,
+          maxTtl: 2.0,
+          tone: 'boost',
+        };
+      } else if (opts?.startWithMop) {
+        this.player.bubble = {
+          text: 'May sariling Mop ako! 🧹',
+          ttl: 1.8,
+          maxTtl: 1.8,
+          tone: 'boost',
+        };
+      } else if (opts?.startWithShield) {
+        this.player.bubble = {
+          text: 'Shield Charm active! (2 hits) 🛡️',
+          ttl: 2.0,
+          maxTtl: 2.0,
+          tone: 'boost',
+        };
+      } else {
+        this.player.bubble = {
+          text: pick(RONNIE_START_LINES),
+          ttl: 1.5,
+          maxTtl: 1.5,
+          tone: 'love',
+        };
+      }
+      this.jeo.bubble = {
+        text: 'Linis muna...',
+        ttl: 1.6,
+        maxTtl: 1.6,
+        tone: 'neutral',
+      };
+    }
 
     this.particles = [];
     this.coffee = { active: false, x: 0, y: 0, ttl: 0, bobTime: 0 };
@@ -1405,6 +1634,10 @@ export class GameEngine {
     this.rarePickup = { active: false, kind: 'pizza', x: 0, y: 0, ttl: 0, bobTime: 0 };
     this.rarePickupCooldown = 14 + Math.random() * 6;
     this.timeFreezeTimer = 0;
+    this.kuyaEvent = null;
+    this.kuyaEventCooldown = 15 + Math.random() * 5;
+    this.kuyaEventsSurvived = 0;
+    this.lastKuyaEventKind = null;
 
     this.timeLeft = cfg.durationSec;
     this.elapsedSec = 0;
@@ -1427,7 +1660,19 @@ export class GameEngine {
     this.gatheringCooldown = 9.5;
     this.jeoSofaSpotId = null;
     this.jeoNextSeatBreak = 12;
-    this.camera = computeCamera(this.viewW, this.viewH, this.player.x, this.player.y, null, 0.016);
+    this.jeoGehleeHugPhase = 'none';
+    this.jeoGehleeHugTimer = 0;
+    this.jeoGehleeLineIdx = -1;
+    this.jeoGehleeHeartTimer = 0;
+    this.jeoSheaPhase = 'none';
+    this.jeoSheaTimer = 0;
+    this.jeoSheaLineIdx = -1;
+    this.jeoSheaSpawnedId = null;
+    this.jeoApproachTimer = 0;
+    this.jeoSprainCooldown = 0;
+    this.jeoNextDiningBreak = 14;
+    const focus = this.playerRole === 'jeo' ? this.jeo : this.player;
+    this.camera = computeCamera(this.viewW, this.viewH, focus.x, focus.y, null, 0.016);
 
     sound.playStart();
     this.emitHud(true);
@@ -1457,10 +1702,25 @@ export class GameEngine {
     this.player = this.createPlayer();
     this.housemates = this.createHousemates();
     this.jeo = this.createJeo();
+    this.jeoGehleeHugPhase = 'none';
+    this.jeoGehleeHugTimer = 0;
+    this.jeoGehleeLineIdx = -1;
+    this.jeoSheaPhase = 'none';
+    this.jeoSheaTimer = 0;
+    this.jeoSheaLineIdx = -1;
+    this.summonSheaCharges = 0;
+    this.jeoSheaSpawnedId = null;
+    this.jeoSprainCooldown = 0;
+    this.jeoNextDiningBreak = 14;
+    this.mopDropGraceTimer = 0;
+    this.jeoReclaimedProtective = false;
     this.particles = [];
     this.coffee.active = false;
     this.rarePickup.active = false;
     this.timeFreezeTimer = 0;
+    this.kuyaEvent = null;
+    this.kuyaEventCooldown = 16;
+    this.kuyaEventsSurvived = 0;
     this.timeLeft = DIFFICULTIES[this.difficulty].durationSec;
     this.huggedCount = 0;
     this.hugCoins = 0;
@@ -1468,6 +1728,53 @@ export class GameEngine {
     this.comboBanner = null;
     sound.stopVoiceLines();
     sound.playClick();
+    this.emitHud(true);
+  }
+
+  public triggerEmote(kind: EmoteKind): void {
+    if (this.phase !== 'PLAYING') return;
+    const isDefender = this.playerRole === 'jeo';
+    const actor = isDefender ? this.jeo : this.player;
+    actor.emoteKind = kind;
+    actor.emoteTimer = 2.6;
+
+    const emoteLabels: Record<EmoteKind, string> = {
+      dance: 'Sayaw time! 💃',
+      wave: 'Hi housemates! 👋',
+      heart: 'Spread love! 💖',
+      flex: 'PBB Flex! 💪',
+      bonk: 'Humanda kayo! 😜',
+    };
+    actor.bubble = {
+      text: emoteLabels[kind],
+      ttl: 1.6,
+      maxTtl: 1.6,
+      tone: kind === 'heart' ? 'love' : kind === 'bonk' ? 'alert' : 'boost',
+    };
+    sound.playClick();
+    if (kind === 'heart') {
+      this.spawnHugBurst(actor.x, actor.y - 26);
+    } else if (kind === 'dance' || kind === 'flex') {
+      this.spawnDust(actor.x, actor.y, 5);
+    }
+
+    if (kind === 'dance') {
+      for (const hm of this.housemates) {
+        if (hm.inPrivateRoom !== null) continue;
+        if (Math.hypot(hm.x - actor.x, hm.y - actor.y) <= 175) {
+          const isDancer = hm.profile.id === 'lorelaine' || hm.profile.id === 'race';
+          hm.bubble = {
+            text: isDancer ? 'Hataw kung hataw! 💃✨' : 'Vibe check! 🕺',
+            ttl: 1.8,
+            maxTtl: 1.8,
+            tone: 'love',
+          };
+          hm.bubbleCooldown = 3.0;
+        }
+      }
+    }
+
+    this.callbacks.onEmoteUsed?.(kind);
     this.emitHud(true);
   }
 
@@ -1498,7 +1805,157 @@ export class GameEngine {
     this.sprintHeldTouch = held;
   }
 
+  private canStealDroppedMop(maxDist = 78): boolean {
+    if (this.playerRole === 'jeo' || this.player.hasMop || this.player.hugTimer > 0) return false;
+    if (!this.jeo.droppedMopPos) return false;
+    if (
+      (this.jeo.isHuggingGehlee && !this.jeo.mopStolen) ||
+      (this.jeo.mopStolen && this.mopDropGraceTimer <= 0)
+    ) {
+      return (
+        Math.hypot(this.player.x - this.jeo.droppedMopPos.x, this.player.y - this.jeo.droppedMopPos.y) <=
+        maxDist
+      );
+    }
+    return false;
+  }
+
+  private stealJeoMop(): boolean {
+    if (!this.canStealDroppedMop(96)) return false;
+    const dm = this.jeo.droppedMopPos!;
+    const wasRePick = Boolean(this.jeo.mopStolen);
+    this.player.hasMop = true;
+    this.playerMopCooldown = 0;
+    this.jeo.mopStolen = true;
+    this.jeo.hideMop = true;
+    this.jeo.sprainTimer = 0;
+    this.jeo.droppedMopPos = null;
+    this.jeoReclaimedProtective = false;
+    this.spawnHugBurst(dm.x, dm.y - 10);
+    sound.playPickup();
+    this.player.bubble = {
+      text: wasRePick ? 'NAKUHA KO ULI MOP KO! 🧹' : 'AKIN NA MOP MO! 😈',
+      ttl: 1.9,
+      maxTtl: 1.9,
+      tone: 'boost',
+    };
+    this.emitHud(true);
+    return true;
+  }
+
+  public triggerMopAttack(): void {
+    if (this.phase !== 'PLAYING' || this.playerRole === 'jeo') return;
+    const p = this.player;
+    if (!p.hasMop || this.playerMopCooldown > 0 || (p.mopAttackTimer ?? 0) > 0) return;
+    const dxJ = this.jeo.x - p.x;
+    const dyJ = this.jeo.y - p.y;
+    const distJ = Math.hypot(dxJ, dyJ);
+    let ang = 0;
+    if (distJ <= 185) {
+      ang = Math.atan2(dyJ, dxJ);
+    } else if (Math.hypot(p.vx, p.vy) > 15) {
+      ang = Math.atan2(p.vy, p.vx);
+    } else if (p.direction === 'left') {
+      ang = Math.PI;
+    } else if (p.direction === 'right') {
+      ang = 0;
+    } else if (p.direction === 'back') {
+      ang = -Math.PI / 2;
+    } else {
+      ang = Math.PI / 2;
+    }
+    p.mopAttackAngle = ang;
+    p.mopAttackDuration = 0.34;
+    p.mopAttackTimer = 0.34;
+    this.playerMopCooldown = 1.5;
+    this.playerMopHitDone = false;
+    p.direction = directionFromVec(Math.cos(ang) * 100, Math.sin(ang) * 100, p.direction);
+    this.emitHud(true);
+  }
+
   public triggerHug(): void {
+    if (this.phase !== 'PLAYING') return;
+    if (this.playerRole === 'jeo') {
+      this.triggerJeoAttack();
+      return;
+    }
+    if (this.canStealDroppedMop(78)) {
+      this.stealJeoMop();
+      return;
+    }
+    if (this.player.hasMop) {
+      const hasHousemateInRange = this.housemates.some(
+        (h) =>
+          !h.isNpc &&
+          !h.hugged &&
+          h.inPrivateRoom === null &&
+          Math.hypot(h.x - this.player.x, h.y - this.player.y) <= (h.inBed ? HUG_RANGE + 14 : HUG_RANGE),
+      );
+      if (!hasHousemateInRange && this.playerMopCooldown <= 0) {
+        this.triggerMopAttack();
+        return;
+      }
+    }
+    this.performHugAttempt();
+  }
+
+  public triggerKeyE(): void {
+    if (this.phase !== 'PLAYING') return;
+    if (this.playerRole !== 'jeo' && this.summonSheaCharges > 0 && this.jeoSheaPhase !== 'active') {
+      const hasHousemateInRange = this.housemates.some(
+        (h) =>
+          !h.isNpc &&
+          !h.hugged &&
+          h.inPrivateRoom === null &&
+          Math.hypot(h.x - this.player.x, h.y - this.player.y) <= (h.inBed ? HUG_RANGE + 14 : HUG_RANGE),
+      );
+      if (!hasHousemateInRange && !this.canStealDroppedMop(78) && !this.player.hasMop) {
+        this.summonShea();
+        return;
+      }
+    }
+    this.triggerHug();
+  }
+
+  private triggerJeoAttack(): void {
+    const jeo = this.jeo;
+    if (
+      this.jeoGehleeHugPhase === 'approach' ||
+      this.jeoGehleeHugPhase === 'hugging' ||
+      this.jeoGehleeHugPhase === 'walk_away'
+    ) {
+      return;
+    }
+    if (this.jeoAttackCooldown > 0 || jeo.state === 'WINDUP' || jeo.state === 'STRIKING') return;
+    this.standUpJeo();
+    const dxP = this.player.x - jeo.x;
+    const dyP = this.player.y - jeo.y;
+    const distP = Math.hypot(dxP, dyP);
+    let ang = 0;
+    if (distP <= 165 && this.player.invisibleTimer <= 0) {
+      ang = Math.atan2(dyP, dxP);
+    } else if (Math.hypot(jeo.vx, jeo.vy) > 15) {
+      ang = Math.atan2(jeo.vy, jeo.vx);
+    } else if (jeo.direction === 'left') {
+      ang = Math.PI;
+    } else if (jeo.direction === 'right') {
+      ang = 0;
+    } else if (jeo.direction === 'back') {
+      ang = -Math.PI / 2;
+    } else {
+      ang = Math.PI / 2;
+    }
+    jeo.state = 'WINDUP';
+    jeo.stateTimer = 0.08;
+    jeo.attackKind = 'mop';
+    jeo.attackAngle = ang;
+    jeo.attackProgress = 0;
+    jeo.attackHitDone = false;
+    this.jeoAttackCooldown = 1.5;
+    jeo.direction = directionFromVec(Math.cos(ang) * 100, Math.sin(ang) * 100, jeo.direction);
+  }
+
+  private performHugAttempt(): void {
     if (this.phase !== 'PLAYING') return;
     const p = this.player;
     if (p.hugCooldown > 0 || p.stunTimer > 0) return;
@@ -1559,6 +2016,9 @@ export class GameEngine {
       target.isEating = false;
       target.isWashingDishes = false;
       target.isDoingLaundry = false;
+      target.isFoldingClothes = false;
+      target.isDancing = false;
+      target.isHuggingJeo = false;
       target.isLiftingDumbbell = false;
       target.onTreadmill = false;
       target.isBothered = false;
@@ -1567,8 +2027,13 @@ export class GameEngine {
       target.vx = 0;
       target.vy = 0;
       this.huggedCount += 1;
-      const coinGain = target.profile.id === 'gehlee' ? COIN_GEHLEE_HUG : COIN_PER_HUG;
-      this.hugCoins += coinGain;
+      const isDefenderMode = this.playerRole === 'jeo';
+      const baseCoinGain = target.profile.id === 'gehlee' ? COIN_GEHLEE_HUG : COIN_PER_HUG;
+      const isGoldenHour = this.kuyaEvent?.kind === 'golden_hour' && this.kuyaEvent.phase === 'active';
+      const coinGain = isGoldenHour ? baseCoinGain * 2 : baseCoinGain;
+      if (!isDefenderMode) {
+        this.hugCoins += coinGain;
+      }
       target.hugOrder = this.huggedCount;
       target.hugPopTimer = HUG_CATCH_DURATION;
       target.huggingNow = true;
@@ -1597,54 +2062,124 @@ export class GameEngine {
 
       this.spawnHugBurst((p.x + target.x) / 2, (p.y + target.y) / 2 - 28);
 
+      if (!isDefenderMode && p.hasMop && !p.hasOwnMop) {
+        p.hasMop = false;
+        p.mopAttackTimer = 0;
+        this.mopDropGraceTimer = 0.65;
+        this.jeo.mopStolen = true;
+        this.jeo.hideMop = true;
+        // Toss the mop ~96-124px away from Ronnie (sliding safely along walls/furniture) so retrieving it has real chase thrill!
+        const hugAwayAngle = Math.atan2(p.y - target.y, p.x - target.x);
+        const sideSign = Math.random() < 0.5 ? 1 : -1;
+        const scatterAngle = hugAwayAngle + sideSign * (0.35 + Math.random() * 0.45);
+        const desiredDist = 96 + Math.random() * 28;
+        const dropProbe = { x: p.x, y: p.y, radius: 11 };
+        const stepCount = 6;
+        const stepDist = desiredDist / stepCount;
+        for (let s = 0; s < stepCount; s++) {
+          dropProbe.x += Math.cos(scatterAngle) * stepDist;
+          dropProbe.y += Math.sin(scatterAngle) * stepDist;
+          resolveWorldAndObstacles(dropProbe, this.doors, false, undefined, 'girls');
+        }
+        const dropPos = { x: dropProbe.x, y: dropProbe.y };
+        this.jeo.droppedMopPos = dropPos;
+        if (!this.jeo.isHuggingGehlee && (this.jeo.stunTimer ?? 0) <= 0) {
+          this.jeo.bubble = {
+            text: 'NA-DROP NYA YUNG MOP!! AKIN NA YAN!',
+            ttl: 2.0,
+            maxTtl: 2.0,
+            tone: 'danger',
+          };
+          this.jeo.bubbleCooldown = 2.0;
+          sound.playJeoAlert();
+        }
+      }
+
       if (target.profile.id === 'gehlee') {
-        this.jeo.foreverFrowning = true;
-        this.jeo.state = 'GUARDING';
+        this.jeo.foreverFrowning = false;
+        this.jeo.state = 'MOPPING';
         this.jeo.stateTimer = 0;
+        this.jeo.attackHitDone = true;
+        this.jeo.isSprinting = false;
+        this.standUpJeo();
+        if (this.jeoGehleeHugPhase === 'none') {
+          this.jeoGehleeHugPhase = 'approach';
+          this.jeoGehleeHugTimer = 18.5;
+          this.jeoGehleeLineIdx = -1;
+          this.jeoGehleeHeartTimer = 0.25;
+          this.jeoApproachTimer = 0;
+        }
         this.jeo.bubble = {
-          text: 'GEHLEEYAHH! Lagot ka!',
-          ttl: 1.9,
-          maxTtl: 1.9,
-          tone: 'danger',
+          text: 'Gehlee! Tabihan kita',
+          ttl: 1.4,
+          maxTtl: 1.4,
+          tone: 'love',
         };
-        this.jeo.bubbleCooldown = 2.0;
+        this.jeo.bubbleCooldown = 1.4;
         p.bubble = {
-          text: '+20 Coins! (Gehlee)',
+          text: isDefenderMode
+            ? 'Na-hug ko si Gehlee!'
+            : `+${coinGain} Coins! (Gehlee${isGoldenHour ? ' · 2×!' : ''})`,
           ttl: 1.6,
           maxTtl: 1.6,
-          tone: 'boost',
+          tone: isDefenderMode ? 'alert' : 'boost',
         };
         sound.playJeoAlert();
       } else {
         p.bubble = {
-          text: `+${coinGain} Coins`,
+          text: isDefenderMode ? 'Hugged!' : `+${coinGain} Coins${isGoldenHour ? ' (2×!)' : ''}`,
           ttl: 1.1,
           maxTtl: 1.1,
-          tone: 'boost',
+          tone: isDefenderMode ? 'alert' : 'boost',
         };
       }
-
-      p.stamina = Math.min(100, p.stamina + STAMINA_HUG_REFILL);
-      p.staminaExhausted = false;
-
-      this.comboCount = this.comboTimer > 0 ? this.comboCount + 1 : 1;
-      this.comboTimer = COMBO_WINDOW;
-      if (this.comboCount >= 2) this.comboHugs += 1;
-      if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
-
-      if (this.comboCount >= 3) {
-        this.comboBanner = `${this.comboCount}× Hug Streak!`;
-        this.comboBannerTimer = 1.6;
+      if (!isDefenderMode && isGoldenHour) {
+        for (let k = 0; k < 8; k += 1) {
+          const ang = (Math.PI * 2 * k) / 8 + Math.random() * 0.3;
+          this.particles.push({
+            kind: 'sparkle',
+            x: (p.x + target.x) / 2,
+            y: (p.y + target.y) / 2 - 22,
+            vx: Math.cos(ang) * (50 + Math.random() * 45),
+            vy: Math.sin(ang) * (50 + Math.random() * 45) - 18,
+            size: 8,
+            color: '#FACC15',
+            alpha: 1,
+            life: 0,
+            maxLife: 0.72,
+            rotation: Math.random() * Math.PI,
+            vRot: 4,
+          });
+        }
       }
 
-      sound.playHug(this.huggedCount, this.comboCount >= 2);
+      if (!isDefenderMode) {
+        p.stamina = Math.min(100, p.stamina + STAMINA_HUG_REFILL);
+        p.staminaExhausted = false;
+
+        this.comboCount = this.comboTimer > 0 ? this.comboCount + 1 : 1;
+        this.comboTimer = COMBO_WINDOW;
+        if (this.comboCount >= 2) this.comboHugs += 1;
+        if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+
+        if (this.comboCount >= 3) {
+          this.comboBanner = `${this.comboCount}× Hug Streak!`;
+          this.comboBannerTimer = 1.6;
+        }
+      }
+
+      sound.playHug(this.huggedCount, !isDefenderMode && this.comboCount >= 2);
       this.shakeTimer = 0.14;
       this.shakeMagnitude = 3.5;
 
       const targetCount = this.housemates.filter((h) => !h.isNpc).length;
       if (this.huggedCount >= targetCount) {
-        this.spawnVictoryConfetti();
-        this.finishGame(true);
+        if (isDefenderMode) {
+          this.finishGame(false);
+        } else {
+          this.spawnVictoryConfetti();
+          this.finishGame(true);
+        }
       } else {
         this.emitHud(true);
       }
@@ -1819,37 +2354,54 @@ export class GameEngine {
     const cfg = DIFFICULTIES[this.difficulty];
     const remaining = Math.max(0, this.timeLeft);
     const elapsed = Math.min(cfg.durationSec, Math.max(0.1, this.elapsedSec));
+    const isDefenderMode = this.playerRole === 'jeo';
+
+    const targets = this.housemates.filter((h) => !h.isNpc);
+    const huggedIds = targets.filter((h) => h.hugged).map((h) => h.profile.id);
+    const savedCount = Math.max(0, targets.length - this.huggedCount);
+    const gehleeHugged = huggedIds.includes('gehlee');
 
     let stars = 0;
     if (won) {
-      if (remaining >= cfg.threeStarRemaining) stars = 3;
-      else if (remaining >= cfg.twoStarRemaining) stars = 2;
-      else stars = 1;
+      if (isDefenderMode) {
+        stars = savedCount >= targets.length ? 3 : savedCount >= 7 ? 2 : 1;
+        this.spawnVictoryConfetti();
+      } else if (remaining >= cfg.threeStarRemaining) {
+        stars = 3;
+      } else if (remaining >= cfg.twoStarRemaining) {
+        stars = 2;
+      } else {
+        stars = 1;
+      }
       sound.playVictory();
     } else {
       sound.playTimeUp();
     }
 
-    const speedBonusCoins = won
-      ? 10 + Math.round((remaining / Math.max(1, cfg.durationSec)) * 30)
-      : 0;
-    const netCoins = Math.max(0, this.hugCoins + speedBonusCoins - this.jeoPenaltyCoins);
-
-    const targets = this.housemates.filter((h) => !h.isNpc);
-    const huggedIds = targets.filter((h) => h.hugged).map((h) => h.profile.id);
-    const gehleeHugged = huggedIds.includes('gehlee');
+    const speedBonusCoins = isDefenderMode
+      ? won
+        ? savedCount * 5
+        : 0
+      : won
+        ? 10 + Math.round((remaining / Math.max(1, cfg.durationSec)) * 30)
+        : 0;
+    const penalty = isDefenderMode ? 0 : this.jeoPenaltyCoins;
+    const netCoins = Math.max(won ? 15 : 10, this.hugCoins + speedBonusCoins - penalty);
     const powerupsCollected = this.coffeesCollected + this.rarePickupsCollected;
 
     const { isNewBest, newlyUnlockedBadges } = this.callbacks.saveBestRecord({
       difficulty: this.difficulty,
-      elapsedSec: won ? elapsed : null,
-      huggedCount: this.huggedCount,
-      gehleeHugged,
+      elapsedSec: won && !isDefenderMode ? elapsed : null,
+      huggedCount: isDefenderMode ? 0 : this.huggedCount,
+      gehleeHugged: isDefenderMode ? false : gehleeHugged,
       jeoHits: this.jeoHits,
       stars,
-      comboHugs: this.comboHugs,
-      powerupsCollected,
+      comboHugs: isDefenderMode ? 0 : this.comboHugs,
+      powerupsCollected: isDefenderMode ? 0 : powerupsCollected,
       coinsEarned: netCoins,
+      role: this.playerRole,
+      savedCount,
+      kuyaEventsSurvived: this.kuyaEventsSurvived,
     });
     const record = this.callbacks.getBestRecords()[this.difficulty];
 
@@ -1870,11 +2422,14 @@ export class GameEngine {
       jeoHits: this.jeoHits,
       hugCoins: this.hugCoins,
       speedBonusCoins,
-      jeoPenaltyCoins: this.jeoPenaltyCoins,
+      jeoPenaltyCoins: penalty,
       netCoins,
       isNewBest,
       bestElapsedSec: record.bestElapsedSec,
       newlyUnlockedBadges,
+      role: this.playerRole,
+      savedCount,
+      kuyaEventsSurvived: this.kuyaEventsSurvived,
     };
 
     this.clearInputs();
@@ -1942,8 +2497,23 @@ export class GameEngine {
       this.jeo.bubble = tickBubble(this.jeo.bubble, dt);
       this.player.hugWave = Math.max(0, this.player.hugWave - dt * 2.8);
       this.player.bubble = tickBubble(this.player.bubble, dt);
+      if (
+        this.phase === 'VICTORY' &&
+        this.jeoGehleeHugPhase !== 'none' &&
+        this.jeoGehleeHugPhase !== 'done'
+      ) {
+        this.updateJeoGehleeSequence(dt);
+      }
       this.updateDoors(dt);
-      this.camera = computeCamera(this.viewW, this.viewH, this.player.x, this.player.y, this.camera, dt);
+      const gehleeVictory =
+        this.phase === 'VICTORY' &&
+        (this.jeoGehleeHugPhase === 'approach' ||
+          this.jeoGehleeHugPhase === 'hugging' ||
+          this.jeoGehleeHugPhase === 'walk_away')
+          ? this.jeo
+          : null;
+      const endFocus = gehleeVictory ?? (this.playerRole === 'jeo' ? this.jeo : this.player);
+      this.camera = computeCamera(this.viewW, this.viewH, endFocus.x, endFocus.y, this.camera, dt);
       return;
     }
 
@@ -1974,22 +2544,156 @@ export class GameEngine {
       if (this.comboBannerTimer <= 0) this.comboBanner = null;
     }
 
-    this.updatePlayer(dt);
+    if (this.playerRole === 'jeo') {
+      this.updatePlayerAsJeo(dt);
+      this.updateAiRonnie(dt);
+    } else {
+      this.updatePlayer(dt);
+    }
+    this.updateKuyaEvent(dt);
     this.updateHousemates(dt);
     this.updateSocialInteractions(dt);
-    this.updateJeo(dt);
+    if (this.playerRole !== 'jeo') {
+      this.updateJeo(dt);
+    }
     this.updateDoors(dt);
     this.updateCoffee(dt);
     this.updateRarePickup(dt);
 
-    this.camera = computeCamera(this.viewW, this.viewH, this.player.x, this.player.y, this.camera, dt);
+    const focus = this.playerRole === 'jeo' ? this.jeo : this.player;
+    this.camera = computeCamera(this.viewW, this.viewH, focus.x, focus.y, this.camera, dt);
 
     if (this.timeLeft <= 0) {
-      this.finishGame(false);
+      this.finishGame(this.playerRole === 'jeo');
       return;
     }
 
     this.emitHud(false);
+  }
+
+  private updateKuyaEvent(dt: number): void {
+    const actor = this.playerRole === 'jeo' ? this.jeo : this.player;
+
+    if (!this.kuyaEvent) {
+      this.kuyaEventCooldown -= dt;
+      if (this.kuyaEventCooldown <= 0 && this.timeLeft > 14) {
+        const pool: KuyaEventKind[] = (['brownout', 'freeze_statues', 'golden_hour'] as KuyaEventKind[]).filter(
+          (k) => k !== this.lastKuyaEventKind,
+        );
+        const kind = pick(pool.length > 0 ? pool : ['brownout', 'freeze_statues', 'golden_hour'] as KuyaEventKind[]);
+        this.lastKuyaEventKind = kind;
+        if (kind === 'brownout') {
+          this.kuyaEvent = {
+            kind,
+            phase: 'active',
+            title: '⚡ Brownout sa Bahay!',
+            subtitle: 'Flashlight mode — hanapin ang housemates!',
+            timer: 9,
+            maxTimer: 9,
+          };
+          sound.playJeoAlert();
+        } else if (kind === 'freeze_statues') {
+          this.kuyaEvent = {
+            kind,
+            phase: 'warning',
+            title: '🗿 Freeze! Statues!',
+            subtitle: 'Humanda... Tigil galaw in 2s!',
+            timer: 2.3,
+            maxTimer: 2.3,
+            frozenMovingViolated: false,
+          };
+          sound.playJeoAlert();
+        } else {
+          this.kuyaEvent = {
+            kind,
+            phase: 'active',
+            title: '✨ Golden Hour!',
+            subtitle: '2× Hug Coins + Infinite Stamina!',
+            timer: 10,
+            maxTimer: 10,
+          };
+          sound.playPickup();
+        }
+        this.emitHud(true);
+      }
+      return;
+    }
+
+    const ev = this.kuyaEvent;
+    ev.timer = Math.max(0, ev.timer - dt);
+
+    if (ev.kind === 'golden_hour' && ev.phase === 'active') {
+      if (this.playerRole === 'jeo') {
+        this.jeoStamina = 100;
+        this.jeoStaminaExhausted = false;
+      } else {
+        this.player.stamina = 100;
+        this.player.staminaExhausted = false;
+      }
+    }
+
+    if (ev.kind === 'freeze_statues') {
+      if (ev.phase === 'warning') {
+        if (ev.timer <= 0) {
+          ev.phase = 'active';
+          ev.timer = 3.6;
+          ev.maxTimer = 3.6;
+          ev.title = '🗿 FREEZE! WAG GUMALAW!';
+          ev.subtitle = 'Hold still = +15 Coins! Move = -5c Zap!';
+          sound.playTick(true);
+          this.emitHud(true);
+        }
+        return;
+      }
+
+      // Active statue check after 0.4s grace window
+      const elapsedActive = ev.maxTimer - ev.timer;
+      if (elapsedActive > 0.4 && !ev.frozenMovingViolated) {
+        const speed = Math.hypot(actor.vx, actor.vy);
+        if (speed > 42) {
+          ev.frozenMovingViolated = true;
+          actor.stunTimer = 1.0;
+          if (this.playerRole === 'jeo') {
+            this.hugCoins = Math.max(0, this.hugCoins - 5);
+          } else {
+            this.jeoPenaltyCoins += 5;
+          }
+          actor.bubble = {
+            text: 'ZAP! Gumalaw ka! -5c ⚡',
+            ttl: 1.8,
+            maxTtl: 1.8,
+            tone: 'danger',
+          };
+          sound.playBonk(false);
+          this.shakeTimer = 0.2;
+          this.shakeMagnitude = 6;
+          this.spawnBonkBurst(actor.x, actor.y - 24);
+          this.emitHud(true);
+        }
+      }
+    }
+
+    if (ev.timer <= 0) {
+      if (ev.kind === 'freeze_statues' && ev.phase === 'active' && !ev.frozenMovingViolated) {
+        this.hugCoins += 15;
+        this.kuyaEventsSurvived += 1;
+        this.callbacks.onKuyaEventSurvived?.();
+        actor.bubble = {
+          text: 'Passed Statues! +15c 🎉',
+          ttl: 2.0,
+          maxTtl: 2.0,
+          tone: 'boost',
+        };
+        sound.playPickup();
+        this.spawnHugBurst(actor.x, actor.y - 26);
+      } else if (ev.kind === 'brownout' || ev.kind === 'golden_hour') {
+        this.kuyaEventsSurvived += 1;
+        this.callbacks.onKuyaEventSurvived?.();
+      }
+      this.kuyaEvent = null;
+      this.kuyaEventCooldown = 19 + Math.random() * 7;
+      this.emitHud(true);
+    }
   }
 
   private updateAttract(dt: number): void {
@@ -2057,7 +2761,7 @@ export class GameEngine {
           bestDist = dp;
           desiredSide = getDesiredSide(door, dcx, dcy, p);
         }
-        if (door.id !== 'door-girls') {
+        if (door.id !== 'door-girls' || this.playerRole === 'jeo') {
           const dj = Math.hypot(jeo.x - dcx, jeo.y - dcy);
           if (dj < 78 && dj < bestDist) {
             shouldOpen = true;
@@ -2097,6 +2801,297 @@ export class GameEngine {
     }
   }
 
+  private updatePlayerAsJeo(dt: number): void {
+    const jeo = this.jeo;
+    const p = this.player;
+
+    this.jeoAttackCooldown = Math.max(0, this.jeoAttackCooldown - dt);
+    jeo.mopPhase += dt;
+    jeo.stunTimer = Math.max(0, (jeo.stunTimer ?? 0) - dt);
+    jeo.emoteTimer = Math.max(0, (jeo.emoteTimer ?? 0) - dt);
+    if ((jeo.emoteTimer ?? 0) <= 0) jeo.emoteKind = null;
+    jeo.bubble = tickBubble(jeo.bubble, dt);
+    jeo.bubbleCooldown = Math.max(0, jeo.bubbleCooldown - dt);
+    jeo.cleanSparkleTimer = Math.max(0, jeo.cleanSparkleTimer - dt);
+
+    if (this.updateJeoGehleeSequence(dt)) {
+      return;
+    }
+
+    if (jeo.state === 'WINDUP') {
+      jeo.stateTimer -= dt;
+      jeo.vx *= 0.8;
+      jeo.vy *= 0.8;
+      if (jeo.stateTimer <= 0) {
+        jeo.state = 'STRIKING';
+        jeo.stateTimer = JEO_STRIKE_SEC;
+        jeo.attackProgress = 0;
+        jeo.attackHitDone = false;
+      }
+      return;
+    }
+
+    if (jeo.state === 'STRIKING') {
+      jeo.stateTimer -= dt;
+      jeo.attackProgress = clamp(1 - jeo.stateTimer / JEO_STRIKE_SEC, 0, 1);
+      jeo.vx = Math.cos(jeo.attackAngle) * 210;
+      jeo.vy = Math.sin(jeo.attackAngle) * 210;
+      jeo.x += jeo.vx * dt;
+      jeo.y += jeo.vy * dt;
+      resolveWorldAndObstacles(jeo, this.doors, false, undefined, null);
+
+      if (!jeo.attackHitDone && jeo.attackProgress >= 0.28) {
+        jeo.attackHitDone = true;
+        const hitDist = Math.hypot(p.x - jeo.x, p.y - jeo.y);
+        if (hitDist <= JEO_STRIKE_RANGE + 22 && p.stunTimer <= 0) {
+          const nx = hitDist > 0.01 ? (p.x - jeo.x) / hitDist : Math.cos(jeo.attackAngle);
+          const ny = hitDist > 0.01 ? (p.y - jeo.y) / hitDist : Math.sin(jeo.attackAngle);
+          p.knockVx = nx * 520;
+          p.knockVy = ny * 520;
+          p.stunTimer = 1.35;
+          p.hugTimer = 0;
+          p.hugTargetId = null;
+          for (const hm of this.housemates) {
+            hm.huggingNow = false;
+          }
+          p.stamina = Math.max(0, p.stamina - 30);
+          this.jeoHits += 1;
+          const isGoldenHour =
+            this.kuyaEvent?.kind === 'golden_hour' && this.kuyaEvent.phase === 'active';
+          const bonkCoinGain = isGoldenHour ? 10 : 5;
+          this.hugCoins += bonkCoinGain;
+          jeo.bubble = {
+            text: isGoldenHour ? `+${bonkCoinGain} Coins! (2×!)` : pick(JEO_HIT_LINES),
+            ttl: 1.25,
+            maxTtl: 1.25,
+            tone: 'boost',
+          };
+          p.bubble = {
+            text: pick(RONNIE_BONK_LINES),
+            ttl: 1.15,
+            maxTtl: 1.15,
+            tone: 'danger',
+          };
+          sound.playBonk(true);
+          this.shakeTimer = 0.22;
+          this.shakeMagnitude = 7.5;
+          this.spawnBonkBurst((p.x + jeo.x) / 2, (p.y + jeo.y) / 2 - 26);
+          this.emitHud(true);
+        } else {
+          sound.playWhoosh();
+        }
+      }
+
+      if (jeo.stateTimer <= 0) {
+        jeo.state = 'COOLDOWN';
+        jeo.stateTimer = 0.14;
+      }
+      return;
+    }
+
+    if (jeo.state === 'COOLDOWN') {
+      jeo.stateTimer -= dt;
+      if (jeo.stateTimer <= 0) {
+        jeo.state = 'GUARDING';
+      }
+    }
+
+    let ix = this.joyX;
+    let iy = this.joyY;
+    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) ix -= 1;
+    if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) ix += 1;
+    if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) iy -= 1;
+    if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) iy += 1;
+
+    const mag = Math.hypot(ix, iy);
+    if (mag > 1) {
+      ix /= mag;
+      iy /= mag;
+    }
+    const isMoving = mag > 0.08;
+    const wantsSprint =
+      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.sprintHeldTouch) &&
+      isMoving;
+
+    if (wantsSprint && !this.jeoStaminaExhausted && this.jeoStamina > 0) {
+      jeo.isSprinting = true;
+      this.jeoStamina = Math.max(0, this.jeoStamina - STAMINA_DRAIN_PER_SEC * 0.9 * dt);
+      if (this.jeoStamina <= 0) {
+        this.jeoStaminaExhausted = true;
+        jeo.isSprinting = false;
+      }
+    } else {
+      jeo.isSprinting = false;
+      const regen = isMoving ? STAMINA_REGEN_WALK : STAMINA_REGEN_IDLE;
+      this.jeoStamina = Math.min(100, this.jeoStamina + regen * dt);
+      if (this.jeoStaminaExhausted && this.jeoStamina >= 25) {
+        this.jeoStaminaExhausted = false;
+      }
+    }
+
+    const speed = jeo.isSprinting ? JEO_SPRINT_SPEED : PLAYER_WALK_SPEED * 0.96;
+    jeo.vx = ix * speed;
+    jeo.vy = iy * speed;
+    jeo.x += jeo.vx * dt;
+    jeo.y += jeo.vy * dt;
+
+    const hitLockedDoor = resolveWorldAndObstacles(jeo, this.doors, false, undefined, null);
+    if (hitLockedDoor && hitLockedDoor.blockedToastCooldown <= 0) {
+      hitLockedDoor.blockedToastCooldown = 2.4;
+      const msg =
+        hitLockedDoor.id === 'door-confession'
+          ? 'Confession Room locked!'
+          : hitLockedDoor.id === 'door-activity'
+            ? 'Activity Area closed!'
+            : 'Locked room!';
+      jeo.bubble = { text: msg, ttl: 1.4, maxTtl: 1.4, tone: 'neutral' };
+    }
+
+    if (isMoving) {
+      jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
+      jeo.animTime += dt * (jeo.isSprinting ? 1.55 : 1.05);
+      if (jeo.isSprinting && Math.random() < 0.28) {
+        this.spawnDust(jeo.x, jeo.y, 1);
+      }
+    }
+  }
+
+  private updateAiRonnie(dt: number): void {
+    const cfg = DIFFICULTIES[this.difficulty];
+    const p = this.player;
+    const jeo = this.jeo;
+
+    p.hugTimer = Math.max(0, p.hugTimer - dt);
+    p.hugCooldown = Math.max(0, p.hugCooldown - dt);
+    p.hugWave = Math.max(0, p.hugWave - dt * 3.6);
+    p.turboTimer = Math.max(0, p.turboTimer - dt);
+    p.calmTimer = Math.max(0, p.calmTimer - dt);
+    p.invisibleTimer = Math.max(0, p.invisibleTimer - dt);
+    p.stunTimer = Math.max(0, p.stunTimer - dt);
+    p.bubble = tickBubble(p.bubble, dt);
+
+    if (p.hugTimer <= 0 && p.hugTargetId) {
+      p.hugTargetId = null;
+      for (const hm of this.housemates) {
+        hm.huggingNow = false;
+      }
+    }
+
+    if (Math.hypot(p.knockVx, p.knockVy) > 8) {
+      p.x += p.knockVx * dt;
+      p.y += p.knockVy * dt;
+      const decay = Math.exp(-9.5 * dt);
+      p.knockVx *= decay;
+      p.knockVy *= decay;
+      resolveWorldAndObstacles(p, this.doors, false);
+    } else {
+      p.knockVx = 0;
+      p.knockVy = 0;
+    }
+
+    if (p.hugTimer > 0 && p.hugTargetId) {
+      const target = this.housemates.find((h) => h.profile.id === p.hugTargetId);
+      if (target) {
+        const ronnieOnLeft = p.x <= target.x;
+        p.direction = ronnieOnLeft ? 'right' : 'left';
+        target.direction = ronnieOnLeft ? 'left' : 'right';
+        const goalX = target.x + (ronnieOnLeft ? -20 : 20);
+        const goalY = target.y + 1;
+        const snap = 1 - Math.exp(-22 * dt);
+        p.x += (goalX - p.x) * snap;
+        p.y += (goalY - p.y) * snap;
+        resolveWorldAndObstacles(p, this.doors, false);
+        p.vx = 0;
+        p.vy = 0;
+        p.isMoving = false;
+        p.isRunning = false;
+        return;
+      }
+    }
+
+    if (p.stunTimer > 0) {
+      p.vx *= 0.85;
+      p.vy *= 0.85;
+      p.isMoving = false;
+      p.isRunning = false;
+      return;
+    }
+
+    // Choose nearest unhugged girl outside private rooms (slight priority for Gehlee!)
+    let targetGirl: HousemateEntity | null = null;
+    let bestScore = Infinity;
+    for (const hm of this.housemates) {
+      if (hm.isNpc || hm.hugged || hm.inPrivateRoom !== null) continue;
+      const d = Math.hypot(hm.x - p.x, hm.y - p.y);
+      const score = hm.profile.id === 'gehlee' ? d - 90 : d;
+      if (score < bestScore) {
+        bestScore = score;
+        targetGirl = hm;
+      }
+    }
+
+    let goalX = 735;
+    let goalY = 1600;
+    let chasingCoffee = false;
+    if (this.coffee.active && Math.hypot(this.coffee.x - p.x, this.coffee.y - p.y) < 220) {
+      goalX = this.coffee.x;
+      goalY = this.coffee.y;
+      chasingCoffee = true;
+    } else if (targetGirl) {
+      goalX = targetGirl.x;
+      goalY = targetGirl.y;
+    }
+
+    const wp = findNextNavWaypoint(p.x, p.y, goalX, goalY, this.doors, false, undefined, null);
+    let sx = wp.x - p.x;
+    let sy = wp.y - p.y;
+    const sd = Math.hypot(sx, sy) || 1;
+    sx /= sd;
+    sy /= sd;
+
+    // Slight dodge away from Jeo when Jeo gets close (unless about to land a hug)
+    const dxJ = p.x - jeo.x;
+    const dyJ = p.y - jeo.y;
+    const distJ = Math.hypot(dxJ, dyJ);
+    const distGoal = Math.hypot(goalX - p.x, goalY - p.y);
+    const jeoComforting =
+      this.jeoGehleeHugPhase === 'approach' || this.jeoGehleeHugPhase === 'hugging';
+    if (distJ > 0.01 && (distJ < 105 || (jeoComforting && distJ < 140)) && distGoal > 60) {
+      const dodgeRange = jeoComforting ? 140 : 105;
+      const dodgeW = ((dodgeRange - distJ) / dodgeRange) * (jeoComforting ? 1.85 : 1.15);
+      sx += (dxJ / distJ) * dodgeW;
+      sy += (dyJ / distJ) * dodgeW;
+    }
+
+    const smag = Math.hypot(sx, sy) || 1;
+    sx /= smag;
+    sy /= smag;
+
+    p.isRunning = chasingCoffee || p.turboTimer > 0 || distGoal < 190 || distJ < 120;
+    let speed = (p.isRunning ? PLAYER_RUN_SPEED * 0.72 : PLAYER_WALK_SPEED * 0.86) * cfg.housemateSpeedMult;
+    if (p.turboTimer > 0) speed *= PLAYER_TURBO_MULT * 0.88;
+
+    p.vx += (sx * speed - p.vx) * (1 - Math.exp(-8 * dt));
+    p.vy += (sy * speed - p.vy) * (1 - Math.exp(-8 * dt));
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    resolveWorldAndObstacles(p, this.doors, false);
+
+    p.isMoving = Math.hypot(p.vx, p.vy) > 10;
+    if (p.isMoving) {
+      p.direction = directionFromVec(p.vx, p.vy, p.direction);
+      p.animTime += dt * (p.isRunning ? 1.45 : 1.0);
+    }
+
+    if (targetGirl && p.hugCooldown <= 0 && !p.hugTargetId) {
+      const dTarget = Math.hypot(targetGirl.x - p.x, targetGirl.y - p.y);
+      const maxDist = targetGirl.inBed ? HUG_RANGE + 10 : HUG_RANGE - 4;
+      if (dTarget <= maxDist) {
+        this.performHugAttempt();
+      }
+    }
+  }
+
   private updatePlayer(dt: number): void {
     const p = this.player;
 
@@ -2107,7 +3102,66 @@ export class GameEngine {
     p.calmTimer = Math.max(0, p.calmTimer - dt);
     p.invisibleTimer = Math.max(0, p.invisibleTimer - dt);
     p.stunTimer = Math.max(0, p.stunTimer - dt);
+    p.emoteTimer = Math.max(0, (p.emoteTimer ?? 0) - dt);
+    if ((p.emoteTimer ?? 0) <= 0) p.emoteKind = null;
     p.bubble = tickBubble(p.bubble, dt);
+    this.playerMopCooldown = Math.max(0, this.playerMopCooldown - dt);
+    this.mopDropGraceTimer = Math.max(0, this.mopDropGraceTimer - dt);
+
+    // Auto-steal / auto-pick-up dropped mop if Ronnie walks right over it
+    if (this.canStealDroppedMop(48)) {
+      this.stealJeoMop();
+    }
+
+    // Stolen mop swing & stun hit (affects ONLY Jeo!)
+    if ((p.mopAttackTimer ?? 0) > 0) {
+      const dur = Math.max(0.01, p.mopAttackDuration ?? 0.34);
+      p.mopAttackTimer = Math.max(0, (p.mopAttackTimer ?? 0) - dt);
+      const progress = clamp(1 - (p.mopAttackTimer ?? 0) / dur, 0, 1);
+      if (!this.playerMopHitDone && progress >= 0.28) {
+        this.playerMopHitDone = true;
+        const jeo = this.jeo;
+        const hitDist = Math.hypot(jeo.x - p.x, jeo.y - p.y);
+        if (hitDist <= JEO_STRIKE_RANGE + 26) {
+          const ang = p.mopAttackAngle ?? 0;
+          const nx = hitDist > 0.01 ? (jeo.x - p.x) / hitDist : Math.cos(ang);
+          const ny = hitDist > 0.01 ? (jeo.y - p.y) / hitDist : Math.sin(ang);
+          if (!jeo.isHuggingGehlee) {
+            jeo.knockVx = nx * 460;
+            jeo.knockVy = ny * 460;
+          }
+          jeo.stunTimer = 1.8;
+          jeo.state = 'MOPPING';
+          jeo.stateTimer = 0;
+          jeo.attackHitDone = true;
+          jeo.isSprinting = false;
+          const jeoStunLines = p.hasOwnMop
+            ? ['ARAY! May sarili kang mop?!', 'Aray ko! Ang sakit!', 'Wait lang naman!']
+            : jeo.isHuggingGehlee
+              ? ['ARAY! HUWAG MUNA!!', 'HOY! MOP KO YAN!!', 'Wait lang nag-uusap kami!']
+              : ['ARAY! MOP KO YAN!!', 'HOY! Ibalik mo yan!', 'Aray ko! Ang sakit!', 'Wait lang naman!'];
+          jeo.bubble = {
+            text: pick(jeoStunLines),
+            ttl: 1.7,
+            maxTtl: 1.7,
+            tone: 'danger',
+          };
+          p.bubble = {
+            text: pick(['BONK! Akin na yan! 😈', 'Sino ngayon ang boss!', 'Take that!']),
+            ttl: 1.35,
+            maxTtl: 1.35,
+            tone: 'boost',
+          };
+          sound.playBonk(true);
+          this.shakeTimer = 0.22;
+          this.shakeMagnitude = 7.0;
+          this.spawnBonkBurst((p.x + jeo.x) / 2, (p.y + jeo.y) / 2 - 26);
+          this.emitHud(true);
+        } else {
+          sound.playWhoosh();
+        }
+      }
+    }
 
     if (p.hugTimer <= 0 && p.hugTargetId) {
       p.hugTargetId = null;
@@ -2323,6 +3377,10 @@ export class GameEngine {
         hm.animTime += dt * 1.65;
       } else if (hm.isLiftingDumbbell) {
         hm.animTime += dt * 1.35;
+      } else if (hm.isFoldingClothes) {
+        hm.animTime += dt * 1.4;
+      } else if (hm.isDancing) {
+        hm.animTime += dt * 1.85;
       } else {
         hm.animTime += dt * 0.45;
       }
@@ -2346,18 +3404,30 @@ export class GameEngine {
       hm.vx = 0;
       hm.vy = 0;
       hm.activityPhase = 'performing';
-      // Activity lasts 3 to 5 seconds
+      // Activity lasts 3 to 5 seconds (longer cozy sessions for signature traits)
       hm.activityTimer =
-        ACTIVITY_MIN_SEC + Math.random() * (ACTIVITY_MAX_SEC - ACTIVITY_MIN_SEC);
+        spot.kind === 'fold_clothes'
+          ? 8.5 + Math.random() * 3.5
+          : spot.kind === 'eugene_floor_sleep'
+            ? 8.0 + Math.random() * 3.5
+            : spot.kind === 'dance'
+              ? 6.5 + Math.random() * 3.0
+              : ACTIVITY_MIN_SEC + Math.random() * (ACTIVITY_MAX_SEC - ACTIVITY_MIN_SEC);
       hm.direction = spot.facing;
-      hm.isSeated = spot.kind === 'sofa' || spot.kind === 'dining';
+      hm.isSeated = spot.kind === 'sofa' || spot.kind === 'dining' || spot.kind === 'fold_clothes';
       hm.inBed = spot.kind === 'bed';
-      hm.isLying = spot.kind === 'lounge' || spot.kind === 'bed';
-      hm.isSleeping = spot.kind === 'bed' || (spot.kind === 'lounge' && hm.profile.id === 'nathan');
+      hm.isLying =
+        spot.kind === 'lounge' || spot.kind === 'bed' || spot.kind === 'eugene_floor_sleep';
+      hm.isSleeping =
+        spot.kind === 'bed' ||
+        spot.kind === 'eugene_floor_sleep' ||
+        (spot.kind === 'lounge' && hm.profile.id === 'nathan');
       hm.isCooking = spot.kind === 'cook';
       hm.isEating = spot.kind === 'dining';
       hm.isWashingDishes = spot.kind === 'wash';
       hm.isDoingLaundry = spot.kind === 'laundry';
+      hm.isFoldingClothes = spot.kind === 'fold_clothes';
+      hm.isDancing = spot.kind === 'dance';
       hm.isLiftingDumbbell = spot.kind === 'dumbbell';
       hm.onTreadmill = spot.kind === 'treadmill';
       hm.inSauna = spot.kind === 'sauna';
@@ -2367,14 +3437,35 @@ export class GameEngine {
       hm.lastProgressY = hm.y;
 
       if (hm.inPrivateRoom === null && hm.bubbleCooldown <= 0 && !hm.hugged) {
+        const eugeneEnglishLines: Record<string, string[]> = {
+          eugene_floor_sleep: ['Zzz... floor nap mode', 'Floor nap hits different!', 'Just five more minutes...'],
+          sofa: ['Comfy spot!', 'Chilling on the couch.', 'Taking a quick breather.'],
+          lounge: ['So relaxing out here~', 'Catching some breeze.'],
+          bed: ['Zzz... quick power nap.', 'So cozy...'],
+          cook: ['Cooking something tasty!', 'Smells awesome in here!'],
+          dining: ['Time to eat!', 'This food is so good!'],
+          wash: ['Keeping the sink clean!', 'Doing my share of dishes.'],
+          laundry: ['Fresh laundry vibes!', 'Folding time soon~'],
+          fold_clothes: ['Nice and neat!', 'Laundry duty!'],
+          dance: ['Feel the groove! ♪', 'Nice beat!'],
+          dumbbell: ['Getting a light pump!', 'Stay active! 💪'],
+          treadmill: ['Cardio check!', 'Keeping the pace!'],
+          sauna: ['Nice and warm in here~', 'Sauna recharge!'],
+        };
         const linePool =
-          hm.isSleeping
-            ? spot.lines
-            : spot.kind === 'dumbbell' && hm.profile.id === 'anthony'
-              ? ['Easy reps, bro! 💪', 'Getting that pump!', 'No days off!']
-              : hm.profile.id === 'race' && spot.kind === 'sofa'
-                ? ['*tulala mode*', 'Just spacing out...']
-                : spot.lines;
+          hm.profile.id === 'eugene'
+            ? (eugeneEnglishLines[spot.kind] ?? [
+                'Just chilling around the house.',
+                'Love the vibe today!',
+                'Taking it easy~',
+              ])
+            : hm.isSleeping
+              ? spot.lines
+              : spot.kind === 'dumbbell' && hm.profile.id === 'anthony'
+                ? ['Easy reps, bro! 💪', 'Getting that pump!', 'No days off!']
+                : hm.profile.id === 'race' && spot.kind === 'sofa'
+                  ? ['*tulala mode*', 'Just spacing out...']
+                  : spot.lines;
         hm.bubble = {
           text: pick(linePool),
           ttl: 1.7,
@@ -2557,29 +3648,55 @@ export class GameEngine {
       }
     }
 
+    const statuesActive =
+      this.kuyaEvent?.kind === 'freeze_statues' && this.kuyaEvent.phase === 'active';
+
     for (const hm of this.housemates) {
       hm.hugPopTimer = Math.max(0, hm.hugPopTimer - dt);
       hm.bubble = tickBubble(hm.bubble, dt);
       hm.bubbleCooldown = Math.max(0, hm.bubbleCooldown - dt);
       hm.inPrivateRoom = getPrivateZoneAt(hm.x, hm.y);
 
+      if (statuesActive && !hm.huggingNow && !hm.isHuggingJeo) {
+        hm.vx = 0;
+        hm.vy = 0;
+        hm.isRunning = false;
+        continue;
+      }
+
+      if (this.jeoSheaPhase === 'active' && hm.profile.id === 'shea') {
+        hm.vx = 0;
+        hm.vy = 0;
+        hm.isRunning = false;
+        hm.inHugRange = false;
+        hm.isScared = false;
+        hm.direction = this.jeo.x < hm.x ? 'left' : 'right';
+        continue;
+      }
+
       if (hm.isNpc) {
         hm.inHugRange = false;
         hm.isScared = false;
         const distPlayer = Math.hypot(hm.x - p.x, hm.y - p.y);
+        const isAwake = !hm.isSleeping && !hm.inBed && !hm.isLying;
         if (
           hm.inPrivateRoom === null &&
           hm.bubbleCooldown <= 0 &&
           !hm.bubble &&
           (distPlayer < 140 || Math.random() < 0.006)
         ) {
+          const isNathanMeet = hm.profile.id === 'nathan' && isAwake && distPlayer < 130;
+          const line = isNathanMeet ? 'PST HUY!' : pick(hm.profile.idleLines);
+          if (isNathanMeet) {
+            sound.playNathanPstHuy();
+          }
           hm.bubble = {
-            text: pick(hm.profile.idleLines),
-            ttl: 1.8,
-            maxTtl: 1.8,
-            tone: 'neutral',
+            text: line,
+            ttl: isNathanMeet ? 2.0 : 1.8,
+            maxTtl: isNathanMeet ? 2.0 : 1.8,
+            tone: isNathanMeet ? 'alert' : 'neutral',
           };
-          hm.bubbleCooldown = 4.0 + Math.random() * 2.4;
+          hm.bubbleCooldown = isNathanMeet ? 4.2 + Math.random() * 1.8 : 4.0 + Math.random() * 2.4;
         }
         this.stepHousemateActivity(hm, dt, cfg.housemateSpeedMult * 0.92);
         continue;
@@ -2590,7 +3707,21 @@ export class GameEngine {
           if (hm.hugPopTimer <= 0 || p.hugTimer <= 0 || p.hugTargetId !== hm.profile.id) {
             hm.huggingNow = false;
             hm.isBothered = false;
-            this.assignNextActivity(hm, undefined, true);
+            if (hm.profile.id === 'gehlee' && this.jeoGehleeHugPhase === 'none') {
+              this.jeoGehleeHugPhase = 'approach';
+              this.jeoGehleeHugTimer = 30;
+              this.jeoGehleeLineIdx = -1;
+              this.jeoGehleeHeartTimer = 0.25;
+              this.jeoApproachTimer = 0;
+              this.standUpJeo();
+              this.jeo.state = 'MOPPING';
+              this.jeo.attackHitDone = true;
+              this.jeo.stateTimer = 0;
+              this.jeo.isSprinting = false;
+            }
+            if (hm.profile.id !== 'gehlee') {
+              this.assignNextActivity(hm, undefined, true);
+            }
           } else {
             hm.vx = 0;
             hm.vy = 0;
@@ -2600,6 +3731,30 @@ export class GameEngine {
             hm.inHugRange = false;
             continue;
           }
+        }
+
+        // Freeze Gehlee while Jeo approaches / hugs her for the 30s heart-to-heart
+        if (
+          hm.profile.id === 'gehlee' &&
+          (this.jeoGehleeHugPhase === 'approach' || this.jeoGehleeHugPhase === 'hugging')
+        ) {
+          hm.vx = 0;
+          hm.vy = 0;
+          hm.isRunning = false;
+          hm.isScared = false;
+          hm.isBothered = false;
+          hm.inHugRange = false;
+          hm.isSeated = false;
+          hm.isLying = false;
+          hm.isDancing = false;
+          hm.isHuggingJeo = this.jeoGehleeHugPhase === 'hugging';
+          if (this.jeoGehleeHugPhase === 'hugging') {
+            hm.direction = 'left';
+          }
+          continue;
+        }
+        if (hm.profile.id === 'gehlee') {
+          hm.isHuggingJeo = false;
         }
 
         const distPlayer = Math.hypot(hm.x - p.x, hm.y - p.y);
@@ -2655,6 +3810,8 @@ export class GameEngine {
         hm.isEating = false;
         hm.isWashingDishes = false;
         hm.isDoingLaundry = false;
+        hm.isFoldingClothes = false;
+        hm.isDancing = false;
         hm.isLiftingDumbbell = false;
         hm.onTreadmill = false;
         hm.inSauna = false;
@@ -2671,17 +3828,19 @@ export class GameEngine {
               tone: 'danger',
             };
             hm.bubbleCooldown = 3.2;
-            if (this.jeo.state === 'MOPPING' || this.jeo.state === 'COOLDOWN') {
+            if (this.playerRole !== 'jeo' && (this.jeo.state === 'MOPPING' || this.jeo.state === 'COOLDOWN')) {
               this.jeo.state = 'GUARDING';
             }
             sound.playGehleeJeyowah();
-            this.jeo.bubble = {
-              text: 'GEHLEEYAHH!',
-              ttl: 1.75,
-              maxTtl: 1.75,
-              tone: 'danger',
-            };
-            this.jeo.bubbleCooldown = 2.5;
+            if (this.playerRole !== 'jeo' || this.jeo.bubbleCooldown <= 0) {
+              this.jeo.bubble = {
+                text: this.playerRole === 'jeo' ? 'Protect Gehlee!' : 'GEHLEEYAHH!',
+                ttl: 1.75,
+                maxTtl: 1.75,
+                tone: 'danger',
+              };
+              this.jeo.bubbleCooldown = 2.5;
+            }
           } else if (hm.bubbleCooldown <= 0) {
             hm.bubble = {
               text: pick(hm.profile.fleeLines),
@@ -2783,6 +3942,7 @@ export class GameEngine {
           maxTtl: 2.2,
           tone: 'alert',
         };
+        sound.playNathanAllenKalbo();
         nathan.bubbleCooldown = 6.2;
         allen.bubble = {
           text: pick(ALLEN_TEASE_REPLY_LINES),
@@ -2820,7 +3980,10 @@ export class GameEngine {
           };
           allen.bubbleCooldown = 7.0;
           listener.bubble = {
-            text: pick(HOUSE_JOKE_REACTIONS),
+            text:
+              listener.profile.id === 'eugene'
+                ? pick(['Haha, classic one!', 'Wait, what? 😂', 'Good one, bro!'])
+                : pick(HOUSE_JOKE_REACTIONS),
             ttl: 2.1,
             maxTtl: 2.1,
             tone: 'neutral',
@@ -2885,7 +4048,10 @@ export class GameEngine {
           hm.activityTimer = 0;
           if (!hm.bubble && hm.bubbleCooldown <= 0 && idx < 2) {
             hm.bubble = {
-              text: pick(GROUP_TAMBAYAN_LINES),
+              text:
+                hm.profile.id === 'eugene'
+                  ? pick(['Hey guys, what is up?', 'Chill hangout time!', 'Good vibes everyone!'])
+                  : pick(GROUP_TAMBAYAN_LINES),
               ttl: 2.0,
               maxTtl: 2.0,
               tone: 'neutral',
@@ -2897,7 +4063,123 @@ export class GameEngine {
     }
   }
 
-  private getJeoCompanionSeat(spot: ActivitySpot): { x: number; y: number; exitX: number; exitY: number; ignoreObs?: string } {
+  private steerJeoWithAvoidance(
+    targetX: number,
+    targetY: number,
+    speed: number,
+    dt: number,
+    turnResponsiveness = 12,
+  ): void {
+    const jeo = this.jeo;
+    this.jeoEscapeTimer = Math.max(0, this.jeoEscapeTimer - dt);
+
+    const wp = findNextNavWaypoint(
+      jeo.x,
+      jeo.y,
+      targetX,
+      targetY,
+      this.doors,
+      false,
+      undefined,
+      'girls',
+    );
+    const wx = wp.x - jeo.x;
+    const wy = wp.y - jeo.y;
+    const wd = Math.hypot(wx, wy) || 1;
+    const desiredAngle = Math.atan2(wy, wx);
+
+    const forwardBlocked = rayHitsBarrier(
+      jeo.x,
+      jeo.y,
+      wx / wd,
+      wy / wd,
+      38,
+      this.doors,
+      false,
+      undefined,
+      'girls',
+    );
+
+    let steerX = (wx / wd) * 2.5;
+    let steerY = (wy / wd) * 2.5;
+
+    if (this.jeoEscapeTimer > 0) {
+      steerX = Math.cos(this.jeoEscapeAngle) * 2.8 + (wx / wd) * 0.45;
+      steerY = Math.sin(this.jeoEscapeAngle) * 2.8 + (wy / wd) * 0.45;
+    } else if (jeo.stuckTimer > 0.18 || forwardBlocked) {
+      // Sample open detour angles around the L-sofa / furniture corners and commit briefly
+      const offsets = [0.65, -0.65, 1.2, -1.2, 1.75, -1.75, 2.35, -2.35];
+      let bestAngle = desiredAngle;
+      let bestScore = -Infinity;
+      for (const off of offsets) {
+        const cand = desiredAngle + off;
+        const cx = Math.cos(cand);
+        const cy = Math.sin(cand);
+        const clearance = measureRayClearance(
+          jeo.x,
+          jeo.y,
+          cx,
+          cy,
+          this.doors,
+          false,
+          undefined,
+          'girls',
+        );
+        // Prefer rays with large open clearance that still make progress around the corner
+        const align = Math.cos(off);
+        const score = clearance * 1.45 + align * 28;
+        if (score > bestScore) {
+          bestScore = score;
+          bestAngle = cand;
+        }
+      }
+      steerX = Math.cos(bestAngle) * 2.8;
+      steerY = Math.sin(bestAngle) * 2.8;
+      if (jeo.stuckTimer > 0.22) {
+        this.jeoEscapeAngle = bestAngle;
+        this.jeoEscapeTimer = 0.44;
+        jeo.stuckTimer = 0;
+      }
+    }
+
+    for (const obs of HOUSE_OBSTACLES) {
+      if (obs.walkOver) continue;
+      const { dx: odx, dy: ody, dist: od } = obstacleRepulsion(jeo.x, jeo.y, obs);
+      if (od > 0.01 && od < 48) {
+        const push = ((48 - od) / 48) * 2.45;
+        steerX += (odx / od) * push;
+        steerY += (ody / od) * push;
+      }
+    }
+    const { rx, ry } = wallRepulsion(jeo.x, jeo.y, this.doors, false, 'girls');
+    steerX += rx * 0.85;
+    steerY += ry * 0.85;
+
+    const mag = Math.hypot(steerX, steerY) || 1;
+    const smooth = 1 - Math.exp(-turnResponsiveness * dt);
+    jeo.vx += ((steerX / mag) * speed - jeo.vx) * smooth;
+    jeo.vy += ((steerY / mag) * speed - jeo.vy) * smooth;
+    jeo.x += jeo.vx * dt;
+    jeo.y += jeo.vy * dt;
+    resolveWorldAndObstacles(jeo, this.doors, false, undefined, 'girls');
+
+    if (Math.hypot(jeo.x - jeo.lastProgressX, jeo.y - jeo.lastProgressY) > 10) {
+      jeo.lastProgressX = jeo.x;
+      jeo.lastProgressY = jeo.y;
+      jeo.stuckTimer = 0;
+    } else {
+      jeo.stuckTimer += dt;
+    }
+  }
+
+  private getJeoCompanionSeat(spot: ActivitySpot): {
+    x: number;
+    y: number;
+    exitX: number;
+    exitY: number;
+    ignoreObs?: string;
+    facing?: Direction;
+  } {
     switch (spot.id) {
       case 'spot-sofa-yellow':
         return { x: 916, y: 1644, exitX: 916, exitY: 1580, ignoreObs: spot.obstacleId };
@@ -2914,9 +4196,31 @@ export class GameEngine {
       case 'spot-sofa-armchair':
         return { x: 1092, y: 1742, exitX: 1092, exitY: 1742 };
       case 'spot-den-chair-nw':
-        return { x: 164, y: 2030, exitX: 164, exitY: 2030 };
+        return {
+          x: 254,
+          y: 2030,
+          exitX: 212,
+          exitY: 2026,
+          ignoreObs: 'den-chair-ne',
+          facing: 'left',
+        };
       case 'spot-den-chair-ne':
-        return { x: 206, y: 2030, exitX: 206, exitY: 2030 };
+        return {
+          x: 116,
+          y: 2030,
+          exitX: 158,
+          exitY: 2026,
+          ignoreObs: 'den-chair-nw',
+          facing: 'right',
+        };
+      case 'spot-dining-top-l':
+        return { x: 585, y: 1718, exitX: 572, exitY: 1682, ignoreObs: 'dining-table' };
+      case 'spot-dining-top-r':
+        return { x: 462, y: 1792, exitX: 416, exitY: 1746, ignoreObs: 'dining-table' };
+      case 'spot-dining-bot-l':
+        return { x: 653, y: 1832, exitX: 696, exitY: 1852, ignoreObs: 'dining-table' };
+      case 'spot-dining-bot-r':
+        return { x: 571, y: 1881, exitX: 582, exitY: 1932, ignoreObs: 'dining-table' };
       default:
         return {
           x: spot.x + (spot.x > 960 ? -32 : 32),
@@ -2932,14 +4236,420 @@ export class GameEngine {
     const spot = this.jeoSofaSpotId
       ? ACTIVITY_SPOTS.find((s) => s.id === this.jeoSofaSpotId)
       : undefined;
-    if (spot?.exitX !== undefined && spot?.exitY !== undefined) {
-      this.jeo.x = spot.exitX;
-      this.jeo.y = spot.exitY;
+    if (spot) {
+      const seat = this.getJeoCompanionSeat(spot);
+      this.jeo.x = seat.exitX;
+      this.jeo.y = seat.exitY;
     }
     this.jeo.isSeated = false;
+    this.jeo.isEating = false;
     this.jeo.sitTimer = 0;
     this.jeoSofaSpotId = null;
     resolveWorldAndObstacles(this.jeo, this.doors, false, undefined, 'girls');
+  }
+
+  private updateJeoGehleeSequence(dt: number): boolean {
+    if (this.jeoGehleeHugPhase === 'none' || this.jeoGehleeHugPhase === 'done') {
+      return false;
+    }
+    const jeo = this.jeo;
+    const gehlee = this.housemates.find((h) => h.profile.id === 'gehlee');
+    if (!gehlee) {
+      this.jeoGehleeHugPhase = 'done';
+      jeo.isHuggingGehlee = false;
+      jeo.hideMop = false;
+      jeo.droppedMopPos = null;
+      return false;
+    }
+
+    jeo.state = 'MOPPING';
+    jeo.stateTimer = 0;
+    jeo.attackHitDone = true;
+    jeo.isSprinting = false;
+    jeo.foreverFrowning = false;
+    this.standUpJeo();
+
+    if (this.jeoGehleeHugPhase === 'approach') {
+      this.jeoApproachTimer += dt;
+      const gehleeInGirlsRoom = pointInBox(gehlee.x, gehlee.y, ROOM_ZONES.girls);
+      const gehleeBlocked = gehleeInGirlsRoom || gehlee.inPrivateRoom !== null;
+      const waitingOnRonnie = Boolean(gehlee.huggingNow && this.player.hugTargetId === 'gehlee');
+      const offsetX = waitingOnRonnie ? -42 : -19;
+      const tx = gehleeBlocked ? 742 : gehlee.x + offsetX;
+      const ty = gehleeBlocked ? 1040 : gehlee.y;
+      const distHug = Math.hypot(tx - jeo.x, ty - jeo.y);
+
+      if (!waitingOnRonnie && (distHug <= 44 || this.jeoApproachTimer >= 1.1)) {
+        if (gehleeBlocked) {
+          // Bring Gehlee right outside the doorway so the hug animation is clearly visible
+          gehlee.inPrivateRoom = null;
+          gehlee.x = 761;
+          gehlee.y = 1040;
+        }
+        gehlee.isSeated = false;
+        gehlee.isLying = false;
+        gehlee.inBed = false;
+        gehlee.isSleeping = false;
+        gehlee.isDancing = false;
+        gehlee.isFoldingClothes = false;
+        gehlee.isCooking = false;
+        gehlee.isEating = false;
+        gehlee.isWashingDishes = false;
+        gehlee.isDoingLaundry = false;
+        gehlee.isLiftingDumbbell = false;
+        gehlee.onTreadmill = false;
+        gehlee.vx = 0;
+        gehlee.vy = 0;
+        jeo.x = gehlee.x - 19;
+        jeo.y = gehlee.y;
+        jeo.vx = 0;
+        jeo.vy = 0;
+        jeo.direction = 'right';
+        gehlee.direction = 'left';
+        jeo.isHuggingGehlee = true;
+        jeo.hideMop = true;
+        jeo.droppedMopPos = { x: jeo.x - 24, y: jeo.y + 8 };
+        gehlee.isHuggingJeo = true;
+        this.jeoGehleeHugPhase = 'hugging';
+        this.jeoGehleeHugTimer = 18.5;
+        this.jeoGehleeLineIdx = 0;
+        this.jeoGehleeHeartTimer = 0.8;
+        this.jeoApproachTimer = 0;
+        // Immediately show line 0 right as the embrace begins
+        const firstLine = JEO_GEHLEE_HUG_SCRIPT[0];
+        if (firstLine) {
+          if (firstLine.speaker === 'jeo') {
+            jeo.bubble = { text: firstLine.text, ttl: 2.25, maxTtl: 2.25, tone: 'love' };
+            gehlee.bubble = null;
+          } else {
+            gehlee.bubble = { text: firstLine.text, ttl: 2.25, maxTtl: 2.25, tone: 'love' };
+            jeo.bubble = null;
+          }
+        }
+        this.spawnHugBurst((jeo.x + gehlee.x) / 2, jeo.y - 30);
+        return true;
+      }
+
+      if (distHug > 8) {
+        const wp = findNextNavWaypoint(jeo.x, jeo.y, tx, ty, this.doors, false, undefined, 'girls');
+        const gx = wp.x - jeo.x;
+        const gy = wp.y - jeo.y;
+        const gd = Math.hypot(gx, gy) || 1;
+        const spd = distHug > 160 ? 360 : 240;
+        jeo.vx = (gx / gd) * spd;
+        jeo.vy = (gy / gd) * spd;
+        jeo.x += jeo.vx * dt;
+        jeo.y += jeo.vy * dt;
+        resolveWorldAndObstacles(jeo, this.doors, false, undefined, 'girls');
+        jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
+        jeo.animTime += dt * 1.45;
+      } else {
+        jeo.vx = 0;
+        jeo.vy = 0;
+        jeo.direction = 'right';
+      }
+      return true;
+    }
+
+    if (this.jeoGehleeHugPhase === 'hugging') {
+      jeo.x = gehlee.x - 19;
+      jeo.y = gehlee.y;
+      jeo.vx = 0;
+      jeo.vy = 0;
+      jeo.direction = 'right';
+      gehlee.direction = 'left';
+      jeo.isHuggingGehlee = true;
+      jeo.hideMop = true;
+      gehlee.isHuggingJeo = true;
+      gehlee.vx = 0;
+      gehlee.vy = 0;
+      this.jeoGehleeHugTimer -= dt;
+      this.jeoGehleeHeartTimer -= dt;
+      if (this.jeoGehleeHeartTimer <= 0) {
+        this.jeoGehleeHeartTimer = 1.1;
+        this.particles.push({
+          kind: 'heart',
+          x: (jeo.x + gehlee.x) / 2 + (Math.random() - 0.5) * 14,
+          y: jeo.y - 42,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -24 - Math.random() * 14,
+          size: 11,
+          color: '#F43F5E',
+          alpha: 1,
+          life: 0,
+          maxLife: 1.4,
+          rotation: 0,
+          vRot: 0,
+        });
+      }
+      const elapsed = clamp(18.5 - this.jeoGehleeHugTimer, 0, 18.5);
+      const lineStep = 18.5 / JEO_GEHLEE_HUG_SCRIPT.length;
+      const lineIdx = Math.min(JEO_GEHLEE_HUG_SCRIPT.length - 1, Math.floor(elapsed / lineStep));
+      if (lineIdx > this.jeoGehleeLineIdx) {
+        this.jeoGehleeLineIdx = lineIdx;
+        const entry = JEO_GEHLEE_HUG_SCRIPT[lineIdx];
+        if (entry.speaker === 'jeo') {
+          jeo.bubble = { text: entry.text, ttl: 2.25, maxTtl: 2.25, tone: 'love' };
+          gehlee.bubble = null;
+        } else {
+          gehlee.bubble = { text: entry.text, ttl: 2.25, maxTtl: 2.25, tone: 'love' };
+          jeo.bubble = null;
+        }
+      }
+      if (this.jeoGehleeHugTimer <= 0) {
+        this.jeoGehleeHugPhase = 'walk_away';
+        this.jeoGehleeHugTimer = 5.4;
+        this.jeoGehleeLineIdx = -1;
+        jeo.isHuggingGehlee = false;
+        if (!jeo.mopStolen) {
+          jeo.hideMop = false;
+          jeo.droppedMopPos = null;
+        } else {
+          jeo.hideMop = true;
+        }
+        gehlee.isHuggingJeo = false;
+        // Have Gehlee gently step a short distance away
+        gehlee.activity = 'wander';
+        gehlee.activityPhase = 'moving';
+        gehlee.activitySpotId = null;
+        gehlee.activityTarget = { x: Math.min(WALL_RIGHT - 60, gehlee.x + 92), y: gehlee.y + 12 };
+      }
+      return true;
+    }
+
+    if (this.jeoGehleeHugPhase === 'walk_away') {
+      jeo.vx = 0;
+      jeo.vy = 0;
+      this.jeoGehleeHugTimer -= dt;
+      const elapsed = clamp(5.4 - this.jeoGehleeHugTimer, 0, 5.4);
+      if (elapsed >= 0.45 && this.jeoGehleeLineIdx < 0) {
+        this.jeoGehleeLineIdx = 0;
+        jeo.bubble = {
+          text: JEO_GEHLEE_POST_HUG_LINES[0].text,
+          ttl: 2.5,
+          maxTtl: 2.5,
+          tone: 'love',
+        };
+      } else if (elapsed >= 2.95 && this.jeoGehleeLineIdx < 1) {
+        this.jeoGehleeLineIdx = 1;
+        gehlee.bubble = {
+          text: JEO_GEHLEE_POST_HUG_LINES[1].text,
+          ttl: 2.4,
+          maxTtl: 2.4,
+          tone: 'love',
+        };
+      }
+      if (this.jeoGehleeHugTimer <= 0) {
+        this.jeoGehleeHugPhase = 'done';
+        this.jeoSprainCooldown = 2.0;
+        if (jeo.mopStolen) {
+          jeo.bubble = {
+            text: 'HA?! ASAN YUNG MOP KO?!',
+            ttl: 2.4,
+            maxTtl: 2.4,
+            tone: 'danger',
+          };
+        }
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  public summonShea(): boolean {
+    if (this.phase !== 'PLAYING' || this.playerRole === 'jeo') return false;
+    if (this.summonSheaCharges <= 0 || this.jeoSheaPhase === 'active') return false;
+
+    const sheaProfileBase = SHOP_HOUSEMATE_PROFILES.find((p) => p.id === 'shea');
+    if (!sheaProfileBase) return false;
+
+    const equippedSkins = this.callbacks.getEquippedSkins?.() ?? {};
+    const jeo = this.jeo;
+    this.summonSheaCharges = Math.max(0, this.summonSheaCharges - 1);
+    this.standUpJeo();
+    jeo.state = 'MOPPING';
+    jeo.stateTimer = 0;
+    jeo.attackHitDone = true;
+    jeo.isSprinting = false;
+    jeo.isHuggingGehlee = false;
+    jeo.vx = 0;
+    jeo.vy = 0;
+
+    let shea = this.housemates.find((h) => h.profile.id === 'shea');
+    const distGap = 112;
+    const placeRight = jeo.x + distGap <= WALL_RIGHT - 42;
+    const targetSheaX = clamp(
+      placeRight ? jeo.x + distGap : jeo.x - distGap,
+      WALL_LEFT + 36,
+      WALL_RIGHT - 36,
+    );
+    const targetSheaY = clamp(jeo.y, WALL_TOP + 36, WALL_BOTTOM - 36);
+    if (!shea) {
+      const profile = applyEquippedSkinToProfile(sheaProfileBase, equippedSkins);
+      const sx = targetSheaX;
+      const sy = targetSheaY;
+      shea = {
+        index: this.housemates.length,
+        profile,
+        isNpc: true,
+        x: sx,
+        y: sy,
+        vx: 0,
+        vy: 0,
+        radius: HOUSEMATE_RADIUS,
+        direction: 'left',
+        dirHoldTimer: 0,
+        animTime: 0,
+        isRunning: false,
+        isScared: false,
+        hugged: false,
+        hugOrder: 0,
+        hugPopTimer: 0,
+        huggingNow: false,
+        isBothered: false,
+        hadBeenBothered: false,
+        inHugRange: false,
+        wanderAngle: 0,
+        wanderTimer: 99,
+        jukePhase: 0,
+        bubbleCooldown: 99,
+        bubble: null,
+        activity: 'wander',
+        activityPhase: 'moving',
+        activitySpotId: null,
+        activityTarget: null,
+        activityTimer: 0,
+        isSeated: false,
+        isLying: false,
+        inBed: false,
+        isSleeping: false,
+        isCooking: false,
+        isEating: false,
+        isWashingDishes: false,
+        isDoingLaundry: false,
+        isFoldingClothes: false,
+        isDancing: false,
+        isHuggingJeo: false,
+        needsDishWash: false,
+        isLiftingDumbbell: false,
+        onTreadmill: false,
+        inSauna: false,
+        inPrivateRoom: null,
+        steamCooldown: 0.3,
+        stuckTimer: 0,
+        lastProgressX: sx,
+        lastProgressY: sy,
+      };
+      this.housemates.push(shea);
+      this.jeoSheaSpawnedId = 'shea';
+    } else {
+      shea.x = targetSheaX;
+      shea.y = targetSheaY;
+      shea.inPrivateRoom = null;
+      shea.isSeated = false;
+      shea.isLying = false;
+      shea.inBed = false;
+      shea.isSleeping = false;
+      shea.isCooking = false;
+      shea.isEating = false;
+      shea.isWashingDishes = false;
+      shea.isDoingLaundry = false;
+      shea.isLiftingDumbbell = false;
+      shea.onTreadmill = false;
+      this.jeoSheaSpawnedId = null;
+    }
+
+    resolveWorldAndObstacles(shea, this.doors, false, undefined, 'boys');
+    shea.vx = 0;
+    shea.vy = 0;
+    shea.direction = jeo.x <= shea.x ? 'left' : 'right';
+    jeo.direction = shea.x >= jeo.x ? 'right' : 'left';
+
+    this.jeoSheaPhase = 'active';
+    this.jeoSheaTimer = 30;
+    this.jeoSheaLineIdx = 0;
+
+    const first = JEO_SHEA_CONVO_SCRIPT[0];
+    shea.bubble = { text: first.text, ttl: 3.4, maxTtl: 3.4, tone: 'neutral' };
+    jeo.bubble = null;
+    this.player.bubble = {
+      text: 'Shea summoned! 30s distract!',
+      ttl: 2.2,
+      maxTtl: 2.2,
+      tone: 'boost',
+    };
+    sound.playPickup();
+    this.emitHud(true);
+    return true;
+  }
+
+  private updateJeoSheaSequence(dt: number): boolean {
+    if (this.jeoSheaPhase !== 'active') return false;
+    const jeo = this.jeo;
+    const shea = this.housemates.find((h) => h.profile.id === 'shea');
+    if (!shea) {
+      this.jeoSheaPhase = 'done';
+      this.jeoSheaTimer = 0;
+      return false;
+    }
+
+    this.standUpJeo();
+    jeo.state = 'MOPPING';
+    jeo.stateTimer = 0;
+    jeo.attackHitDone = true;
+    jeo.isSprinting = false;
+    jeo.vx = 0;
+    jeo.vy = 0;
+    // Keep a respectful personal-space gap between Jeo and Shea (no crowding, no heart effects)
+    const gapNow = Math.hypot(shea.x - jeo.x, shea.y - jeo.y);
+    if (gapNow < 98) {
+      const sign = shea.x >= jeo.x ? 1 : -1;
+      const desiredX = clamp(jeo.x + sign * 112, WALL_LEFT + 36, WALL_RIGHT - 36);
+      shea.x = desiredX;
+      resolveWorldAndObstacles(shea, this.doors, false, undefined, 'boys');
+    }
+
+    jeo.direction = shea.x >= jeo.x ? 'right' : 'left';
+    shea.vx = 0;
+    shea.vy = 0;
+    shea.direction = jeo.x <= shea.x ? 'left' : 'right';
+
+    this.jeoSheaTimer -= dt;
+
+    const totalSec = 30;
+    const elapsed = clamp(totalSec - this.jeoSheaTimer, 0, totalSec);
+    const step = totalSec / JEO_SHEA_CONVO_SCRIPT.length;
+    const idx = Math.min(JEO_SHEA_CONVO_SCRIPT.length - 1, Math.floor(elapsed / step));
+    if (idx > this.jeoSheaLineIdx) {
+      this.jeoSheaLineIdx = idx;
+      const line = JEO_SHEA_CONVO_SCRIPT[idx];
+      const lineTtl = Math.max(2.0, step - 0.15);
+      if (line.speaker === 'shea') {
+        shea.bubble = { text: line.text, ttl: lineTtl, maxTtl: lineTtl, tone: 'neutral' };
+        jeo.bubble = null;
+      } else {
+        jeo.bubble = { text: line.text, ttl: lineTtl, maxTtl: lineTtl, tone: 'neutral' };
+        shea.bubble = null;
+      }
+    }
+
+    if (this.jeoSheaTimer <= 0) {
+      this.jeoSheaPhase = 'done';
+      this.jeoSheaTimer = 0;
+      if (this.jeoSheaSpawnedId === 'shea') {
+        this.housemates = this.housemates.filter((h) => h.profile.id !== 'shea');
+        this.jeoSheaSpawnedId = null;
+      }
+      jeo.bubble = {
+        text: 'Teka... asan na si Ronnie?!',
+        ttl: 2.0,
+        maxTtl: 2.0,
+        tone: 'alert',
+      };
+      this.emitHud(true);
+    }
+    return true;
   }
 
   private updateJeo(dt: number): void {
@@ -2954,32 +4664,171 @@ export class GameEngine {
       gehlee && !gehlee.hugged && gehlee.inPrivateRoom === null && !gehleeInGirlsRoom,
     );
 
-    jeo.foreverFrowning = gehleeHugged;
+    jeo.foreverFrowning = this.jeoReclaimedProtective;
+    if (gehleeHugged && !this.jeoReclaimedProtective && jeo.state !== 'MOPPING') {
+      jeo.state = 'MOPPING';
+      jeo.stateTimer = 0;
+      jeo.attackHitDone = true;
+      jeo.isSprinting = false;
+    }
     jeo.bubble = tickBubble(jeo.bubble, dt);
     jeo.bubbleCooldown = Math.max(0, jeo.bubbleCooldown - dt);
     jeo.mopPhase += dt;
     this.jeoNextSeatBreak = Math.max(0, this.jeoNextSeatBreak - dt);
+    this.jeoNextDiningBreak = Math.max(0, this.jeoNextDiningBreak - dt);
+    this.jeoSprainCooldown = Math.max(0, this.jeoSprainCooldown - dt);
+
+    // Tick stun timer & knockback when hit by Ronnie's stolen mop
+    if (jeo.mopStolen) {
+      jeo.hideMop = true;
+    }
+    const jkvx = jeo.knockVx ?? 0;
+    const jkvy = jeo.knockVy ?? 0;
+    if (Math.hypot(jkvx, jkvy) > 8 && !jeo.isHuggingGehlee) {
+      jeo.x += jkvx * dt;
+      jeo.y += jkvy * dt;
+      const decay = Math.exp(-9.5 * dt);
+      jeo.knockVx = jkvx * decay;
+      jeo.knockVy = jkvy * decay;
+      resolveWorldAndObstacles(jeo, this.doors, false, undefined, 'girls');
+    } else {
+      jeo.knockVx = 0;
+      jeo.knockVy = 0;
+    }
+    if ((jeo.stunTimer ?? 0) > 0) {
+      jeo.stunTimer = Math.max(0, (jeo.stunTimer ?? 0) - dt);
+      if (!jeo.isHuggingGehlee) {
+        jeo.vx = 0;
+        jeo.vy = 0;
+        return;
+      }
+    }
+
+    // Sprain timer recovery (pick mop back up after gag, unless stolen by Ronnie)
+    if ((jeo.sprainTimer ?? 0) > 0) {
+      jeo.sprainTimer = Math.max(0, (jeo.sprainTimer ?? 0) - dt);
+      jeo.vx *= 0.78;
+      jeo.vy *= 0.78;
+      if ((jeo.sprainTimer ?? 0) <= 0) {
+        if (!jeo.mopStolen) {
+          jeo.hideMop = false;
+          jeo.droppedMopPos = null;
+        }
+      }
+      return;
+    }
+
+    // Post-hug Gehlee + Jeo 30s heart-to-heart conversation & walk-away exchange
+    if (this.updateJeoGehleeSequence(dt)) {
+      return;
+    }
+
+    // Summon Shea 30s distraction conversation (ignores player & dropped mop!)
+    if (this.updateJeoSheaSequence(dt)) {
+      return;
+    }
+
+    // Race to pick up dropped mop if Ronnie dropped it after hugging someone!
+    if (jeo.mopStolen && jeo.droppedMopPos && !jeo.isHuggingGehlee) {
+      this.standUpJeo();
+      const dm = jeo.droppedMopPos;
+      const distMop = Math.hypot(dm.x - jeo.x, dm.y - jeo.y);
+      if (distMop <= 34 && this.mopDropGraceTimer <= 0) {
+        jeo.mopStolen = false;
+        jeo.hideMop = false;
+        jeo.droppedMopPos = null;
+        this.jeoReclaimedProtective = true;
+        jeo.foreverFrowning = true;
+        jeo.state = 'GUARDING';
+        jeo.stateTimer = 0;
+        jeo.isSprinting = true;
+        jeo.bubble = {
+          text: 'NAKUHA KO ULI MOP KO! LAGOT KA!! 😈🧹',
+          ttl: 2.3,
+          maxTtl: 2.3,
+          tone: 'danger',
+        };
+        jeo.bubbleCooldown = 2.6;
+        p.bubble = {
+          text: 'HALA NAKUHA NYA ULI!! 😱',
+          ttl: 1.8,
+          maxTtl: 1.8,
+          tone: 'danger',
+        };
+        this.spawnHugBurst(jeo.x, jeo.y - 18);
+        sound.playJeoAlert();
+        return;
+      }
+
+      const spd = JEO_SPRINT_SPEED * 1.2 * cfg.jeoSpeedMult;
+      jeo.isSprinting = true;
+      this.steerJeoWithAvoidance(dm.x, dm.y, spd, dt, 15);
+      jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
+      jeo.animTime += dt * 2.15;
+      if (Math.random() < 0.42) {
+        this.spawnDust(jeo.x, jeo.y, 1);
+      }
+      return;
+    }
 
     const dxP = p.x - jeo.x;
     const dyP = p.y - jeo.y;
     const distToPlayer = Math.hypot(dxP, dyP);
     const distPlayerToGehlee = gehlee ? Math.hypot(p.x - gehlee.x, p.y - gehlee.y) : Infinity;
 
+    // Random post-hug sprain gag whenever Gehlee walks near Jeo again (only if Jeo holds his mop!)
+    if (
+      gehlee &&
+      this.jeoGehleeHugPhase === 'done' &&
+      this.jeoSprainCooldown <= 0 &&
+      !jeo.mopStolen &&
+      !jeo.hideMop &&
+      !jeo.droppedMopPos &&
+      !p.hasMop &&
+      Math.hypot(jeo.x - gehlee.x, jeo.y - gehlee.y) < 88 &&
+      gehlee.inPrivateRoom === null
+    ) {
+      if (Math.random() < 0.48) {
+        jeo.sprainTimer = 3.2;
+        jeo.hideMop = true;
+        jeo.droppedMopPos = jeo.mopStolen
+          ? null
+          : {
+              x: jeo.x + (jeo.direction === 'left' ? -24 : 24),
+              y: jeo.y + 8,
+            };
+        jeo.bubble = {
+          text: 'ARAY NA SPRAIN AKO!',
+          ttl: 2.8,
+          maxTtl: 2.8,
+          tone: 'danger',
+        };
+        jeo.bubbleCooldown = 4.0;
+        this.shakeTimer = 0.14;
+        this.shakeMagnitude = 3.2;
+        sound.playBonk(false);
+        this.jeoSprainCooldown = 9.5;
+        return;
+      }
+      this.jeoSprainCooldown = 2.2;
+    }
+
     const guardRadius = JEO_GUARD_GEHLEE_RADIUS * cfg.jeoGuardRadiusMult;
     const aggroMaxGehleeDist = JEO_AGGRO_MAX_GEHLEE_DIST * cfg.jeoGuardRadiusMult;
 
-    const staysProtectivePostHug =
-      gehleeHugged &&
-      distPlayerToGehlee <= aggroMaxGehleeDist &&
-      (jeo.state !== 'MOPPING' || distPlayerToGehlee <= 265 * cfg.jeoGuardRadiusMult || distToPlayer <= 215 * cfg.jeoGuardRadiusMult);
+    // Normally Jeo stops harassing Ronnie after Gehlee is hugged, UNLESS Jeo reclaimed his stolen mop!
     const shouldProtect =
       p.invisibleTimer <= 0 &&
-      ((gehleeOutside &&
-        (distPlayerToGehlee <= guardRadius ||
-          Boolean(gehlee?.isScared) ||
-          (jeo.state !== 'MOPPING' &&
-            (distPlayerToGehlee <= aggroMaxGehleeDist || distToPlayer <= 260 * cfg.jeoGuardRadiusMult)))) ||
-        staysProtectivePostHug);
+      (this.jeoReclaimedProtective
+        ? distToPlayer <= 290 * cfg.jeoGuardRadiusMult ||
+          distPlayerToGehlee <= guardRadius + 40 ||
+          (jeo.state !== 'MOPPING' && distToPlayer <= 350 * cfg.jeoGuardRadiusMult)
+        : !gehleeHugged &&
+          gehleeOutside &&
+          (distPlayerToGehlee <= guardRadius ||
+            Boolean(gehlee?.isScared) ||
+            (jeo.state !== 'MOPPING' &&
+              (distPlayerToGehlee <= aggroMaxGehleeDist || distToPlayer <= 260 * cfg.jeoGuardRadiusMult))));
 
     if (!shouldProtect && (jeo.state === 'GUARDING' || jeo.state === 'WINDUP')) {
       jeo.state = 'MOPPING';
@@ -2987,7 +4836,7 @@ export class GameEngine {
       jeo.isSprinting = false;
     }
 
-    if (shouldProtect || jeo.state !== 'MOPPING' || !gehleeOutside) {
+    if (shouldProtect || jeo.state !== 'MOPPING' || (!gehleeOutside && !gehleeHugged)) {
       this.standUpJeo();
     }
 
@@ -3061,40 +4910,64 @@ export class GameEngine {
         jeo.attackHitDone = true;
         const hitDist = Math.hypot(p.x - jeo.x, p.y - jeo.y);
         if (hitDist <= JEO_STRIKE_RANGE + 14 && p.stunTimer <= 0 && p.invisibleTimer <= 0) {
-          const nx = hitDist > 0.01 ? (p.x - jeo.x) / hitDist : Math.cos(jeo.attackAngle);
-          const ny = hitDist > 0.01 ? (p.y - jeo.y) / hitDist : Math.sin(jeo.attackAngle);
-          p.knockVx = nx * 460;
-          p.knockVy = ny * 460;
-          p.stunTimer = JEO_STUN_SEC;
-          p.hugTimer = 0;
-          p.hugTargetId = null;
-          for (const hm of this.housemates) {
-            hm.huggingNow = false;
-          }
-          p.stamina = Math.max(0, p.stamina - 24);
-          this.jeoHits += 1;
-          const hitPenalty = this.jeoHits % JEO_HITS_PER_COIN_PENALTY === 0;
-          if (hitPenalty) {
-            this.jeoPenaltyCoins += 1;
-          }
+          if ((p.shieldCharges ?? 0) > 0) {
+            p.shieldCharges = Math.max(0, (p.shieldCharges ?? 0) - 1);
+            p.bubble = {
+              text:
+                p.shieldCharges > 0
+                  ? `Shield Blocked! (${p.shieldCharges} left) 🛡️`
+                  : 'Shield Shattered! Safe! ✨',
+              ttl: 1.5,
+              maxTtl: 1.5,
+              tone: 'boost',
+            };
+            jeo.bubble = {
+              text: 'May shield pala?!',
+              ttl: 1.2,
+              maxTtl: 1.2,
+              tone: 'alert',
+            };
+            sound.playPickup();
+            this.shakeTimer = 0.12;
+            this.shakeMagnitude = 3.5;
+            this.spawnBonkBurst(p.x, p.y - 24);
+            this.emitHud(true);
+          } else {
+            const nx = hitDist > 0.01 ? (p.x - jeo.x) / hitDist : Math.cos(jeo.attackAngle);
+            const ny = hitDist > 0.01 ? (p.y - jeo.y) / hitDist : Math.sin(jeo.attackAngle);
+            p.knockVx = nx * 460;
+            p.knockVy = ny * 460;
+            p.stunTimer = JEO_STUN_SEC;
+            p.hugTimer = 0;
+            p.hugTargetId = null;
+            for (const hm of this.housemates) {
+              hm.huggingNow = false;
+            }
+            p.stamina = Math.max(0, p.stamina - 24);
+            this.jeoHits += 1;
+            const hitPenalty = this.jeoHits % JEO_HITS_PER_COIN_PENALTY === 0;
+            if (hitPenalty) {
+              this.jeoPenaltyCoins += 1;
+            }
 
-          jeo.bubble = {
-            text: pick(JEO_HIT_LINES),
-            ttl: 1.35,
-            maxTtl: 1.35,
-            tone: 'danger',
-          };
-          p.bubble = {
-            text: hitPenalty ? '-1 Coin! (3 hits)' : pick(RONNIE_BONK_LINES),
-            ttl: hitPenalty ? 1.4 : 1.05,
-            maxTtl: hitPenalty ? 1.4 : 1.05,
-            tone: 'danger',
-          };
-          sound.playBonk(jeo.attackKind === 'mop');
-          this.shakeTimer = 0.22;
-          this.shakeMagnitude = 7.5;
-          this.spawnBonkBurst((p.x + jeo.x) / 2, (p.y + jeo.y) / 2 - 26);
-          this.emitHud(true);
+            jeo.bubble = {
+              text: pick(JEO_HIT_LINES),
+              ttl: 1.35,
+              maxTtl: 1.35,
+              tone: 'danger',
+            };
+            p.bubble = {
+              text: hitPenalty ? '-1 Coin! (3 hits)' : pick(RONNIE_BONK_LINES),
+              ttl: hitPenalty ? 1.4 : 1.05,
+              maxTtl: hitPenalty ? 1.4 : 1.05,
+              tone: 'danger',
+            };
+            sound.playBonk(jeo.attackKind === 'mop');
+            this.shakeTimer = 0.22;
+            this.shakeMagnitude = 7.5;
+            this.spawnBonkBurst((p.x + jeo.x) / 2, (p.y + jeo.y) / 2 - 26);
+            this.emitHud(true);
+          }
         } else {
           sound.playWhoosh();
         }
@@ -3138,7 +5011,7 @@ export class GameEngine {
       jeo.state = 'WINDUP';
       jeo.stateTimer = JEO_WINDUP_SEC * cfg.jeoAttackCooldownMult;
       jeo.isSprinting = false;
-      jeo.attackKind = Math.random() < 0.56 ? 'mop' : 'punch';
+      jeo.attackKind = jeo.mopStolen ? 'punch' : Math.random() < 0.56 ? 'mop' : 'punch';
       jeo.attackAngle = Math.atan2(dyP, dxP);
       jeo.bubble = {
         text: jeo.attackKind === 'mop' ? 'Hampas ng mop!' : 'Suntok ka!',
@@ -3149,10 +5022,13 @@ export class GameEngine {
       return;
     }
 
-    // Mutual sitting for Jeo & Gehlee:
-    // Case A: Gehlee is seated -> Jeo walks right next to her & sits too
+    // Mutual sitting & dining for Jeo & Gehlee:
+    // Case A: Gehlee is seated / eating -> Jeo sits right beside her (and eats together at Dining!)
     // Case B: Jeo takes a seat break -> Gehlee notices and heads to sit too
-    if (jeo.state === 'MOPPING' && gehleeOutside && gehlee) {
+    const gehleeCanSitTogether = Boolean(
+      gehlee && gehlee.inPrivateRoom === null && !gehleeInGirlsRoom,
+    );
+    if (jeo.state === 'MOPPING' && gehleeCanSitTogether && gehlee) {
       const gehleeSpot = gehlee.activitySpotId
         ? ACTIVITY_SPOTS.find((s) => s.id === gehlee.activitySpotId)
         : undefined;
@@ -3166,7 +5042,8 @@ export class GameEngine {
           jeo.vx = 0;
           jeo.vy = 0;
           jeo.isSeated = true;
-          jeo.direction = gehlee.direction;
+          jeo.isEating = gehleeSpot.kind === 'dining';
+          jeo.direction = seat.facing ?? gehlee.direction;
           this.jeoSofaSpotId = gehleeSpot.id;
           return;
         }
@@ -3227,7 +5104,7 @@ export class GameEngine {
           jeo.vy = 0;
           jeo.isSeated = true;
           jeo.sitTimer = 4.5;
-          jeo.direction = nearestSofa.facing;
+          jeo.direction = seat.facing ?? nearestSofa.facing;
           this.jeoSofaSpotId = nearestSofa.id;
           if (!gehlee.isSeated && !gehlee.isLying && !gehlee.onTreadmill && !gehlee.inSauna) {
             gehlee.activity = 'sofa';
@@ -3255,19 +5132,13 @@ export class GameEngine {
         cfg.jeoSpeedMult;
       const chaseX = playerInGirlsRoom ? 735 : p.x;
       const chaseY = playerInGirlsRoom ? 1040 : p.y;
-      const wp = findNextNavWaypoint(jeo.x, jeo.y, chaseX, chaseY, this.doors, false, undefined, 'girls');
-      const wx = wp.x - jeo.x;
-      const wy = wp.y - jeo.y;
-      const wd = Math.hypot(wx, wy) || 1;
-      steerX += (wx / wd) * 2.6;
-      steerY += (wy / wd) * 2.6;
-      if (jeo.stuckTimer > 0.35) {
-        steerX += (-wy / wd) * 1.6;
-        steerY += (wx / wd) * 1.6;
-      }
+      this.steerJeoWithAvoidance(chaseX, chaseY, targetSpeed, dt, 11);
+      jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
+      jeo.animTime += dt * (jeo.isSprinting ? 2.0 : 1.45);
       if (jeo.isSprinting && Math.random() < 0.25) {
         this.spawnDust(jeo.x, jeo.y, 1);
       }
+      return;
     } else if (jeo.state === 'COOLDOWN') {
       targetSpeed = JEO_MOP_SPEED * 1.1;
       const chaseX = playerInGirlsRoom ? 735 : p.x;
@@ -3287,8 +5158,8 @@ export class GameEngine {
       steerX += Math.cos(jeo.wanderAngle);
       steerY += Math.sin(jeo.wanderAngle);
 
-      if (gehlee && !gehlee.hugged) {
-        // Keep Jeo and Gehlee together across rooms (wait outside vestibule/door if she's in CR/Confession/Activity/Girls' Room)
+      if (gehlee && (this.jeoGehleeHugPhase === 'done' || !gehlee.hugged)) {
+        // Keep Jeo sticking close beside Gehlee (also permanently after hug!)
         const targetX =
           gehlee.inPrivateRoom === 'confession'
             ? 740
@@ -3331,7 +5202,7 @@ export class GameEngine {
       }
 
       jeo.cleanSparkleTimer -= dt;
-      if (jeo.cleanSparkleTimer <= 0) {
+      if (!jeo.mopStolen && jeo.cleanSparkleTimer <= 0) {
         jeo.cleanSparkleTimer = 0.55;
         this.particles.push({
           kind: 'sparkle',
@@ -3397,7 +5268,7 @@ export class GameEngine {
     if (Math.hypot(jeo.vx, jeo.vy) > 12) {
       jeo.wanderAngle = Math.atan2(jeo.vy, jeo.vx);
       jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
-      jeo.animTime += dt * (jeo.isSprinting ? 1.85 : jeo.state === 'GUARDING' ? 1.45 : 0.85);
+      jeo.animTime += dt * (jeo.isSprinting ? 1.85 : 0.85);
     }
   }
 
@@ -3598,6 +5469,7 @@ export class GameEngine {
       rarePickup: this.rarePickup,
       timeFreezeTimer: this.timeFreezeTimer,
       particles: this.particles,
+      kuyaEvent: this.kuyaEvent,
       shakeX,
       shakeY,
       camera: cam,
@@ -3614,30 +5486,51 @@ export class GameEngine {
     const targets = this.housemates.filter((h) => !h.isNpc);
     const deployedIds = targets.map((h) => h.profile.id);
     const huggedIds = targets.filter((h) => h.hugged).map((h) => h.profile.id);
-    const canHugNow = targets.some(
-      (h) => !h.hugged && h.inHugRange && h.inPrivateRoom === null,
-    );
+    const isDefenderMode = this.playerRole === 'jeo';
+    const canHugNow = isDefenderMode
+      ? this.jeoAttackCooldown <= 0 &&
+        Math.hypot(this.player.x - this.jeo.x, this.player.y - this.jeo.y) <= JEO_STRIKE_RANGE + 32
+      : targets.some((h) => !h.hugged && h.inHugRange && h.inPrivateRoom === null);
     const roundedTime = Math.ceil(this.timeLeft * 10) / 10;
-    const roundedStamina = Math.round(this.player.stamina / 5) * 5;
-    const turboActive = this.player.turboTimer > 0;
-    const calmTimer = Math.ceil(this.player.calmTimer * 10) / 10;
-    const invisibleTimer = Math.ceil(this.player.invisibleTimer * 10) / 10;
+    const activeStamina = isDefenderMode ? this.jeoStamina : this.player.stamina;
+    const activeExhausted = isDefenderMode ? this.jeoStaminaExhausted : this.player.staminaExhausted;
+    const roundedStamina = Math.round(activeStamina / 5) * 5;
+    const turboActive = !isDefenderMode && this.player.turboTimer > 0;
+    const calmTimer = isDefenderMode ? 0 : Math.ceil(this.player.calmTimer * 10) / 10;
+    const invisibleTimer = isDefenderMode ? 0 : Math.ceil(this.player.invisibleTimer * 10) / 10;
     const timeFreezeTimer = Math.ceil(this.timeFreezeTimer * 10) / 10;
-    const stunned = this.player.stunTimer > 0;
+    const stunned = !isDefenderMode && this.player.stunTimer > 0;
     const jeoAlert =
-      this.jeo.state === 'GUARDING' || this.jeo.state === 'WINDUP' || this.jeo.state === 'STRIKING';
-    const currentRoom = getCurrentRoomLabel(this.player.x, this.player.y);
-    const roundCoins = Math.max(0, this.hugCoins - this.jeoPenaltyCoins);
+      !isDefenderMode &&
+      (this.jeo.state === 'GUARDING' || this.jeo.state === 'WINDUP' || this.jeo.state === 'STRIKING');
+    const currentRoom = isDefenderMode
+      ? getCurrentRoomLabel(this.jeo.x, this.jeo.y)
+      : getCurrentRoomLabel(this.player.x, this.player.y);
+    const roundCoins = isDefenderMode
+      ? Math.max(0, this.hugCoins)
+      : Math.max(0, this.hugCoins - this.jeoPenaltyCoins);
+    const jeoActionCooldown = Math.ceil(this.jeoAttackCooldown * 10) / 10;
+    const hasStolenMop = !isDefenderMode && Boolean(this.player.hasMop);
+    const shieldCharges = !isDefenderMode ? (this.player.shieldCharges ?? 0) : 0;
+    const mopAttackCooldown = Math.ceil(this.playerMopCooldown * 10) / 10;
+    const canPickUpMop = this.canStealDroppedMop(78);
+    const summonSheaCharges = !isDefenderMode ? this.summonSheaCharges : 0;
+    const sheaDistractTimer = this.jeoSheaPhase === 'active' ? Math.max(0, Math.ceil(this.jeoSheaTimer)) : 0;
+    const activeEmote = isDefenderMode ? (this.jeo.emoteKind ?? null) : (this.player.emoteKind ?? null);
+    const kuyaEventKey = this.kuyaEvent
+      ? `${this.kuyaEvent.kind}:${this.kuyaEvent.phase}:${Math.ceil(this.kuyaEvent.timer)}:${this.kuyaEvent.frozenMovingViolated ? 1 : 0}`
+      : '';
 
     const key = [
       this.phase,
       this.difficulty,
+      this.playerRole,
       this.huggedCount,
       deployedIds.join(','),
       huggedIds.join(','),
       roundedTime.toFixed(1),
       roundedStamina,
-      this.player.staminaExhausted ? 1 : 0,
+      activeExhausted ? 1 : 0,
       turboActive ? 1 : 0,
       calmTimer.toFixed(1),
       invisibleTimer.toFixed(1),
@@ -3650,6 +5543,15 @@ export class GameEngine {
       currentRoom,
       roundCoins,
       this.jeoHits,
+      jeoActionCooldown.toFixed(1),
+      hasStolenMop ? 1 : 0,
+      shieldCharges,
+      mopAttackCooldown.toFixed(1),
+      canPickUpMop ? 1 : 0,
+      summonSheaCharges,
+      sheaDistractTimer,
+      kuyaEventKey,
+      activeEmote ?? '',
     ].join('|');
 
     if (!force && key === this.lastHudKey) return;
@@ -3664,8 +5566,8 @@ export class GameEngine {
       huggedIds,
       timeLeft: roundedTime,
       durationSec: cfg.durationSec,
-      stamina: this.player.stamina,
-      staminaExhausted: this.player.staminaExhausted,
+      stamina: activeStamina,
+      staminaExhausted: activeExhausted,
       turboActive,
       calmTimer,
       invisibleTimer,
@@ -3673,11 +5575,21 @@ export class GameEngine {
       stunned,
       jeoAlert,
       canHugNow,
-      comboCount: this.comboCount,
-      comboBanner: this.comboBanner,
+      comboCount: isDefenderMode ? 0 : this.comboCount,
+      comboBanner: isDefenderMode ? null : this.comboBanner,
       currentRoom,
       roundCoins,
       jeoHits: this.jeoHits,
+      role: this.playerRole,
+      jeoActionCooldown,
+      hasStolenMop,
+      shieldCharges,
+      mopAttackCooldown,
+      canPickUpMop,
+      summonSheaCharges,
+      sheaDistractTimer,
+      kuyaEvent: this.kuyaEvent ? { ...this.kuyaEvent } : null,
+      activeEmote,
     });
   }
 

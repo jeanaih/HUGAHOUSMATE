@@ -23,10 +23,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Hug a Housemate',
-          short_name: 'HugHousemate',
+          name: 'The Housemates',
+          short_name: 'TheHousemates',
           description:
-            'Help Ronnie chase and hug all 10 housemates around the house before the timer runs out.',
+            "Play Hug a Housemate, Tag/Habulan, Domino's Pasa-Picha, and Dowee Donut Dama solo vs AI or online with friends.",
           theme_color: '#2B1F17',
           background_color: '#2B1F17',
           display: 'standalone',
@@ -55,12 +55,11 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
-            'assets/aistudio/image_*',
-            'assets/aistudio/Paste_*',
-            'assets/aistudio/Gemini_Generated_Image_6182bb61232f2171_1c9d8a4f.jpeg',
+            'assets/aistudio/**',
           ],
           runtimeCaching: [
             {
@@ -130,6 +129,7 @@ export default defineConfig(() => {
         'firebase/auth',
         'firebase/firestore',
         'socket.io-client',
+        '@vercel/analytics/react',
       ],
     },
     resolve: {

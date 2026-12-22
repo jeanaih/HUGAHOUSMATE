@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { resolveActiveCastId, type HousemateRosterState } from '../game/newHousemates';
 import { HouseRenderer } from '../game/renderer';
 
 interface GroupPhotoCanvasProps {
   equippedSkins?: Record<string, string>;
+  housemateRoster?: HousemateRosterState;
   onSelectHousemate?: (id: string) => void;
   className?: string;
 }
@@ -38,6 +40,7 @@ const SCENE_H = 190;
 
 export function GroupPhotoCanvas({
   equippedSkins,
+  housemateRoster,
   onSelectHousemate,
   className = '',
 }: GroupPhotoCanvasProps) {
@@ -61,6 +64,9 @@ export function GroupPhotoCanvas({
 
     let rafId = 0;
     const startMs = performance.now();
+
+    const activeBack = BACK_ROW.map((id) => resolveActiveCastId(id, housemateRoster));
+    const activeFront = FRONT_ROW.map((id) => resolveActiveCastId(id, housemateRoster));
 
     const draw = (now: number) => {
       const t = (now - startMs) / 1000;
@@ -95,7 +101,7 @@ export function GroupPhotoCanvas({
       ctx.fillRect(0, 70, SCENE_W, 120);
 
       // Draw Back Row (slightly higher & smaller for natural depth)
-      BACK_ROW.forEach((cid, idx) => {
+      activeBack.forEach((cid, idx) => {
         const x = 62 + idx * 92 + (idx % 2 === 0 ? 0 : 4);
         const y = 104;
         const idlePhase = t * 0.75 + idx * 0.65;
@@ -109,7 +115,7 @@ export function GroupPhotoCanvas({
       });
 
       // Draw Front Row (grounded closer, full body slightly larger)
-      FRONT_ROW.forEach((cid, idx) => {
+      activeFront.forEach((cid, idx) => {
         // Keep Jeo (2) & Gehlee (3) snug together, and Primo (5) & Victoria (6) snug together
         let x = 86 + idx * 86;
         if (idx === 2) x += 10; // Jeo closer to Gehlee
@@ -133,7 +139,7 @@ export function GroupPhotoCanvas({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [equippedSkins]);
+  }, [equippedSkins, housemateRoster]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onSelectHousemate) return;
@@ -144,7 +150,8 @@ export function GroupPhotoCanvas({
     let bestId = 'gehlee';
     let bestDist = Infinity;
 
-    FRONT_ROW.forEach((cid, idx) => {
+    FRONT_ROW.forEach((baseId, idx) => {
+      const cid = resolveActiveCastId(baseId, housemateRoster);
       let x = 86 + idx * 86;
       if (idx === 2) x += 10;
       if (idx === 3) x -= 8;
@@ -157,7 +164,8 @@ export function GroupPhotoCanvas({
       }
     });
 
-    BACK_ROW.forEach((cid, idx) => {
+    BACK_ROW.forEach((baseId, idx) => {
+      const cid = resolveActiveCastId(baseId, housemateRoster);
       const x = 62 + idx * 92 + (idx % 2 === 0 ? 0 : 4);
       const d = Math.hypot(sx - x, sy - 76);
       if (d < bestDist) {

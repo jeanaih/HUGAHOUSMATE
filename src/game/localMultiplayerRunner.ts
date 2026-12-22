@@ -8,6 +8,8 @@ import {
   HUG_CATCH_DURATION,
   HUG_RANGE,
   JEO_COOLDOWN_SEC,
+  JEO_GEHLEE_HUG_SCRIPT,
+  JEO_GEHLEE_POST_HUG_LINES,
   JEO_GUARD_GEHLEE_RADIUS,
   JEO_STRIKE_RANGE,
   JEO_STRIKE_SEC,
@@ -189,6 +191,8 @@ interface LocalPlayerRuntime {
   botActivityPhase?: 'moving' | 'performing';
   botActivityTimer?: number;
   botIdleCooldown?: number;
+  botSprintCommitted?: boolean;
+  botSprintRestTimer?: number;
 }
 
 interface LocalPeerInputMsg {
@@ -244,6 +248,10 @@ export class LocalMultiplayerRunner {
     label: string;
   } | null = null;
   private gehleeAlertCooldown = 0;
+  private jeoGehleeHugPhase: 'none' | 'approach' | 'hugging' | 'walk_away' | 'done' = 'none';
+  private jeoGehleeHugTimer = 0;
+  private jeoGehleeLineIdx = -1;
+  private jeoApproachTimer = 0;
   private players = new Map<string, LocalPlayerRuntime>();
   private chatMessages: RoomChatMessage[] = [];
   private preferredTeams = new Map<string, 'a' | 'b'>();
@@ -836,6 +844,14 @@ export class LocalMultiplayerRunner {
     this.activityEventUnlocked = false;
     this.jeoAlert = null;
     this.gehleeAlertCooldown = 0;
+    this.jeoGehleeHugPhase = 'none';
+    this.jeoGehleeHugTimer = 0;
+    this.jeoGehleeLineIdx = -1;
+    this.jeoApproachTimer = 0;
+    for (const rt of this.players.values()) {
+      rt.state.isHuggingJeo = false;
+      rt.state.isHuggingGehlee = false;
+    }
     this.doors = createMultiplayerDoors(this.mode, false);
     this.pasaPicha = undefined;
     this.doweeDonut = undefined;
@@ -1852,7 +1868,29 @@ export class LocalMultiplayerRunner {
             other.state.huggedByName = s.displayName;
             other.state.stunTimer = HUG_CATCH_DURATION;
             s.matchHugs += 1;
-            if (other.state.role === 'gehlee_target') s.matchGehleeHugs += 1;
+            if (other.state.role === 'gehlee_target') {
+              s.matchGehleeHugs += 1;
+              this.jeoAlert = null;
+              if (this.jeoGehleeHugPhase === 'none') {
+                this.jeoGehleeHugPhase = 'approach';
+                this.jeoGehleeHugTimer = 30;
+                this.jeoGehleeLineIdx = -1;
+                this.jeoApproachTimer = 0;
+              }
+              const jeoRt = Array.from(this.players.values()).find(
+                (o) => o.state.role === 'jeo_guard',
+              );
+              if (jeoRt) {
+                jeoRt.state.jeoState = 'MOPPING';
+                jeoRt.state.jeoForeverFrowning = false;
+                jeoRt.state.bubble = {
+                  text: 'Gehlee! Tabihan kita',
+                  ttl: 1.4,
+                  maxTtl: 1.4,
+                  tone: 'love',
+                };
+              }
+            }
             other.state.bubble = { text: 'Caught! 💕', ttl: 2.0, maxTtl: 2.0, tone: 'love' };
             s.bubble = { text: 'Hugged! 🎉', ttl: 1.5, maxTtl: 1.5, tone: 'love' };
             const left = Array.from(this.players.values()).filter(
@@ -1867,7 +1905,10 @@ export class LocalMultiplayerRunner {
       } else if (
         s.role === 'jeo_guard' &&
         s.jeoState !== 'WINDUP' &&
-        s.jeoState !== 'STRIKING'
+        s.jeoState !== 'STRIKING' &&
+        this.jeoGehleeHugPhase !== 'approach' &&
+        this.jeoGehleeHugPhase !== 'hugging' &&
+        this.jeoGehleeHugPhase !== 'walk_away'
       ) {
         const ronnie = Array.from(this.players.values()).find(
           (o) => o.state.role === 'ronnie_hugger',
@@ -2079,6 +2120,154 @@ export class LocalMultiplayerRunner {
     }
   }
 
+  private stepClassicJeoGehleeHug(dt: number): void {
+    if (this.mode !== 'classic') return;
+    if (this.jeoGehleeHugPhase === 'none' || this.jeoGehleeHugPhase === 'done') return;
+
+    const list = Array.from(this.players.values());
+    const jeoRt = list.find((p) => p.state.role === 'jeo_guard');
+    const gehleeRt = list.find((p) => p.state.role === 'gehlee_target');
+    if (!jeoRt || !gehleeRt) {
+      this.jeoGehleeHugPhase = 'done';
+      return;
+    }
+    const jeo = jeoRt.state;
+    const gehlee = gehleeRt.state;
+    jeo.jeoState = 'MOPPING';
+    jeo.jeoForeverFrowning = false;
+    this.jeoAlert = null;
+
+    if (this.jeoGehleeHugPhase === 'approach') {
+      this.jeoApproachTimer += dt;
+      const waitingOnHug = gehlee.stunTimer > 0.1;
+      const gInGirls = pointInBox(gehlee.x, gehlee.y, ROOM_ZONES.girls);
+      const tx = gInGirls ? 742 : gehlee.x + (waitingOnHug ? -42 : -19);
+      const ty = gInGirls ? 1040 : gehlee.y;
+      const distHug = Math.hypot(tx - jeo.x, ty - jeo.y);
+
+      if (!waitingOnHug && (distHug <= 44 || this.jeoApproachTimer >= 1.1)) {
+        if (jeo.activeSpotId) this.exitBotSpot(jeoRt);
+        if (gehlee.activeSpotId) this.exitBotSpot(gehleeRt);
+        if (gInGirls) {
+          gehlee.x = 761;
+          gehlee.y = 1040;
+        }
+        jeo.x = gehlee.x - 19;
+        jeo.y = gehlee.y;
+        jeo.vx = 0;
+        jeo.vy = 0;
+        jeo.isMoving = false;
+        jeo.isRunning = false;
+        jeo.direction = 'right';
+        jeo.isHuggingGehlee = true;
+        gehlee.vx = 0;
+        gehlee.vy = 0;
+        gehlee.isMoving = false;
+        gehlee.isRunning = false;
+        gehlee.direction = 'left';
+        gehlee.isHuggingJeo = true;
+        this.jeoGehleeHugPhase = 'hugging';
+        this.jeoGehleeHugTimer = 30;
+        this.jeoGehleeLineIdx = 0;
+        this.jeoApproachTimer = 0;
+        const firstLine = JEO_GEHLEE_HUG_SCRIPT[0];
+        if (firstLine) {
+          if (firstLine.speaker === 'jeo') {
+            jeo.bubble = { text: firstLine.text, ttl: 3.65, maxTtl: 3.65, tone: 'love' };
+            gehlee.bubble = null;
+          } else {
+            gehlee.bubble = { text: firstLine.text, ttl: 3.65, maxTtl: 3.65, tone: 'love' };
+            jeo.bubble = null;
+          }
+        }
+        return;
+      }
+
+      if (distHug > 8) {
+        const wp = findNextNavWaypoint(jeo.x, jeo.y, tx, ty, this.doors, false, undefined, 'girls');
+        const gx = wp.x - jeo.x;
+        const gy = wp.y - jeo.y;
+        const gd = Math.hypot(gx, gy) || 1;
+        const spd = distHug > 160 ? 340 : 230;
+        jeo.vx = (gx / gd) * spd;
+        jeo.vy = (gy / gd) * spd;
+        jeo.x += jeo.vx * dt;
+        jeo.y += jeo.vy * dt;
+        resolveWorldAndObstacles(jeo, this.doors, undefined, 'girls');
+        jeo.direction = directionFromVec(jeo.vx, jeo.vy, jeo.direction);
+        jeo.isMoving = true;
+        jeo.isRunning = true;
+        jeo.animTime += dt * 1.4;
+      }
+      return;
+    }
+
+    if (this.jeoGehleeHugPhase === 'hugging') {
+      jeo.x = gehlee.x - 19;
+      jeo.y = gehlee.y;
+      jeo.vx = 0;
+      jeo.vy = 0;
+      jeo.isMoving = false;
+      jeo.isRunning = false;
+      jeo.direction = 'right';
+      jeo.isHuggingGehlee = true;
+      gehlee.vx = 0;
+      gehlee.vy = 0;
+      gehlee.isMoving = false;
+      gehlee.isRunning = false;
+      gehlee.direction = 'left';
+      gehlee.isHuggingJeo = true;
+
+      this.jeoGehleeHugTimer -= dt;
+      const elapsed = clamp(30 - this.jeoGehleeHugTimer, 0, 30);
+      const lineIdx = Math.min(JEO_GEHLEE_HUG_SCRIPT.length - 1, Math.floor(elapsed / 3.75));
+      if (lineIdx > this.jeoGehleeLineIdx) {
+        this.jeoGehleeLineIdx = lineIdx;
+        const entry = JEO_GEHLEE_HUG_SCRIPT[lineIdx];
+        if (entry.speaker === 'jeo') {
+          jeo.bubble = { text: entry.text, ttl: 3.55, maxTtl: 3.55, tone: 'love' };
+          gehlee.bubble = null;
+        } else {
+          gehlee.bubble = { text: entry.text, ttl: 3.55, maxTtl: 3.55, tone: 'love' };
+          jeo.bubble = null;
+        }
+      }
+      if (this.jeoGehleeHugTimer <= 0) {
+        this.jeoGehleeHugPhase = 'walk_away';
+        this.jeoGehleeHugTimer = 5.4;
+        this.jeoGehleeLineIdx = -1;
+        jeo.isHuggingGehlee = false;
+        gehlee.isHuggingJeo = false;
+      }
+      return;
+    }
+
+    if (this.jeoGehleeHugPhase === 'walk_away') {
+      this.jeoGehleeHugTimer -= dt;
+      const elapsed = clamp(5.4 - this.jeoGehleeHugTimer, 0, 5.4);
+      if (elapsed >= 0.45 && this.jeoGehleeLineIdx < 0) {
+        this.jeoGehleeLineIdx = 0;
+        jeo.bubble = {
+          text: JEO_GEHLEE_POST_HUG_LINES[0].text,
+          ttl: 2.5,
+          maxTtl: 2.5,
+          tone: 'love',
+        };
+      } else if (elapsed >= 2.95 && this.jeoGehleeLineIdx < 1) {
+        this.jeoGehleeLineIdx = 1;
+        gehlee.bubble = {
+          text: JEO_GEHLEE_POST_HUG_LINES[1].text,
+          ttl: 2.4,
+          maxTtl: 2.4,
+          tone: 'love',
+        };
+      }
+      if (this.jeoGehleeHugTimer <= 0) {
+        this.jeoGehleeHugPhase = 'done';
+      }
+    }
+  }
+
   private resolvePlayerPairSeparation(): void {
     if (this.mode !== 'classic' && this.mode !== 'tag') return;
     const active = Array.from(this.players.values()).filter(
@@ -2089,6 +2278,13 @@ export class LocalMultiplayerRunner {
       for (let j = i + 1; j < active.length; j++) {
         const a = active[i];
         const b = active[j];
+        if (
+          this.jeoGehleeHugPhase === 'hugging' &&
+          ((a.state.role === 'jeo_guard' && b.state.role === 'gehlee_target') ||
+            (b.state.role === 'jeo_guard' && a.state.role === 'gehlee_target'))
+        ) {
+          continue;
+        }
         const dx = b.state.x - a.state.x;
         const dy = b.state.y - a.state.y;
         const dist = Math.hypot(dx, dy);
@@ -2428,13 +2624,24 @@ export class LocalMultiplayerRunner {
         continue;
       }
 
+      const hugSceneLock =
+        this.mode === 'classic' &&
+        ((s.role === 'jeo_guard' &&
+          (this.jeoGehleeHugPhase === 'approach' || this.jeoGehleeHugPhase === 'hugging')) ||
+          (s.role === 'gehlee_target' &&
+            (this.jeoGehleeHugPhase === 'approach' || this.jeoGehleeHugPhase === 'hugging')));
       const jeoAttackLock =
         s.jeoState === 'WINDUP' || s.jeoState === 'STRIKING';
-      const controlScale = jeoAttackLock ? 0 : s.stunTimer > 0 ? 0.32 : 1;
+      const controlScale = jeoAttackLock || hugSceneLock ? 0 : s.stunTimer > 0 ? 0.32 : 1;
 
       const mag = Math.hypot(rt.inputX, rt.inputY);
       const wantsSprint =
-        rt.inputSprint && mag > 0.1 && !s.staminaExhausted && s.stunTimer <= 0 && !jeoAttackLock;
+        rt.inputSprint &&
+        mag > 0.1 &&
+        !s.staminaExhausted &&
+        s.stunTimer <= 0 &&
+        !jeoAttackLock &&
+        !hugSceneLock;
       if (this.mode !== 'tambay') {
         if (wantsSprint) {
           s.stamina = Math.max(0, s.stamina - STAMINA_DRAIN_PER_SEC * dt);
@@ -2460,10 +2667,20 @@ export class LocalMultiplayerRunner {
         this.mode === 'classic' && rt.isBot
           ? getForbiddenBedroomForCast(s.characterId)
           : null;
-      s.vx = rt.inputX * speed;
-      s.vy = rt.inputY * speed;
+      const prevX = s.x;
+      const prevY = s.y;
+      const desiredVx = rt.inputX * speed;
+      const desiredVy = rt.inputY * speed;
+      const moveSmooth = 1 - Math.exp(-18 * dt);
+      s.vx += (desiredVx - s.vx) * moveSmooth;
+      s.vy += (desiredVy - s.vy) * moveSmooth;
+      if (mag <= 0.05 && Math.hypot(s.vx, s.vy) < 8) {
+        s.vx = 0;
+        s.vy = 0;
+      }
+
       const dist = Math.hypot(s.vx * dt, s.vy * dt);
-      const subSteps = Math.max(1, Math.ceil(dist / 7));
+      const subSteps = Math.max(1, Math.ceil(dist / 6));
       const subDt = dt / subSteps;
       for (let i = 0; i < subSteps; i++) {
         s.x += s.vx * subDt;
@@ -2471,20 +2688,32 @@ export class LocalMultiplayerRunner {
         resolveWorldAndObstacles(s, this.doors, undefined, botForbidden);
       }
 
-      s.isMoving = mag > 0.1 && controlScale > 0;
-      s.isRunning = wantsSprint;
-      if (s.isMoving) {
-        if (rt.isBot) {
-          rt.botDirHoldTimer = Math.max(0, (rt.botDirHoldTimer ?? 0) - dt);
-          const nextDir = directionFromVec(s.vx, s.vy, s.direction);
-          if (nextDir !== s.direction && (rt.botDirHoldTimer ?? 0) <= 0) {
-            s.direction = nextDir;
-            rt.botDirHoldTimer = 0.22;
-          }
-        } else {
-          s.direction = directionFromVec(s.vx, s.vy, s.direction);
+      const movedDist = Math.hypot(s.x - prevX, s.y - prevY);
+      const actualSpeed = dt > 0.0001 ? movedDist / dt : 0;
+      // Zero velocity along blocked wall axis so characters don't moonwalk/jitter
+      if (dist > 0.01 && movedDist < dist * 0.35) {
+        s.vx = (s.x - prevX) / Math.max(0.0001, dt);
+        s.vy = (s.y - prevY) / Math.max(0.0001, dt);
+      }
+
+      const actuallyMoving = actualSpeed > 18 && controlScale > 0;
+      s.isMoving = actuallyMoving;
+      s.isRunning = wantsSprint && actuallyMoving;
+      if (actuallyMoving) {
+        rt.botDirHoldTimer = Math.max(0, (rt.botDirHoldTimer ?? 0) - dt);
+        const nextDir = directionFromVec(s.vx, s.vy, s.direction);
+        const isOppositeFlip =
+          (s.direction === 'left' && nextDir === 'right') ||
+          (s.direction === 'right' && nextDir === 'left') ||
+          (s.direction === 'front' && nextDir === 'back') ||
+          (s.direction === 'back' && nextDir === 'front');
+        const holdWindow = rt.isBot ? 0.2 : 0.085;
+        if (nextDir !== s.direction && (isOppositeFlip || (rt.botDirHoldTimer ?? 0) <= 0)) {
+          s.direction = nextDir;
+          rt.botDirHoldTimer = holdWindow;
         }
-        s.animTime += dt * (wantsSprint ? 1.45 : 1);
+        const strideMult = clamp(actualSpeed / Math.max(1, PLAYER_WALK_SPEED), 0.55, 1.5);
+        s.animTime += dt * strideMult;
       }
 
       this.stepJeoCombatState(rt, dt);
@@ -2514,6 +2743,9 @@ export class LocalMultiplayerRunner {
 
     // Automatic Gehlee "JEOWAHH!" proximity alert to Jeo
     this.stepClassicGehleeAlert(dt);
+
+    // Post-hug Gehlee + Jeo immediate comfort hug & 30s exact conversation
+    this.stepClassicJeoGehleeHug(dt);
 
     // Doors swing open cleanly
     for (const door of this.doors) {
@@ -2655,9 +2887,35 @@ export class LocalMultiplayerRunner {
       // AI Jeo Guard
       if (s.role === 'jeo_guard') {
         const ronnie = Array.from(this.players.values()).find((o) => o.state.role === 'ronnie_hugger');
-        const gehlee = Array.from(this.players.values()).find(
-          (o) => o.state.role === 'gehlee_target' && !o.state.hugged,
+        const gehleeAny = Array.from(this.players.values()).find(
+          (o) => o.state.role === 'gehlee_target',
         );
+        const gehleeHugged = Boolean(gehleeAny?.state.hugged);
+
+        // Once Gehlee is hugged, Jeo stops attacking Ronnie and just stays right beside Gehlee!
+        if (gehleeHugged && gehleeAny) {
+          s.jeoState = 'MOPPING';
+          s.jeoForeverFrowning = false;
+          this.jeoAlert = null;
+          const gInGirls = pointInBox(gehleeAny.state.x, gehleeAny.state.y, ROOM_ZONES.girls);
+          const gTarget = getBlockedDoorTargetOutside(
+            s.characterId,
+            gehleeAny.state.x,
+            gehleeAny.state.y,
+            gInGirls,
+          );
+          const dG = Math.hypot(gTarget.x - s.x, gTarget.y - s.y);
+          if (dG > 38) {
+            this.steerBotToward(rt, gTarget.x, gTarget.y, false, 'girls', undefined, 0.9, false);
+            return;
+          }
+          rt.inputX = 0;
+          rt.inputY = 0;
+          rt.inputSprint = false;
+          return;
+        }
+
+        const gehlee = gehleeAny && !gehleeAny.state.hugged ? gehleeAny : undefined;
         if (s.jeoState === 'WINDUP' || s.jeoState === 'STRIKING') {
           rt.inputX = 0;
           rt.inputY = 0;
@@ -2899,6 +3157,19 @@ export class LocalMultiplayerRunner {
     // MODE 2: TAG / HABULAN (Simple fast smart chase/flee, NO activities!)
     // -----------------------------------------------------------------
     if (this.mode === 'tag') {
+      if ((rt.botSprintRestTimer ?? 0) > 0) {
+        rt.botSprintRestTimer = Math.max(0, (rt.botSprintRestTimer ?? 0) - dt);
+      }
+      if (s.staminaExhausted || s.stamina <= 1) {
+        if (rt.botSprintCommitted && s.role === 'tag_chaser') {
+          rt.botSprintRestTimer = Math.max(rt.botSprintRestTimer ?? 0, 2.2);
+          if (!s.bubble) {
+            s.bubble = { text: 'Hingal! 😮‍💨', ttl: 1.4, maxTtl: 1.4, tone: 'neutral' };
+          }
+        }
+        rt.botSprintCommitted = false;
+      }
+
       if (s.role === 'tag_chaser') {
         let best: LocalPlayerRuntime | null = null;
         let bestD = Infinity;
@@ -2911,6 +3182,14 @@ export class LocalMultiplayerRunner {
           }
         }
         if (best) {
+          if (s.staminaExhausted || (rt.botSprintRestTimer ?? 0) > 0) {
+            rt.botSprintCommitted = false;
+          } else if (!rt.botSprintCommitted && bestD < 235 && s.stamina >= 62) {
+            rt.botSprintCommitted = true;
+          } else if (bestD > 315) {
+            rt.botSprintCommitted = false;
+          }
+          const wantsBotSprint = Boolean(rt.botSprintCommitted) && !s.staminaExhausted;
           this.steerBotToward(
             rt,
             best.state.x,
@@ -2919,7 +3198,7 @@ export class LocalMultiplayerRunner {
             null,
             undefined,
             1,
-            bestD < 260 && s.stamina > 22,
+            wantsBotSprint,
           );
           if (bestD <= 64 && s.hugCooldown <= 0) this.performPlayerAction(rt);
           return;
@@ -2970,9 +3249,24 @@ export class LocalMultiplayerRunner {
             sy = esc.y * 2.8;
           }
           const m = Math.hypot(sx, sy) || 1;
-          rt.inputX = sx / m;
-          rt.inputY = sy / m;
-          rt.inputSprint = bestD < 195 && s.stamina > 20;
+          const targetX = sx / m;
+          const targetY = sy / m;
+          const steerLerp = 0.28;
+          rt.inputX = rt.inputX + (targetX - rt.inputX) * steerLerp;
+          rt.inputY = rt.inputY + (targetY - rt.inputY) * steerLerp;
+          const im = Math.hypot(rt.inputX, rt.inputY);
+          if (im > 1) {
+            rt.inputX /= im;
+            rt.inputY /= im;
+          }
+          if (s.staminaExhausted) {
+            rt.botSprintCommitted = false;
+          } else if (!rt.botSprintCommitted && bestD < 195 && s.stamina >= 48) {
+            rt.botSprintCommitted = true;
+          } else if (bestD > 260) {
+            rt.botSprintCommitted = false;
+          }
+          rt.inputSprint = Boolean(rt.botSprintCommitted) && !s.staminaExhausted;
           return;
         }
       }

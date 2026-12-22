@@ -2,6 +2,7 @@ import { Gamepad2, Play, Shuffle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CustomCharacterConfig } from '../game/customCharacter';
 import type { LocalMiniGameMode, LocalMiniGameSide } from '../game/localMiniGameRunner';
+import type { HousemateRosterState } from '../game/newHousemates';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 
 interface SingleMiniGameModalProps {
@@ -9,6 +10,7 @@ interface SingleMiniGameModalProps {
   initialMode?: LocalMiniGameMode;
   equippedSkins: Record<string, string>;
   customCharacters?: CustomCharacterConfig[];
+  housemateRoster?: HousemateRosterState;
   onClose: () => void;
   onStart: (opts: {
     mode: LocalMiniGameMode;
@@ -22,13 +24,14 @@ export function SingleMiniGameModal({
   initialMode = 'pasa_picha',
   equippedSkins,
   customCharacters = [],
+  housemateRoster,
   onClose,
   onStart,
 }: SingleMiniGameModalProps) {
   const [mode, setMode] = useState<LocalMiniGameMode>(initialMode);
   const [side, setSide] = useState<LocalMiniGameSide>('a');
   const [characterId, setCharacterId] = useState<string>('random');
-  const playableCast = buildPlayableCastList(customCharacters);
+  const playableCast = buildPlayableCastList(customCharacters, housemateRoster);
 
   useEffect(() => {
     if (open) {

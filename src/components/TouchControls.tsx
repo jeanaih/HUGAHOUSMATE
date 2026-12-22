@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Heart, Zap } from 'lucide-react';
+import { Hammer, Heart, Zap } from 'lucide-react';
 
 interface TouchControlsProps {
   canHugNow: boolean;
   actionLabel?: string;
+  actionKind?: 'hug' | 'bonk';
+  actionCooldown?: number;
   onJoystick: (dx: number, dy: number) => void;
   onSprintChange: (held: boolean) => void;
   onHug: () => void;
@@ -210,6 +212,8 @@ export function FloatingJoystick({
 export function TouchControls({
   canHugNow,
   actionLabel = 'Hug',
+  actionKind = 'hug',
+  actionCooldown = 0,
   onJoystick,
   onSprintChange,
   onHug,
@@ -331,17 +335,31 @@ export function TouchControls({
               releaseHug();
             }
           }}
-          className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color] duration-100 ease-out ${
-            hugPressed
-              ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
-              : canHugNow
-                ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
-                : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
+          className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color,opacity] duration-100 ease-out ${
+            actionKind === 'bonk'
+              ? actionCooldown > 0
+                ? 'bg-[#64748B] opacity-85 shadow-[0_4px_0_#334155]'
+                : hugPressed
+                  ? 'bg-[#1E40AF] translate-y-1 scale-95 shadow-[0_2px_0_#172554]'
+                  : canHugNow
+                    ? 'bg-[#2563EB] scale-105 shadow-[0_6px_0_#172554,0_0_0_6px_rgba(59,130,246,0.42)]'
+                    : 'bg-[#244EC2] shadow-[0_6px_0_#172554]'
+              : hugPressed
+                ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
+                : canHugNow
+                  ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
+                  : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
           }`}
-          aria-label="Hug nearby housemate"
+          aria-label={actionKind === 'bonk' ? 'Swing mop to bonk Ronnie' : 'Hug nearby housemate'}
         >
-          <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
-          <span className="truncate max-w-[78px]">{actionLabel}</span>
+          {actionKind === 'bonk' ? (
+            <Hammer className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 shrink-0" aria-hidden="true" />
+          ) : (
+            <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
+          )}
+          <span className="truncate max-w-[78px]">
+            {actionKind === 'bonk' && actionCooldown > 0 ? `${actionCooldown.toFixed(1)}s` : actionLabel}
+          </span>
         </button>
       </div>
     </div>

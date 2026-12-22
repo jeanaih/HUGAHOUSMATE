@@ -31,6 +31,14 @@ import {
   sanitizeCustomAvatar,
   type CustomCharacterInventory,
 } from '../game/customCharacter';
+import type { DailyQuestsState } from '../game/dailyQuests';
+import { sanitizeBagInventory, type BagInventory } from '../game/bagItems';
+import {
+  sanitizeHousemateRoster,
+  type HousemateRosterState,
+} from '../game/newHousemates';
+import { sanitizeSagaBoosters, type SagaBoosterInventory } from '../game/sagaBoosters';
+import type { BestRecordsMap, CareerStats } from '../game/types';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export enum OperationType {
@@ -61,6 +69,21 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export interface CloudUserSave {
+  ownedSkinIds?: string[];
+  equippedSkins?: Record<string, string>;
+  careerStats?: Partial<CareerStats>;
+  bestRecords?: Partial<BestRecordsMap>;
+  rankStars?: number;
+  favoriteCharacter?: string;
+  claimedMailIds?: string[];
+  readMailIds?: string[];
+  dailyQuests?: DailyQuestsState;
+  sagaBoosters?: SagaBoosterInventory;
+  bagItems?: BagInventory;
+  housemateRoster?: HousemateRosterState;
+}
+
 export interface CloudPlayerProfile {
   uid: string;
   displayName: string;
@@ -76,6 +99,7 @@ export interface CloudPlayerProfile {
   pizzaDeliveries: number;
   donutCaptures: number;
   donutKings: number;
+  totalStarsEarned: number;
   playerCode?: string;
   equippedSkins?: Record<string, string>;
   customCharactersJson?: string;
@@ -171,8 +195,28 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
-  const cred = await signInWithPopup(auth, googleProvider);
-  return cred.user;
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    return cred.user;
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code ?? '')
+        : '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('Sign-in popup was closed. Tap Sign in with Google to try again.');
+    }
+    if (code === 'auth/popup-blocked') {
+      throw new Error('Browser blocked the Google popup. Please allow popups and try again.');
+    }
+    if (code === 'auth/network-request-failed') {
+      throw new Error('Network error. Check your internet connection and try again.');
+    }
+    if (code === 'auth/unauthorized-domain') {
+      throw new Error('This domain is not authorized for Google Sign-In yet.');
+    }
+    throw new Error('Could not sign in with Google. Please try again or continue as Guest.');
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -290,6 +334,10 @@ function toCloudProfile(uid: string, data: Record<string, unknown>): CloudPlayer
       typeof data.donutKings === 'number' && Number.isFinite(data.donutKings)
         ? Math.max(0, Math.floor(data.donutKings))
         : 0,
+    totalStarsEarned:
+      typeof data.totalStarsEarned === 'number' && Number.isFinite(data.totalStarsEarned)
+        ? Math.max(0, Math.floor(data.totalStarsEarned))
+        : 0,
     playerCode:
       typeof data.playerCode === 'string' && data.playerCode.length <= 16
         ? data.playerCode
@@ -317,7 +365,207 @@ export function generatePlayerCode(uid: string): string {
   return `HH-${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
-export async function ensureCloudPlayerProfile(
+function extractCloudUserSave(data: Record<string, unknown> | undefined): CloudUserSave | null {
+  if (!data) return null;
+  const save: CloudUserSave = {};
+  let hasAny = false;
+
+  if (Array.isArray(data.ownedSkinIds)) {
+    save.ownedSkinIds = data.ownedSkinIds
+      .filter((id): id is string => typeof id === 'string' && id.length <= 64)
+      .slice(0, 200);
+    hasAny = true;
+  }
+  if (data.equippedSkins && typeof data.equippedSkins === 'object' && !Array.isArray(data.equippedSkins)) {
+    const map: Record<string, string> = {};
+    for (const [k, v] of Object.entries(data.equippedSkins as Record<string, unknown>)) {
+      if (typeof k === 'string' && typeof v === 'string') {
+        map[k] = v;
+      }
+    }
+    save.equippedSkins = map;
+    hasAny = true;
+  }
+  if (data.careerStats && typeof data.careerStats === 'object' && !Array.isArray(data.careerStats)) {
+    save.careerStats = data.careerStats as Partial<CareerStats>;
+    hasAny = true;
+  }
+  if (data.bestRecords && typeof data.bestRecords === 'object' && !Array.isArray(data.bestRecords)) {
+    save.bestRecords = data.bestRecords as Partial<BestRecordsMap>;
+    hasAny = true;
+  }
+  if (typeof data.rankStars === 'number' && Number.isFinite(data.rankStars) && data.rankStars >= 0) {
+    save.rankStars = Math.floor(data.rankStars);
+    hasAny = true;
+  }
+  if (typeof data.favoriteCharacter === 'string' && data.favoriteCharacter.length > 0) {
+    save.favoriteCharacter = sanitizeCharacterId(data.favoriteCharacter);
+    hasAny = true;
+  }
+  if (Array.isArray(data.claimedMailIds)) {
+    save.claimedMailIds = data.claimedMailIds
+      .filter((id): id is string => typeof id === 'string' && id.length <= 64)
+      .slice(0, 100);
+    hasAny = true;
+  }
+  if (Array.isArray(data.readMailIds)) {
+    save.readMailIds = data.readMailIds
+      .filter((id): id is string => typeof id === 'string' && id.length <= 64)
+      .slice(0, 200);
+    hasAny = true;
+  }
+  if (data.dailyQuests && typeof data.dailyQuests === 'object' && !Array.isArray(data.dailyQuests)) {
+    save.dailyQuests = data.dailyQuests as DailyQuestsState;
+    hasAny = true;
+  }
+  if (data.sagaBoosters && typeof data.sagaBoosters === 'object' && !Array.isArray(data.sagaBoosters)) {
+    save.sagaBoosters = sanitizeSagaBoosters(data.sagaBoosters);
+    hasAny = true;
+  }
+  if (data.bagItems && typeof data.bagItems === 'object' && !Array.isArray(data.bagItems)) {
+    save.bagItems = sanitizeBagInventory(data.bagItems);
+    hasAny = true;
+  }
+  if (
+    data.housemateRoster &&
+    typeof data.housemateRoster === 'object' &&
+    !Array.isArray(data.housemateRoster)
+  ) {
+    save.housemateRoster = sanitizeHousemateRoster(data.housemateRoster);
+    hasAny = true;
+  }
+
+  return hasAny ? save : null;
+}
+
+function buildUserSavePatch(save: CloudUserSave): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (save.ownedSkinIds !== undefined) {
+    patch.ownedSkinIds = Array.from(
+      new Set(save.ownedSkinIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+    ).slice(0, 200);
+  }
+  if (save.equippedSkins !== undefined) {
+    const cleanEquipped: Record<string, string> = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(save.equippedSkins)) {
+      if (count >= 30) break;
+      if (typeof k === 'string' && typeof v === 'string' && k.length > 0 && v.length > 0) {
+        cleanEquipped[k.slice(0, 32)] = v.slice(0, 64);
+        count++;
+      }
+    }
+    patch.equippedSkins = cleanEquipped;
+  }
+  if (save.careerStats !== undefined) {
+    const cleanStats: Record<string, unknown> = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(save.careerStats)) {
+      if (count >= 60) break;
+      if (k === 'claimedBadgeIds' && Array.isArray(v)) {
+        cleanStats[k] = Array.from(
+          new Set(v.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+        ).slice(0, 200);
+        count++;
+      } else if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanStats[k] = Math.floor(v);
+        count++;
+      }
+    }
+    patch.careerStats = cleanStats;
+  }
+  if (save.bestRecords !== undefined) {
+    const cleanRecords: Record<string, { bestElapsedSec: number | null; bestHugs: number }> = {};
+    for (const diff of ['chill', 'classic', 'rush'] as const) {
+      const rec = save.bestRecords[diff];
+      if (rec && typeof rec === 'object') {
+        cleanRecords[diff] = {
+          bestElapsedSec:
+            typeof rec.bestElapsedSec === 'number' && Number.isFinite(rec.bestElapsedSec)
+              ? Math.max(0, Math.round(rec.bestElapsedSec * 100) / 100)
+              : null,
+          bestHugs:
+            typeof rec.bestHugs === 'number' && Number.isFinite(rec.bestHugs)
+              ? Math.max(0, Math.floor(rec.bestHugs))
+              : 0,
+        };
+      }
+    }
+    patch.bestRecords = cleanRecords;
+  }
+  if (save.rankStars !== undefined && Number.isFinite(save.rankStars)) {
+    patch.rankStars = Math.max(0, Math.floor(save.rankStars));
+  }
+  if (save.favoriteCharacter !== undefined) {
+    patch.favoriteCharacter = sanitizeCharacterId(save.favoriteCharacter);
+  }
+  if (save.claimedMailIds !== undefined) {
+    patch.claimedMailIds = Array.from(
+      new Set(save.claimedMailIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+    ).slice(0, 100);
+  }
+  if (save.readMailIds !== undefined) {
+    patch.readMailIds = Array.from(
+      new Set(save.readMailIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+    ).slice(0, 200);
+  }
+  if (save.dailyQuests !== undefined && typeof save.dailyQuests === 'object') {
+    patch.dailyQuests = save.dailyQuests;
+  }
+  if (save.sagaBoosters !== undefined && typeof save.sagaBoosters === 'object') {
+    patch.sagaBoosters = sanitizeSagaBoosters(save.sagaBoosters);
+  }
+  if (save.bagItems !== undefined && typeof save.bagItems === 'object') {
+    patch.bagItems = sanitizeBagInventory(save.bagItems);
+  }
+  if (save.housemateRoster !== undefined && typeof save.housemateRoster === 'object') {
+    patch.housemateRoster = sanitizeHousemateRoster(save.housemateRoster);
+  }
+  return patch;
+}
+
+export async function saveCloudUserSave(uid: string, save: CloudUserSave): Promise<void> {
+  const userPath = `users/${uid}`;
+  try {
+    const userRef = doc(db, 'users', uid);
+    const patch = buildUserSavePatch(save);
+    if (Object.keys(patch).length === 0) return;
+    await updateDoc(userRef, {
+      ...patch,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
+export function subscribeCloudUserSave(
+  uid: string,
+  onChange: (save: CloudUserSave | null) => void,
+): () => void {
+  const ref = doc(db, 'users', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange(extractCloudUserSave(snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      console.warn('subscribeCloudUserSave failed:', error);
+    },
+  );
+}
+
+export interface EnsureCloudAccountResult {
+  profile: CloudPlayerProfile;
+  userSave: CloudUserSave | null;
+  isNewAccount: boolean;
+}
+
+export async function ensureCloudAccountSync(
   user: User,
   localFallback: {
     displayName: string;
@@ -331,33 +579,53 @@ export async function ensureCloudPlayerProfile(
     pizzaDeliveries?: number;
     donutCaptures?: number;
     donutKings?: number;
+    totalStarsEarned?: number;
     equippedSkins: Record<string, string>;
     favoriteCharacter?: string;
     customInventory?: CustomCharacterInventory;
+    userSave?: CloudUserSave;
   },
-): Promise<CloudPlayerProfile> {
+  options?: { mergeLocalGuest?: boolean },
+): Promise<EnsureCloudAccountResult> {
+  const mergeLocalGuest = Boolean(options?.mergeLocalGuest);
   const userPath = `users/${user.uid}`;
   const profilePath = `playerProfiles/${user.uid}`;
-  const displayName = sanitizeDisplayName(localFallback.displayName || user.displayName);
+  const fallbackDisplayName = sanitizeDisplayName(
+    (mergeLocalGuest ? localFallback.displayName : '') || user.displayName || localFallback.displayName,
+  );
 
-  // 1. Ensure private /users/{uid} exists
+  // 1. Ensure private /users/{uid} exists & read existing cross-device save
+  let existingUserSave: CloudUserSave | null = null;
   try {
     const userRef = doc(db, 'users', user.uid);
     const userSnap = await getDoc(userRef);
     if (!userSnap.exists()) {
+      const initialSavePatch = localFallback.userSave
+        ? buildUserSavePatch(localFallback.userSave)
+        : {};
       await setDoc(userRef, {
         uid: user.uid,
         ...(user.email ? { email: user.email.slice(0, 200) } : {}),
-        displayName: displayName.slice(0, 32),
+        displayName: fallbackDisplayName.slice(0, 32),
+        ...initialSavePatch,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      existingUserSave = localFallback.userSave ?? null;
     } else {
-      await updateDoc(userRef, {
-        ...(user.email ? { email: user.email.slice(0, 200) } : {}),
-        displayName: displayName.slice(0, 32),
-        updatedAt: serverTimestamp(),
-      });
+      const rawUser = userSnap.data() as Record<string, unknown>;
+      existingUserSave = extractCloudUserSave(rawUser);
+      const nextEmail = user.email ? user.email.slice(0, 200) : undefined;
+      const emailChanged = Boolean(nextEmail && rawUser.email !== nextEmail);
+      const existingName = typeof rawUser.displayName === 'string' ? rawUser.displayName : '';
+      const needsName = !existingName;
+      if (emailChanged || needsName) {
+        await updateDoc(userRef, {
+          ...(emailChanged && nextEmail ? { email: nextEmail } : {}),
+          ...(needsName ? { displayName: fallbackDisplayName.slice(0, 32) } : {}),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, userPath);
@@ -373,7 +641,7 @@ export async function ensureCloudPlayerProfile(
       const customCharsJson = customInventoryToJson(localFallback.customInventory);
       const payload = {
         uid: user.uid,
-        displayName,
+        displayName: fallbackDisplayName,
         favoriteCharacter: favChar,
         equippedSkinsJson: equippedJson,
         ...(customCharsJson ? { customCharactersJson: customCharsJson } : {}),
@@ -387,12 +655,17 @@ export async function ensureCloudPlayerProfile(
         pizzaDeliveries: Math.max(0, Math.floor(localFallback.pizzaDeliveries || 0)),
         donutCaptures: Math.max(0, Math.floor(localFallback.donutCaptures || 0)),
         donutKings: Math.max(0, Math.floor(localFallback.donutKings || 0)),
+        totalStarsEarned: Math.max(0, Math.floor(localFallback.totalStarsEarned || 0)),
         playerCode: generatePlayerCode(user.uid),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
       await setDoc(profileRef, payload);
-      return toCloudProfile(user.uid, payload);
+      return {
+        profile: toCloudProfile(user.uid, payload),
+        userSave: existingUserSave,
+        isNewAccount: true,
+      };
     }
 
     const existing = toCloudProfile(user.uid, profileSnap.data() as Record<string, unknown>);
@@ -408,7 +681,34 @@ export async function ensureCloudPlayerProfile(
       'pizzaDeliveries',
       'donutCaptures',
       'donutKings',
+      'totalStarsEarned',
     ] as const;
+
+    const missingStatKeys = statKeys.filter((key) => rawProfileData[key] === undefined);
+    const needsPlayerCode = !existing.playerCode;
+
+    // Clean login (new device / returning session / post-logout): restore cloud profile cleanly without local bleed!
+    if (!mergeLocalGuest) {
+      if (!needsPlayerCode && missingStatKeys.length === 0) {
+        return { profile: existing, userSave: existingUserSave, isNewAccount: false };
+      }
+      const backfill: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      for (const key of missingStatKeys) {
+        backfill[key] = existing[key] ?? 0;
+      }
+      if (needsPlayerCode) {
+        backfill.playerCode = generatePlayerCode(user.uid);
+      }
+      await updateDoc(profileRef, backfill);
+      const refreshed = await getDoc(profileRef);
+      return {
+        profile: toCloudProfile(user.uid, (refreshed.data() ?? {}) as Record<string, unknown>),
+        userSave: existingUserSave,
+        isNewAccount: false,
+      };
+    }
+
+    // Upgrading from Guest session -> merge unsynced Guest progress into existing Google account!
     const localStats: Record<(typeof statKeys)[number], number> = {
       coins: localFallback.coins,
       totalHugs: localFallback.totalHugs,
@@ -420,24 +720,45 @@ export async function ensureCloudPlayerProfile(
       pizzaDeliveries: localFallback.pizzaDeliveries ?? 0,
       donutCaptures: localFallback.donutCaptures ?? 0,
       donutKings: localFallback.donutKings ?? 0,
+      totalStarsEarned: localFallback.totalStarsEarned ?? 0,
     };
     const mergedStats: Record<string, number> = {};
     let statsChanged = false;
     for (const key of statKeys) {
-      const merged = Math.max(existing[key] || 0, Math.floor(localStats[key] || 0));
+      const merged =
+        key === 'coins'
+          ? Math.max(0, Math.floor((existing.coins || 0) + Math.max(0, localStats.coins || 0)))
+          : Math.max(existing[key] || 0, Math.floor(localStats[key] || 0));
       mergedStats[key] = merged;
       if (merged !== existing[key]) statsChanged = true;
     }
 
-    const localCustomJson = customInventoryToJson(localFallback.customInventory);
-    const needsCustomChars = !existing.customCharactersJson && Boolean(localCustomJson);
-    const needsPlayerCode = !existing.playerCode;
-    // Backfill stat fields missing from legacy docs — Firestore rules require
-    // all schema fields present on every write, so absent keys would fail.
-    const missingStatKeys = statKeys.filter((key) => rawProfileData[key] === undefined);
+    // Merge custom characters (union by id)
+    let mergedCustomJson: string | undefined;
+    if (localFallback.customInventory && localFallback.customInventory.characters.length > 0) {
+      const cloudInv = existing.customCharacters;
+      if (!cloudInv) {
+        mergedCustomJson = customInventoryToJson(localFallback.customInventory);
+      } else {
+        const cloudIds = new Set(cloudInv.characters.map((c) => c.id));
+        const extra = localFallback.customInventory.characters.filter((c) => !cloudIds.has(c.id));
+        if (extra.length > 0) {
+          const combined = [...cloudInv.characters, ...extra];
+          mergedCustomJson = customInventoryToJson({
+            unlockedSlots: Math.max(
+              cloudInv.unlockedSlots,
+              localFallback.customInventory.unlockedSlots,
+              combined.length,
+            ),
+            characters: combined,
+            activeCustomId: cloudInv.activeCustomId ?? combined[0]?.id ?? null,
+          });
+        }
+      }
+    }
 
-    if (!statsChanged && !needsCustomChars && !needsPlayerCode && missingStatKeys.length === 0) {
-      return existing;
+    if (!statsChanged && !mergedCustomJson && !needsPlayerCode && missingStatKeys.length === 0) {
+      return { profile: existing, userSave: existingUserSave, isNewAccount: false };
     }
 
     const updateBody: Record<string, unknown> = { updatedAt: serverTimestamp() };
@@ -452,15 +773,27 @@ export async function ensureCloudPlayerProfile(
         if (mergedStats[key] !== existing[key]) updateBody[key] = mergedStats[key];
       }
     }
-    if (needsCustomChars && localCustomJson) {
-      updateBody.customCharactersJson = localCustomJson;
+    if (mergedCustomJson) {
+      updateBody.customCharactersJson = mergedCustomJson;
     }
     await updateDoc(profileRef, updateBody);
     const refreshed = await getDoc(profileRef);
-    return toCloudProfile(user.uid, (refreshed.data() ?? {}) as Record<string, unknown>);
+    return {
+      profile: toCloudProfile(user.uid, (refreshed.data() ?? {}) as Record<string, unknown>),
+      userSave: existingUserSave,
+      isNewAccount: false,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, profilePath);
   }
+}
+
+export async function ensureCloudPlayerProfile(
+  user: User,
+  localFallback: Parameters<typeof ensureCloudAccountSync>[1],
+): Promise<CloudPlayerProfile> {
+  const { profile } = await ensureCloudAccountSync(user, localFallback, { mergeLocalGuest: false });
+  return profile;
 }
 
 export async function fetchCloudPlayerProfile(uid: string): Promise<CloudPlayerProfile | null> {
@@ -472,6 +805,26 @@ export async function fetchCloudPlayerProfile(uid: string): Promise<CloudPlayerP
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
+}
+
+export function subscribeCloudPlayerProfile(
+  uid: string,
+  onChange: (profile: CloudPlayerProfile | null) => void,
+): () => void {
+  const ref = doc(db, 'playerProfiles', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange(toCloudProfile(uid, snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      console.warn('subscribeCloudPlayerProfile failed:', error);
+    },
+  );
 }
 
 export async function updateCloudPlayerProfile(
@@ -529,6 +882,7 @@ export async function recordMatchStatsToFirestore(
     pizzaDeliveries?: number;
     donutCaptures?: number;
     donutKings?: number;
+    totalStarsEarned?: number;
   },
 ): Promise<CloudPlayerProfile | null> {
   const path = `playerProfiles/${uid}`;
@@ -550,6 +904,7 @@ export async function recordMatchStatsToFirestore(
     const dPizza = safeInt(delta.pizzaDeliveries);
     const dDonutCaps = safeInt(delta.donutCaptures);
     const dDonutKings = safeInt(delta.donutKings);
+    const dStars = safeInt(delta.totalStarsEarned);
 
     if (dCoins > 0) body.coins = increment(dCoins);
     if (dHugs > 0) body.totalHugs = increment(dHugs);
@@ -561,6 +916,7 @@ export async function recordMatchStatsToFirestore(
     if (dPizza > 0) body.pizzaDeliveries = increment(dPizza);
     if (dDonutCaps > 0) body.donutCaptures = increment(dDonutCaps);
     if (dDonutKings > 0) body.donutKings = increment(dDonutKings);
+    if (dStars > 0) body.totalStarsEarned = increment(dStars);
 
     await updateDoc(ref, body);
     const refreshed = await getDoc(ref);
@@ -577,7 +933,8 @@ export type LeaderboardMetric =
   | 'wins'
   | 'pizzaDeliveries'
   | 'donutCaptures'
-  | 'bonksLanded';
+  | 'bonksLanded'
+  | 'totalStarsEarned';
 
 const LEADERBOARD_CACHE_TTL_MS = 5 * 60_000;
 const leaderboardCache = new Map<
@@ -768,3 +1125,372 @@ export async function claimBroadcastMailReward(
   }
   return true;
 }
+
+export type ShipVoteId =
+  | 'jeo_gehlee'
+  | 'jeo_winwyn'
+  | 'primo_victoria'
+  | 'lorelaine_race'
+  | 'nathan_winwyn'
+  | 'ronnie_lexi'
+  | 'nathan_gehlee'
+  | 'jeo_mikee'
+  | 'allen_bela'
+  | 'eugene_daniela'
+  | 'raheel_shea'
+  | 'bela_race'
+  | 'allen_lorelaine'
+  | 'raheel_daniela'
+  | 'jeo_shea'
+  | 'primo_bela'
+  | 'primo_shea'
+  | 'anthony_bela';
+
+export interface ShipPairDef {
+  id: ShipVoteId;
+  shipName: string;
+  subtitle: string;
+  description: string;
+  leftId: string;
+  rightId: string;
+  accent: string;
+  hullColor: string;
+  stripeColor: string;
+  subColor: string;
+}
+
+export const SHIP_PAIRS: ShipPairDef[] = [
+  {
+    id: 'jeo_gehlee',
+    shipName: 'JEOLEE',
+    subtitle: 'JEO & GEHLEE · PARTNERS OF THE NIGHT',
+    description:
+      'Flagship luxury cruiser propelled by effortless chemistry, Christmas Ball Partners of the Night magic, and unstoppable fan support.',
+    leftId: 'jeo',
+    rightId: 'gehlee',
+    accent: '#EC4899',
+    hullColor: '#EC4899',
+    stripeColor: '#FDE047',
+    subColor: '#EC4899',
+  },
+  {
+    id: 'jeo_winwyn',
+    shipName: 'JEOWYN',
+    subtitle: 'JEO & WINWYN · HOUSE ROYALTY',
+    description:
+      'Smooth sailing through kitchen teamwork, warm laughter, and big-hearted housemate energy.',
+    leftId: 'jeo',
+    rightId: 'winwyn',
+    accent: '#F59E0B',
+    hullColor: '#0EA5E9',
+    stripeColor: '#FACC15',
+    subColor: '#06B6D4',
+  },
+  {
+    id: 'primo_victoria',
+    shipName: 'PRICTORIA',
+    subtitle: 'PRIMO & VICTORIA · COOL & CHIC DUO',
+    description:
+      'Effortlessly stylish vibes, cute crush energy, and undeniable main-character presence across the house.',
+    leftId: 'primo',
+    rightId: 'victoria',
+    accent: '#EA580C',
+    hullColor: '#F97316',
+    stripeColor: '#FDE68A',
+    subColor: '#F59E0B',
+  },
+  {
+    id: 'lorelaine_race',
+    shipName: 'LORERACE',
+    subtitle: 'LORELAINE & RACE · MOST TALENTED PARTNERS',
+    description:
+      'Showstopping Christmas Ball performance, sweet duets, and hilariously synced tulala moments.',
+    leftId: 'lorelaine',
+    rightId: 'race',
+    accent: '#6366F1',
+    hullColor: '#6366F1',
+    stripeColor: '#93C5FD',
+    subColor: '#6366F1',
+  },
+  {
+    id: 'nathan_winwyn',
+    shipName: 'NATHWYN',
+    subtitle: 'NATHAN & WINWYN · BALLROOM SPARK',
+    description:
+      'Charming Christmas Ball tandem bringing effortless giggles, geng-geng banter, and gentle sweetness.',
+    leftId: 'nathan',
+    rightId: 'winwyn',
+    accent: '#0EA5E9',
+    hullColor: '#0284C7',
+    stripeColor: '#FDE047',
+    subColor: '#0EA5E9',
+  },
+  {
+    id: 'ronnie_lexi',
+    shipName: 'ROLEX',
+    subtitle: 'RONNIE & LEXI · SWEET LIGAWAN PAIR',
+    description:
+      'Playful teasing, kitchen snack raids, and unforgettable kilig moments inside Kuya’s house.',
+    leftId: 'ronnie',
+    rightId: 'lexi',
+    accent: '#D97706',
+    hullColor: '#D97706',
+    stripeColor: '#FDE047',
+    subColor: '#CA8A04',
+  },
+  {
+    id: 'nathan_gehlee',
+    shipName: 'NATHLEE',
+    subtitle: 'NATHAN & GEHLEE · GENG GENG HARMONY',
+    description:
+      'Eyyy geng geng hype meets golden vocals — keeping the whole living room laughing and singing along.',
+    leftId: 'nathan',
+    rightId: 'gehlee',
+    accent: '#2563EB',
+    hullColor: '#2563EB',
+    stripeColor: '#F9A8D4',
+    subColor: '#1D4ED8',
+  },
+  {
+    id: 'jeo_mikee',
+    shipName: 'JEOKEE',
+    subtitle: 'JEO & MIKEE · FIERCE ENERGY DUO',
+    description:
+      'High-speed banter, bold competitive spirit, and unstoppable housemate energy from dawn till midnight.',
+    leftId: 'jeo',
+    rightId: 'mikee',
+    accent: '#DB2777',
+    hullColor: '#DB2777',
+    stripeColor: '#67E8F9',
+    subColor: '#EC4899',
+  },
+  {
+    id: 'allen_bela',
+    shipName: 'ALBEL',
+    subtitle: 'ALLEN & BELA · QUIET CHARM DUO',
+    description:
+      'Soft smiles, late-night dining chika, and comforting calm vibes that quietly win over fans.',
+    leftId: 'allen',
+    rightId: 'bela',
+    accent: '#059669',
+    hullColor: '#10B981',
+    stripeColor: '#FEF08A',
+    subColor: '#14B8A6',
+  },
+  {
+    id: 'eugene_daniela',
+    shipName: 'EUGELA',
+    subtitle: 'EUGENE & DANIELA · CONYO & CONFIDENT',
+    description:
+      'Crisp English banter meets fierce poise — iconic couch conversations and unexpected comedic chemistry.',
+    leftId: 'eugene',
+    rightId: 'daniela',
+    accent: '#7C3AED',
+    hullColor: '#8B5CF6',
+    stripeColor: '#FDE68A',
+    subColor: '#7C3AED',
+  },
+  {
+    id: 'raheel_shea',
+    shipName: 'RASHEA',
+    subtitle: 'RAHEEL & SHEA · KNOCKOUT ROYALTY',
+    description:
+      'Brusko boxing gloves meet Rizal pageant grace — a showstopping fan-favorite pairing with instant sparks.',
+    leftId: 'raheel',
+    rightId: 'shea',
+    accent: '#E11D48',
+    hullColor: '#E11D48',
+    stripeColor: '#E2E8F0',
+    subColor: '#BE123C',
+  },
+  {
+    id: 'bela_race',
+    shipName: 'BELRACE',
+    subtitle: 'BELA & RACE · SPEED & CHILL DUO',
+    description:
+      'Task-focused drive meets laid-back tulala charm — effortless balance and unexpected kilig moments.',
+    leftId: 'bela',
+    rightId: 'race',
+    accent: '#0D9488',
+    hullColor: '#0D9488',
+    stripeColor: '#FDE047',
+    subColor: '#0F766E',
+  },
+  {
+    id: 'allen_lorelaine',
+    shipName: 'ALLORE',
+    subtitle: 'ALLEN & LORELAINE · PUNS & MELODIES',
+    description:
+      'Corny dad jokes meet soulful singing — guaranteed laughter and cozy living-room duets.',
+    leftId: 'allen',
+    rightId: 'lorelaine',
+    accent: '#8B5CF6',
+    hullColor: '#7C3AED',
+    stripeColor: '#F9A8D4',
+    subColor: '#6D28D9',
+  },
+  {
+    id: 'raheel_daniela',
+    shipName: 'RAHNIEL',
+    subtitle: 'RAHEEL & DANIELA · BOLD & POISED',
+    description:
+      'Fearless Las Piñas boxer energy meets calm, confident charm — undeniable main-stage chemistry.',
+    leftId: 'raheel',
+    rightId: 'daniela',
+    accent: '#DC2626',
+    hullColor: '#DC2626',
+    stripeColor: '#FDE68A',
+    subColor: '#991B1B',
+  },
+  {
+    id: 'jeo_shea',
+    shipName: 'JEOSHEA',
+    subtitle: 'JEO & SHEA · GUARDIAN & QUEEN',
+    description:
+      'Cool house protector vibes paired with sparkling silver elegance that keeps fans glued to every scene.',
+    leftId: 'jeo',
+    rightId: 'shea',
+    accent: '#4F46E5',
+    hullColor: '#4F46E5',
+    stripeColor: '#E0F2FE',
+    subColor: '#4338CA',
+  },
+  {
+    id: 'primo_bela',
+    shipName: 'PRILLA',
+    subtitle: 'PRIMO & BELA · PLAYFUL TASK PARTNERS',
+    description:
+      'Witty house banter meets unstoppable task determination — high-energy chemistry in every room.',
+    leftId: 'primo',
+    rightId: 'bela',
+    accent: '#F59E0B',
+    hullColor: '#EA580C',
+    stripeColor: '#FEF08A',
+    subColor: '#D97706',
+  },
+  {
+    id: 'primo_shea',
+    shipName: 'PRISHEA',
+    subtitle: 'PRIMO & SHEA · SMOOTH & SPARKLING',
+    description:
+      'Effortless humor paired with radiant Rizal charm — turning casual couch talks into kilig highlights.',
+    leftId: 'primo',
+    rightId: 'shea',
+    accent: '#0284C7',
+    hullColor: '#0369A1',
+    stripeColor: '#FBCFE8',
+    subColor: '#0284C7',
+  },
+  {
+    id: 'anthony_bela',
+    shipName: 'ANTBELA',
+    subtitle: 'ANTHONY & BELA · GYM POWER DUO',
+    description:
+      'Treadmill sprints and dumbbell reps together — the fittest, most supportive tandem in the PBB House.',
+    leftId: 'anthony',
+    rightId: 'bela',
+    accent: '#16A34A',
+    hullColor: '#15803D',
+    stripeColor: '#BAE6FD',
+    subColor: '#166534',
+  },
+];
+
+export const ALL_SHIP_IDS: ShipVoteId[] = SHIP_PAIRS.map((s) => s.id);
+
+export function createEmptyShipCounts(): Record<ShipVoteId, number> {
+  return {
+    jeo_gehlee: 0,
+    jeo_winwyn: 0,
+    primo_victoria: 0,
+    lorelaine_race: 0,
+    nathan_winwyn: 0,
+    ronnie_lexi: 0,
+    nathan_gehlee: 0,
+    jeo_mikee: 0,
+    allen_bela: 0,
+    eugene_daniela: 0,
+    raheel_shea: 0,
+    bela_race: 0,
+    allen_lorelaine: 0,
+    raheel_daniela: 0,
+    jeo_shea: 0,
+    primo_bela: 0,
+    primo_shea: 0,
+    anthony_bela: 0,
+  };
+}
+
+export interface ShipVotesSummary {
+  counts: Record<ShipVoteId, number>;
+  myVote: ShipVoteId | null;
+  totalVotes: number;
+}
+
+export function subscribeShipVotes(
+  currentUid: string | null,
+  onChange: (summary: ShipVotesSummary) => void,
+): () => void {
+  const q = query(collection(db, 'shipVotes'), limit(1000));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const counts = createEmptyShipCounts();
+      let myVote: ShipVoteId | null = null;
+      let totalVotes = 0;
+
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as {
+          uid?: string;
+          shipId?: string;
+          votesByShip?: Record<string, unknown>;
+        };
+        const isMe = Boolean(currentUid && (docSnap.id === currentUid || data.uid === currentUid));
+
+        if (typeof data.shipId === 'string' && data.shipId in counts) {
+          const sid = data.shipId as ShipVoteId;
+          counts[sid] += 1;
+          totalVotes += 1;
+          if (isMe) myVote = sid;
+        } else if (data.votesByShip && typeof data.votesByShip === 'object') {
+          // Legacy multi-vote doc compatibility: normalize to 1 vote for their top-voted valid ship
+          let topShip: ShipVoteId | null = null;
+          let topCount = 0;
+          for (const sid of ALL_SHIP_IDS) {
+            const raw = data.votesByShip[sid];
+            const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+            if (n > topCount) {
+              topCount = n;
+              topShip = sid;
+            }
+          }
+          if (topShip) {
+            counts[topShip] += 1;
+            totalVotes += 1;
+            if (isMe) myVote = topShip;
+          }
+        }
+      });
+
+      onChange({ counts, myVote, totalVotes });
+    },
+    (error) => {
+      console.warn('subscribeShipVotes failed:', error);
+    },
+  );
+}
+
+export async function castShipVote(uid: string, shipId: ShipVoteId): Promise<void> {
+  const path = `shipVotes/${uid}`;
+  try {
+    const ref = doc(db, 'shipVotes', uid);
+    await setDoc(ref, {
+      uid,
+      shipId,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+

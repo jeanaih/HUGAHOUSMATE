@@ -12,24 +12,7 @@ export interface HouseMailItem {
   rewardSkinName?: string;
 }
 
-export const HOUSE_ANNOUNCEMENT_MAILS: HouseMailItem[] = [
-  {
-    id: 'multiplayer-server-unstable-notice',
-    tag: 'Heads-up',
-    title: 'Multiplayer Update',
-    dateLabel: 'Kuya Notice',
-    body: 'Hey guys! Our online multiplayer is acting up a bit right now, so you might want to play single-player for now while we fix it. Thanks for bearing with us—more updates soon!',
-    rewardHint: '5,000 Coins for returning players',
-    rewardCoins: 5000,
-  },
-  {
-    id: 'kuya-welcome-update',
-    tag: 'Update',
-    title: 'Welcome to THE HOUSEMATES!',
-    dateLabel: 'Season Update',
-    body: 'I-explore ang Hug a Housemate, Habulan (Tag), Domino’s Pasa-Picha, at Dowee Donut Dama kasama ang lahat ng 18 Housemates sa Solo o Multiplayer mode.',
-  },
-];
+export const HOUSE_ANNOUNCEMENT_MAILS: HouseMailItem[] = [];
 
 interface MailModalProps {
   open: boolean;
@@ -108,10 +91,22 @@ export function MailModal({
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
-          {/* Mail Cards */}
-          <div className="space-y-2.5">
-            {items.map((item) => {
-              const isRead = readIds.includes(item.id);
+          {items.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-2xl border-2 border-dashed border-[#DEC498] bg-[#FFFDF8]">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-[#F5E6CA] border-2 border-[#2B1B12] flex items-center justify-center text-[#6E513E]">
+                <Mail className="w-6 h-6" />
+              </div>
+              <p className="mt-3 font-display text-base font-bold text-[#2B1B12]">
+                No mail right now
+              </p>
+              <p className="mt-1 text-xs font-bold text-[#6E513E]">
+                Check back later for Kuya notices and rewards!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {items.map((item) => {
+                const isRead = readIds.includes(item.id);
               return (
                 <button
                   key={item.id}
@@ -190,8 +185,9 @@ export function MailModal({
                   ) : null}
                 </button>
               );
-            })}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
