@@ -85,13 +85,13 @@ export function UpdateNoticeModal({ onClose }: UpdateNoticeModalProps) {
                 Pwede mo nang mabili sa Shop sina{' '}
                 <span className="font-bold text-[#2B1B12]">
                   Robbie (1,500), Ethan (1,500), Calix (1,800), Nicole (1,800), Raheel (2,000),
-                  Cianne (2,000), Shea (2,200), Andrei (2,200), at Ahtisa (2,500)
+                  Cianne (2,000), Shea (2,200), Andre (2,200), at Ahtisa (2,500)
                 </span>
                 .
               </li>
               <li>
                 <span className="font-bold text-[#2B1B12]">Look Updates:</span> Mas malaki na si
-                Andrei (Classic at Godzilla) kaysa ibang housemates, at may manipis na bigote na si
+                Andre (Classic at Godzilla) kaysa ibang housemates, at may manipis na bigote na si
                 Primo sa Classic at lahat ng skins niya!
               </li>
             </ul>
@@ -113,7 +113,7 @@ export function UpdateNoticeModal({ onClose }: UpdateNoticeModalProps) {
               <li>
                 <span className="font-bold text-[#7C3AED]">Epic (9):</span> Gehlee (Majorette),
                 Primo (Jose Rizal, El Presidente), Race (Marlboro), Jeo (Jeo-saurus), Victoria
-                (Josephine Bracken), Nathan (Lapu-Lapu), Lans (Uchiha-Hyuga), Andrei (Godzilla)
+                (Josephine Bracken), Nathan (Lapu-Lapu), Lans (Uchiha-Hyuga), Andre (Godzilla)
               </li>
               <li>
                 <span className="font-bold text-[#0284C7]">Special (10):</span> Jeo (Marshmallow),

@@ -8091,7 +8091,7 @@ export class HouseRenderer {
           ctx.lineTo(28.5, 24);
           ctx.lineTo(24, 20.5);
         } else if (prof.hairStyle === 'andrei-godzilla-hood') {
-          // Clean short dark brown Andrei hair peeking neatly beneath Godzilla hood teeth
+          // Clean short dark brown Andre hair peeking neatly beneath Godzilla hood teeth
           ctx.moveTo(20.5, 25);
           ctx.bezierCurveTo(20.5, 16.5, 29, 12.5, 40, 12.5);
           ctx.bezierCurveTo(51, 12.5, 59.5, 16.5, 59.5, 25);

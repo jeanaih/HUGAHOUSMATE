@@ -284,7 +284,7 @@ export const SHOP_HOUSEMATES: ShopHousemateDef[] = [
   },
   {
     id: 'andrei',
-    name: 'Andrei',
+    name: 'Andre',
     moniker: 'Converge FiberXers #9 Baller',
     gender: 'boy',
     price: 2200,
@@ -292,7 +292,7 @@ export const SHOP_HOUSEMATES: ShopHousemateDef[] = [
     badgeBg: '#EDE9FE',
     profile: {
       id: 'andrei',
-      name: 'Andrei',
+      name: 'Andre',
       primary: '#5B21B6',
       stripe: '#2DD4BF',
       pants: '#5B21B6',
