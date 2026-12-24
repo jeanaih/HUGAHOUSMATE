@@ -161,7 +161,7 @@ class BangkaAudio {
       if (AC) this.ctx = new AC();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(() => { });
     }
     return this.ctx;
   }
@@ -327,6 +327,10 @@ export function BangkaRaceGame({
   const floatTextsRef = useRef<FloatText[]>([]);
   const waveLinesRef = useRef<WaveStreak[]>([]);
   const cameraRef = useRef({ x: 0, y: 135 });
+  // Responsive camera — pulls back & lowers horizon on small/portrait screens
+  // so the bangka stays centered & visible above the bottom HUD.
+  const camDistRef = useRef(CAM_DIST_BACK);
+  const horizonFracRef = useRef(0.17);
   const screenShakeRef = useRef(0);
   const damageVignetteRef = useRef(0);
   const lastOnlineEventSeqRef = useRef(0);
@@ -891,6 +895,29 @@ export function BangkaRaceGame({
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Zoom out on small screens (landscape phones, tablets, portrait phones)
+      // so the boat sits higher & fully visible above the HUD
+      const aspect = W / Math.max(1, H);
+      let distMul = 1.0;
+      let horizonFrac = 0.17;
+      if (H < 500) {
+        // Landscape phones — very short viewport, needs strong pull-back
+        distMul = 2.2;
+        horizonFrac = 0.08;
+      } else if (aspect < 0.75) {
+        // Portrait phones
+        distMul = 1.5;
+        horizonFrac = 0.15;
+      } else if (aspect < 1.0) {
+        // Portrait tablets / narrow windows
+        distMul = 1.3;
+        horizonFrac = 0.16;
+      } else if (aspect < 1.4) {
+        // Small landscape tablets
+        distMul = 1.15;
+      }
+      camDistRef.current = CAM_DIST_BACK * distMul;
+      horizonFracRef.current = horizonFrac;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -899,11 +926,11 @@ export function BangkaRaceGame({
     let lastFrame = performance.now();
     let hudAccum = 0;
 
-    const getHorizonY = () => H * 0.17;
+    const getHorizonY = () => H * horizonFracRef.current;
 
     const project = (worldX: number, worldY: number, worldZ = 0) => {
       const cam = cameraRef.current;
-      const relY = worldY - (cam.y - 140) + CAM_DIST_BACK;
+      const relY = worldY - (cam.y - 140) + camDistRef.current;
       if (relY < 48) return null;
       const scale = CAM_FOV / relY;
       const sx = W * 0.5 + (worldX - cam.x) * scale;
@@ -974,7 +1001,7 @@ export function BangkaRaceGame({
         const span = W + 280;
         const cx =
           (((i * 270 + cloudDrift * (0.6 + (i % 2) * 0.35) - cam.x * 0.045) % span) + span) %
-            span -
+          span -
           140;
         const cy = 20 + (i % 3) * 18;
         ctx.fillStyle = 'rgba(255, 253, 246, 0.88)';
@@ -1061,7 +1088,7 @@ export function BangkaRaceGame({
       ctx.fill();
 
       // Sparkling ocean wave streaks
-      const nearY = cam.y - 140 - CAM_DIST_BACK + 60;
+      const nearY = cam.y - 140 - camDistRef.current + 60;
       const farY = cam.y + 1850;
       ctx.lineCap = 'round';
       for (const s of waveLinesRef.current) {
@@ -2177,7 +2204,7 @@ export function BangkaRaceGame({
 
       drawSkyAndSea(now);
 
-      const nearY = cam.y - 140 - CAM_DIST_BACK + 50;
+      const nearY = cam.y - 140 - camDistRef.current + 50;
       const farY = cam.y + 1850;
       const drawList: Array<{ y: number; fn: () => void }> = [];
 
@@ -2260,12 +2287,12 @@ export function BangkaRaceGame({
   // Partner rowing pulse indicator in 2-player online co-op
   const partnerRecentlyRowed = Boolean(
     onlineSession &&
-      myOnlineSide &&
-      Date.now() -
-        (myOnlineSide === 'left'
-          ? onlineSession.state.right.lastRowAt
-          : onlineSession.state.left.lastRowAt) <
-        320,
+    myOnlineSide &&
+    Date.now() -
+    (myOnlineSide === 'left'
+      ? onlineSession.state.right.lastRowAt
+      : onlineSession.state.left.lastRowAt) <
+    320,
   );
 
   return (
@@ -2349,9 +2376,8 @@ export function BangkaRaceGame({
             <div className="flex items-center gap-1.5 pointer-events-auto">
               {/* 3 Lives Hearts Pill */}
               <div
-                className={`bg-[#FFF9EE]/95 border-[2.5px] border-[#2B1B12] rounded-2xl shadow-[0_3px_0_#2B1B12] px-2.5 py-1.5 flex items-center gap-1 transition-transform ${
-                  hud.hitPulse > 0.2 ? 'scale-110 bg-[#FFE4EC]' : ''
-                }`}
+                className={`bg-[#FFF9EE]/95 border-[2.5px] border-[#2B1B12] rounded-2xl shadow-[0_3px_0_#2B1B12] px-2.5 py-1.5 flex items-center gap-1 transition-transform ${hud.hitPulse > 0.2 ? 'scale-110 bg-[#FFE4EC]' : ''
+                  }`}
                 title="Boat Hull Lives (3 Hits = Sunk!)"
               >
                 {Array.from({ length: hud.maxLives }).map((_, i) => {
@@ -2359,11 +2385,10 @@ export function BangkaRaceGame({
                   return (
                     <Heart
                       key={i}
-                      className={`w-4 h-4 sm:w-5 sm:h-5 transition-all ${
-                        alive
-                          ? 'text-[#D92654] fill-[#D92654] drop-shadow-[0_1px_0_#2B1B12]'
-                          : 'text-[#2B1B12]/25 fill-[#2B1B12]/10 scale-90'
-                      }`}
+                      className={`w-4 h-4 sm:w-5 sm:h-5 transition-all ${alive
+                        ? 'text-[#D92654] fill-[#D92654] drop-shadow-[0_1px_0_#2B1B12]'
+                        : 'text-[#2B1B12]/25 fill-[#2B1B12]/10 scale-90'
+                        }`}
                     />
                   );
                 })}
@@ -2417,26 +2442,23 @@ export function BangkaRaceGame({
           className="pointer-events-none fixed right-3 sm:right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center"
         >
           <div
-            className={`w-3.5 sm:w-4 h-32 sm:h-40 rounded-full border-[2.5px] border-[#2B1B12] bg-[#2B1B12]/35 overflow-hidden p-[2px] flex flex-col justify-end transition-shadow ${
-              boostReady
-                ? 'shadow-[0_0_14px_rgba(250,204,21,0.95)] ring-2 ring-[#FDE047]'
-                : hud.boostTimer > 0
-                  ? 'shadow-[0_0_16px_rgba(217,38,84,0.95)] ring-2 ring-[#D92654]'
-                  : 'shadow-[0_2px_0_rgba(43,27,18,0.45)]'
-            }`}
+            className={`w-3.5 sm:w-4 h-32 sm:h-40 rounded-full border-[2.5px] border-[#2B1B12] bg-[#2B1B12]/35 overflow-hidden p-[2px] flex flex-col justify-end transition-shadow ${boostReady
+              ? 'shadow-[0_0_14px_rgba(250,204,21,0.95)] ring-2 ring-[#FDE047]'
+              : hud.boostTimer > 0
+                ? 'shadow-[0_0_16px_rgba(217,38,84,0.95)] ring-2 ring-[#D92654]'
+                : 'shadow-[0_2px_0_rgba(43,27,18,0.45)]'
+              }`}
           >
             <div
-              className={`w-full rounded-full transition-[height] duration-75 ${
-                hud.boostTimer > 0
-                  ? 'bg-gradient-to-t from-[#D92654] via-[#F97316] to-[#FDE047]'
-                  : 'bg-gradient-to-t from-[#F59E0B] via-[#FACC15] to-[#FEF08A]'
-              }`}
+              className={`w-full rounded-full transition-[height] duration-75 ${hud.boostTimer > 0
+                ? 'bg-gradient-to-t from-[#D92654] via-[#F97316] to-[#FDE047]'
+                : 'bg-gradient-to-t from-[#F59E0B] via-[#FACC15] to-[#FEF08A]'
+                }`}
               style={{
-                height: `${
-                  hud.boostTimer > 0
-                    ? Math.min(100, Math.max(0, (hud.boostTimer / 5.0) * 100))
-                    : Math.min(100, Math.max(0, hud.stamina))
-                }%`,
+                height: `${hud.boostTimer > 0
+                  ? Math.min(100, Math.max(0, (hud.boostTimer / 5.0) * 100))
+                  : Math.min(100, Math.max(0, hud.stamina))
+                  }%`,
               }}
             />
           </div>
@@ -2448,11 +2470,10 @@ export function BangkaRaceGame({
           <div className="pointer-events-auto">
             {isOnline && myOnlineSide === 'right' ? (
               <div
-                className={`px-3 py-2.5 rounded-2xl border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] text-center transition-all ${
-                  partnerRecentlyRowed
-                    ? 'bg-[#FEF08A] scale-105'
-                    : 'bg-[#FFF9EE]/95'
-                }`}
+                className={`px-3 py-2.5 rounded-2xl border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] text-center transition-all ${partnerRecentlyRowed
+                  ? 'bg-[#FEF08A] scale-105'
+                  : 'bg-[#FFF9EE]/95'
+                  }`}
               >
                 <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#6E513E]">
                   Partner (Left)
@@ -2475,11 +2496,10 @@ export function BangkaRaceGame({
                 onPointerLeave={() => stopButtonHold('left')}
                 onPointerCancel={() => stopButtonHold('left')}
                 aria-label="Row Left Oar (Q or Left Arrow)"
-                className={`w-[80px] h-[80px] sm:w-[92px] sm:h-[88px] rounded-2xl border-[3px] border-[#2B1B12] flex flex-col items-center justify-center gap-0.5 font-display text-[#2B1B12] cursor-pointer transition-transform ${
-                  leftBtnFlash
-                    ? 'translate-y-1 shadow-[0_1px_0_#2B1B12] bg-gradient-to-b from-[#FDE047] to-[#F59E0B]'
-                    : 'shadow-[0_5px_0_#2B1B12] bg-gradient-to-b from-[#FFF9EE] to-[#F6E8CC] hover:bg-[#FEF3C7]'
-                }`}
+                className={`w-[80px] h-[80px] sm:w-[92px] sm:h-[88px] rounded-2xl border-[3px] border-[#2B1B12] flex flex-col items-center justify-center gap-0.5 font-display text-[#2B1B12] cursor-pointer transition-transform ${leftBtnFlash
+                  ? 'translate-y-1 shadow-[0_1px_0_#2B1B12] bg-gradient-to-b from-[#FDE047] to-[#F59E0B]'
+                  : 'shadow-[0_5px_0_#2B1B12] bg-gradient-to-b from-[#FFF9EE] to-[#F6E8CC] hover:bg-[#FEF3C7]'
+                  }`}
               >
                 <span className="text-[10px] font-extrabold bg-[#2B1B12] text-[#FFF9EE] px-1.5 py-0.5 rounded-md leading-none">
                   Q / ←
@@ -2501,18 +2521,16 @@ export function BangkaRaceGame({
               }}
               disabled={!boostReady && hud.boostTimer <= 0}
               aria-label="Turbo Boost (5 seconds, Space)"
-              className={`w-[64px] h-[64px] sm:w-[70px] sm:h-[70px] rounded-full border-[3px] border-[#2B1B12] flex flex-col items-center justify-center font-display transition-all ${
-                hud.boostTimer > 0
-                  ? 'bg-gradient-to-b from-[#D92654] to-[#9F1239] text-[#FFF9EE] shadow-[0_3px_0_#2B1B12] scale-105'
-                  : boostReady
-                    ? 'bg-gradient-to-b from-[#FDE047] via-[#F59E0B] to-[#D92654] text-white shadow-[0_5px_0_#2B1B12] active:translate-y-1 active:shadow-[0_1px_0_#2B1B12] scale-105 animate-pulse cursor-pointer'
-                    : 'bg-[#FFF9EE]/85 text-[#8C6A4A] shadow-[0_3px_0_#2B1B12] opacity-80 cursor-default'
-              }`}
+              className={`w-[64px] h-[64px] sm:w-[70px] sm:h-[70px] rounded-full border-[3px] border-[#2B1B12] flex flex-col items-center justify-center font-display transition-all ${hud.boostTimer > 0
+                ? 'bg-gradient-to-b from-[#D92654] to-[#9F1239] text-[#FFF9EE] shadow-[0_3px_0_#2B1B12] scale-105'
+                : boostReady
+                  ? 'bg-gradient-to-b from-[#FDE047] via-[#F59E0B] to-[#D92654] text-white shadow-[0_5px_0_#2B1B12] active:translate-y-1 active:shadow-[0_1px_0_#2B1B12] scale-105 animate-pulse cursor-pointer'
+                  : 'bg-[#FFF9EE]/85 text-[#8C6A4A] shadow-[0_3px_0_#2B1B12] opacity-80 cursor-default'
+                }`}
             >
               <Zap
-                className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                  boostReady || hud.boostTimer > 0 ? 'fill-current' : ''
-                }`}
+                className={`w-4 h-4 sm:w-5 sm:h-5 ${boostReady || hud.boostTimer > 0 ? 'fill-current' : ''
+                  }`}
               />
               <span className="text-[10px] sm:text-[11px] font-bold leading-none mt-0.5 tabular-nums">
                 {hud.boostTimer > 0
@@ -2526,11 +2544,10 @@ export function BangkaRaceGame({
             {/* RIGHT OAR BUTTON (Bottom-Right) OR Partner Indicator */}
             {isOnline && myOnlineSide === 'left' ? (
               <div
-                className={`px-3 py-2.5 rounded-2xl border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] text-center transition-all ${
-                  partnerRecentlyRowed
-                    ? 'bg-[#FEF08A] scale-105'
-                    : 'bg-[#FFF9EE]/95'
-                }`}
+                className={`px-3 py-2.5 rounded-2xl border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] text-center transition-all ${partnerRecentlyRowed
+                  ? 'bg-[#FEF08A] scale-105'
+                  : 'bg-[#FFF9EE]/95'
+                  }`}
               >
                 <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#6E513E]">
                   Partner (Right)
@@ -2553,11 +2570,10 @@ export function BangkaRaceGame({
                 onPointerLeave={() => stopButtonHold('right')}
                 onPointerCancel={() => stopButtonHold('right')}
                 aria-label="Row Right Oar (E or Right Arrow)"
-                className={`w-[80px] h-[80px] sm:w-[92px] sm:h-[88px] rounded-2xl border-[3px] border-[#2B1B12] flex flex-col items-center justify-center gap-0.5 font-display text-[#2B1B12] cursor-pointer transition-transform ${
-                  rightBtnFlash
-                    ? 'translate-y-1 shadow-[0_1px_0_#2B1B12] bg-gradient-to-b from-[#FDE047] to-[#F59E0B]'
-                    : 'shadow-[0_5px_0_#2B1B12] bg-gradient-to-b from-[#FFF9EE] to-[#F6E8CC] hover:bg-[#FEF3C7]'
-                }`}
+                className={`w-[80px] h-[80px] sm:w-[92px] sm:h-[88px] rounded-2xl border-[3px] border-[#2B1B12] flex flex-col items-center justify-center gap-0.5 font-display text-[#2B1B12] cursor-pointer transition-transform ${rightBtnFlash
+                  ? 'translate-y-1 shadow-[0_1px_0_#2B1B12] bg-gradient-to-b from-[#FDE047] to-[#F59E0B]'
+                  : 'shadow-[0_5px_0_#2B1B12] bg-gradient-to-b from-[#FFF9EE] to-[#F6E8CC] hover:bg-[#FEF3C7]'
+                  }`}
               >
                 <span className="text-[10px] font-extrabold bg-[#2B1B12] text-[#FFF9EE] px-1.5 py-0.5 rounded-md leading-none">
                   E / →
@@ -2648,11 +2664,10 @@ export function BangkaRaceGame({
               <button
                 type="button"
                 onClick={() => resetSinglePlayer('race', false)}
-                className={`py-2 px-2.5 rounded-xl border-2 border-[#2B1B12] font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                  activeSubMode === 'race'
-                    ? 'bg-[#D92654] text-white shadow-[0_3px_0_#2B1B12]'
-                    : 'bg-[#FFFDF8] text-[#2B1B12] hover:bg-[#FEF3C7]'
-                }`}
+                className={`py-2 px-2.5 rounded-xl border-2 border-[#2B1B12] font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${activeSubMode === 'race'
+                  ? 'bg-[#D92654] text-white shadow-[0_3px_0_#2B1B12]'
+                  : 'bg-[#FFFDF8] text-[#2B1B12] hover:bg-[#FEF3C7]'
+                  }`}
               >
                 <Flag className="w-3.5 h-3.5 shrink-0" />
                 <span>Finish Line</span>
@@ -2660,11 +2675,10 @@ export function BangkaRaceGame({
               <button
                 type="button"
                 onClick={() => resetSinglePlayer('infinite', false)}
-                className={`py-2 px-2.5 rounded-xl border-2 border-[#2B1B12] font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                  activeSubMode === 'infinite'
-                    ? 'bg-[#2B1B12] text-[#FDE047] shadow-[0_3px_0_#D92654]'
-                    : 'bg-[#FFFDF8] text-[#2B1B12] hover:bg-[#FEF3C7]'
-                }`}
+                className={`py-2 px-2.5 rounded-xl border-2 border-[#2B1B12] font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${activeSubMode === 'infinite'
+                  ? 'bg-[#2B1B12] text-[#FDE047] shadow-[0_3px_0_#D92654]'
+                  : 'bg-[#FFFDF8] text-[#2B1B12] hover:bg-[#FEF3C7]'
+                  }`}
               >
                 <InfinityIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>Infinite Sea</span>
@@ -2732,9 +2746,8 @@ export function BangkaRaceGame({
             )}
 
             <h2
-              className={`font-display text-2xl sm:text-3xl font-bold leading-tight ${
-                didWin ? 'text-[#059669]' : 'text-[#D92654]'
-              }`}
+              className={`font-display text-2xl sm:text-3xl font-bold leading-tight ${didWin ? 'text-[#059669]' : 'text-[#D92654]'
+                }`}
             >
               {didWin
                 ? activeSubMode === 'race'
