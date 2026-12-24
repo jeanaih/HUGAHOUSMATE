@@ -56,7 +56,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//, /^\/qa-admin/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
             'assets/aistudio/**',

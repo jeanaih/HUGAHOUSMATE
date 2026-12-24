@@ -1,9 +1,12 @@
-import { Check, ChevronLeft, Heart, LogIn, RefreshCw, Trophy, X } from 'lucide-react';
+import { Check, ChevronLeft, Clock, Heart, LogIn, Moon, Sun, Trophy, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { sound } from '../game/sound';
 import {
   castShipVote,
   createEmptyShipCounts,
+  formatShipVoteCountdown,
+  getMsUntilNextShipVoteReset,
+  getShipVotePhtDateKey,
   SHIP_PAIRS,
   subscribeShipVotes,
   type ShipPairDef,
@@ -90,6 +93,40 @@ const AMBIENT_BUBBLES = [
   { left: '95%', bottom: '23%', size: 7, duration: '5.9s', delay: '-1.9s' },
 ];
 
+// Pre-baked twinkling night stars across the upper 40% sky (6PM–6AM Night Scene)
+const NIGHT_STARS = [
+  { left: '4%', top: '6%', size: 2.5, delay: '0s', dur: '2.6s' },
+  { left: '10%', top: '14%', size: 2, delay: '-1.1s', dur: '3.2s' },
+  { left: '15%', top: '5%', size: 3, delay: '-0.4s', dur: '2.2s' },
+  { left: '21%', top: '21%', size: 2, delay: '-2.0s', dur: '2.9s' },
+  { left: '26%', top: '9%', size: 2.5, delay: '-0.8s', dur: '3.5s' },
+  { left: '31%', top: '17%', size: 1.8, delay: '-1.5s', dur: '2.4s' },
+  { left: '36%', top: '7%', size: 3.2, delay: '-2.3s', dur: '2.8s' },
+  { left: '42%', top: '24%', size: 2, delay: '-0.6s', dur: '3.1s' },
+  { left: '47%', top: '12%', size: 2.4, delay: '-1.8s', dur: '2.5s' },
+  { left: '53%', top: '6%', size: 2.8, delay: '-0.3s', dur: '3.3s' },
+  { left: '58%', top: '19%', size: 2, delay: '-2.1s', dur: '2.7s' },
+  { left: '63%', top: '9%', size: 3, delay: '-1.0s', dur: '2.3s' },
+  { left: '69%', top: '23%', size: 2.2, delay: '-1.7s', dur: '3.4s' },
+  { left: '74%', top: '11%', size: 2.5, delay: '-0.5s', dur: '2.6s' },
+  { left: '79%', top: '28%', size: 2, delay: '-2.4s', dur: '3.0s' },
+  { left: '84%', top: '18%', size: 2.4, delay: '-1.3s', dur: '2.5s' },
+  { left: '91%', top: '24%', size: 2.8, delay: '-0.9s', dur: '2.9s' },
+  { left: '95%', top: '12%', size: 2, delay: '-1.9s', dur: '3.2s' },
+  { left: '8%', top: '29%', size: 2.2, delay: '-1.4s', dur: '2.8s' },
+  { left: '19%', top: '33%', size: 1.8, delay: '-0.7s', dur: '3.1s' },
+  { left: '34%', top: '31%', size: 2.4, delay: '-2.2s', dur: '2.6s' },
+  { left: '51%', top: '29%', size: 2, delay: '-1.2s', dur: '3.4s' },
+  { left: '66%', top: '33%', size: 2.2, delay: '-0.2s', dur: '2.7s' },
+  { left: '87%', top: '32%', size: 2, delay: '-1.6s', dur: '2.9s' },
+];
+
+function isShipVotingNightNow(now = new Date()): boolean {
+  const hour = now.getHours();
+  // 6:00 PM (18:00) through 5:59 AM -> Night Scene; 6:00 AM through 5:59 PM -> Day Theme
+  return hour >= 18 || hour < 6;
+}
+
 /**
  * Kawaii Flat-Vector Cruise Ship SVG (exact silhouette & animated steam + waving flag):
  * - Clean vertical antenna pole & rounded radar dome (no crossbar)
@@ -101,11 +138,13 @@ function CruiseShipSvg({
   hullColor,
   stripeColor,
   sinking = false,
+  isNight = false,
   className = 'w-28 sm:w-36 h-auto',
 }: {
   hullColor: string;
   stripeColor: string;
   sinking?: boolean;
+  isNight?: boolean;
   className?: string;
 }) {
   const hullFill = sinking ? '#64748B' : hullColor;
@@ -113,8 +152,11 @@ function CruiseShipSvg({
   const topStripeFill = sinking ? '#CBD5E1' : '#FEF08A';
   const funnelFill = sinking ? '#94A3B8' : stripeColor;
   const funnelTop = sinking ? '#334155' : '#1E293B';
-  const deckFill = sinking ? '#E2E8F0' : '#FFFFFF';
-  const bodyFill = sinking ? '#CBD5E1' : '#F8FAFC';
+  const deckFill = sinking ? '#CBD5E1' : isNight ? '#E2E8F0' : '#FFFFFF';
+  const bodyFill = sinking ? '#94A3B8' : isNight ? '#CBD5E1' : '#F8FAFC';
+  const bridgeWindowFill = sinking ? '#64748b' : isNight ? '#FBBF24' : '#0284c7';
+  const cabinWindowFill = sinking ? '#94a3b8' : isNight ? '#FEF08A' : '#38bdf8';
+  const portholeFill = isNight && !sinking ? '#FDE047' : '#334155';
 
   return (
     <svg
@@ -157,12 +199,12 @@ function CruiseShipSvg({
       />
 
       {/* Bridge Windows */}
-      <path d="M132,65 L168,65 L176,74 L132,74 Z" fill={sinking ? '#64748b' : '#0284c7'} />
+      <path d="M132,65 L168,65 L176,74 L132,74 Z" fill={bridgeWindowFill} />
 
       {/* Deck Cabin Windows */}
-      <rect x="58" y="67" width="66" height="5" rx="2.5" fill={sinking ? '#94a3b8' : '#38bdf8'} />
-      <rect x="52" y="77" width="82" height="5" rx="2.5" fill={sinking ? '#94a3b8' : '#38bdf8'} />
-      <rect x="144" y="77" width="32" height="5" rx="2.5" fill={sinking ? '#94a3b8' : '#38bdf8'} />
+      <rect x="58" y="67" width="66" height="5" rx="2.5" fill={cabinWindowFill} />
+      <rect x="52" y="77" width="82" height="5" rx="2.5" fill={cabinWindowFill} />
+      <rect x="144" y="77" width="32" height="5" rx="2.5" fill={cabinWindowFill} />
 
       {/* Cute Orange Lifeboats */}
       <rect x="64" y="85" width="14" height="6" rx="3" fill="#fb923c" stroke="#1e293b" strokeWidth="1.2" />
@@ -200,9 +242,9 @@ function CruiseShipSvg({
         fill={topStripeFill}
       />
 
-      {/* Clean Portholes */}
+      {/* Clean Portholes (warm lit golden glow at night!) */}
       {[56, 66, 76, 86, 96].map((cx) => (
-        <circle key={cx} cx={cx} cy="110" r="2.4" fill="#334155" />
+        <circle key={cx} cx={cx} cy="110" r="2.4" fill={portholeFill} />
       ))}
 
       {/* Kawaii Face on the Bow */}
@@ -444,12 +486,38 @@ export function ShipVotingModal({
 }: ShipVotingModalProps) {
   const [summary, setSummary] = useState<ShipVotesSummary>(() => ({
     counts: createEmptyShipCounts(),
+    myLastShipId: null,
+    myLastVoteDate: null,
     myVote: null,
     totalVotes: 0,
   }));
   const [selectedShipId, setSelectedShipId] = useState<ShipVoteId | null>(null);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [votingBusy, setVotingBusy] = useState(false);
+  const [voteFeedback, setVoteFeedback] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [autoNight, setAutoNight] = useState<boolean>(() => isShipVotingNightNow());
+  const [themeOverride, setThemeOverride] = useState<'auto' | 'day' | 'night'>('auto');
+
+  const isNight = themeOverride === 'auto' ? autoNight : themeOverride === 'night';
+
+  useEffect(() => {
+    if (!open) return;
+    setNowMs(Date.now());
+    setVoteFeedback(null);
+    setAutoNight(isShipVotingNightNow());
+    setThemeOverride('auto');
+    const secTimer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    const nightTimer = window.setInterval(() => {
+      setAutoNight(isShipVotingNightNow());
+    }, 30_000);
+    return () => {
+      window.clearInterval(secTimer);
+      window.clearInterval(nightTimer);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -457,12 +525,18 @@ export function ShipVotingModal({
     return () => unsub();
   }, [open, uid]);
 
+  // Live PHT date check — unlocks automatically at 12:00 AM PHT without page refresh!
+  const todayPhtKey = getShipVotePhtDateKey(nowMs);
+  const resetCountdown = formatShipVoteCountdown(getMsUntilNextShipVoteReset(nowMs));
+  const votedToday = Boolean(uid && summary.myLastVoteDate === todayPhtKey);
+  const myTodayShipId: ShipVoteId | null = votedToday ? summary.myLastShipId : null;
+
   const rankedShips = useMemo<RankedShip[]>(() => {
     const withCounts = SHIP_PAIRS.map((pair, idx) => ({
       pair,
       idx,
       votes: summary.counts[pair.id] ?? 0,
-      isMyVote: summary.myVote === pair.id,
+      isMyVote: myTodayShipId === pair.id,
     }));
     withCounts.sort((a, b) => {
       if (b.votes !== a.votes) return b.votes - a.votes;
@@ -478,7 +552,7 @@ export function ShipVotingModal({
         tier: getTierForRank(rank),
       };
     });
-  }, [summary]);
+  }, [summary, myTodayShipId]);
 
   const topTenShips = useMemo(() => rankedShips.slice(0, 10), [rankedShips]);
   const offshoreShips = useMemo(() => rankedShips.slice(10), [rankedShips]);
@@ -496,12 +570,19 @@ export function ShipVotingModal({
       onRequireSignIn();
       return;
     }
-    if (votingBusy || summary.myVote === shipId) return;
+    if (votingBusy || votedToday) return;
     setVotingBusy(true);
+    setVoteFeedback(null);
     sound.playHug(3, true);
     try {
       await castShipVote(uid, shipId);
       onVoteCast?.();
+    } catch (err) {
+      if (err instanceof Error && err.message === 'ALREADY_VOTED_TODAY') {
+        setVoteFeedback(`You already used today's vote. Resets in ${resetCountdown}.`);
+      } else {
+        setVoteFeedback('Could not submit vote right now. Please try again.');
+      }
     } finally {
       setVotingBusy(false);
     }
@@ -509,66 +590,139 @@ export function ShipVotingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh overflow-hidden select-none"
+      className="fixed inset-0 z-50 w-screen h-dvh overflow-hidden select-none transition-[background] duration-700"
       style={{
-        background:
-          'linear-gradient(180deg, #38bdf8 0%, #bae6fd 30%, #fef9c3 43%, #0284c7 44%, #0369a1 72%, #082f49 100%)',
+        background: isNight
+          ? 'linear-gradient(180deg, #020617 0%, #0f172a 22%, #1e1b4b 43%, #0c1932 44%, #071429 72%, #020617 100%)'
+          : 'linear-gradient(180deg, #38bdf8 0%, #bae6fd 30%, #fef9c3 43%, #0284c7 44%, #0369a1 72%, #082f49 100%)',
       }}
     >
-      {/* === ANIMATED FULL-SCREEN SKY & MULTI-LAYER OCEAN BACKDROP === */}
+      {/* === ANIMATED FULL-SCREEN SKY & MULTI-LAYER OCEAN BACKDROP (6PM NIGHT ↔ 6AM DAY) === */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {/* Pulsing Glowing Sun Orb */}
-        <div
-          className="ocean-sun-pulse absolute right-[8%] top-[5%] w-16 h-16 sm:w-24 sm:h-24 rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, #fef08a 25%, #fde047 68%, rgba(253, 224, 71, 0) 100%)',
-            boxShadow: '0 0 65px 22px rgba(254, 240, 138, 0.62)',
-          }}
-        />
+        {isNight ? (
+          <>
+            {/* Twinkling Night Starfield */}
+            {NIGHT_STARS.map((st, idx) => (
+              <span
+                key={idx}
+                className="absolute rounded-full bg-[#FEF9C3] animate-pulse"
+                style={{
+                  left: st.left,
+                  top: st.top,
+                  width: `${st.size}px`,
+                  height: `${st.size}px`,
+                  animationDuration: st.dur,
+                  animationDelay: st.delay,
+                  boxShadow: '0 0 6px rgba(254, 249, 195, 0.85)',
+                }}
+              />
+            ))}
 
-        {/* Drifting Fluffy Clouds */}
-        <svg
-          className="ocean-cloud-drift absolute top-[7%] left-0 w-28 sm:w-36 h-16 sm:h-20 opacity-90"
-          style={{ animationDuration: '52s', animationDelay: '-8s' }}
-          viewBox="0 0 200 100"
-          fill="white"
-        >
-          <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
-        </svg>
-        <svg
-          className="ocean-cloud-drift absolute top-[17%] left-0 w-32 sm:w-44 h-18 sm:h-24 opacity-85"
-          style={{ animationDuration: '68s', animationDelay: '-32s' }}
-          viewBox="0 0 200 100"
-          fill="white"
-        >
-          <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
-        </svg>
-        <svg
-          className="ocean-cloud-drift absolute top-[5%] left-0 w-24 sm:w-28 h-14 sm:h-16 opacity-80"
-          style={{ animationDuration: '42s', animationDelay: '-20s' }}
-          viewBox="0 0 200 100"
-          fill="white"
-        >
-          <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
-        </svg>
+            {/* Glowing Crescent Moon Orb */}
+            <div
+              className="ocean-sun-pulse absolute right-[8%] top-[5%] w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(254,249,195,0.34) 0%, rgba(199,210,254,0.16) 55%, rgba(199,210,254,0) 100%)',
+                boxShadow: '0 0 70px 18px rgba(224, 231, 255, 0.25)',
+              }}
+            >
+              <svg viewBox="0 0 80 80" className="w-12 h-12 sm:w-16 sm:h-16 drop-shadow-[0_0_14px_rgba(254,240,138,0.85)]">
+                <path
+                  d="M48 12 A28 28 0 1 0 68 54 A22 22 0 1 1 48 12 Z"
+                  fill="#FEF9C3"
+                  stroke="#FDE68A"
+                  strokeWidth="1.5"
+                />
+              </svg>
+            </div>
 
-        {/* Gliding Seagulls */}
-        <svg
-          className="ocean-seagull-glide absolute top-[18%] left-[18%] w-10 sm:w-12 h-6 sm:h-7"
-          viewBox="0 0 60 30"
-          fill="none"
-        >
-          <path d="M5,20 Q18,6 30,18 Q42,6 55,20" stroke="#334155" strokeWidth="2.6" strokeLinecap="round" />
-        </svg>
-        <svg
-          className="ocean-seagull-glide absolute top-[12%] left-[68%] w-8 sm:w-10 h-5 sm:h-6"
-          style={{ animationDelay: '-5s' }}
-          viewBox="0 0 60 30"
-          fill="none"
-        >
-          <path d="M5,20 Q18,6 30,18 Q42,6 55,20" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
-        </svg>
+            {/* Shimmering Moonlight Reflection Column on Night Ocean */}
+            <div
+              className="absolute right-[7.5%] top-[44%] w-20 sm:w-28 h-[46%] opacity-55"
+              style={{
+                background:
+                  'repeating-linear-gradient(180deg, rgba(254,249,195,0.45) 0px, rgba(254,249,195,0.45) 4px, transparent 4px, transparent 13px)',
+                maskImage: 'radial-gradient(ellipse at top center, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0) 76%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse at top center, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0) 76%)',
+              }}
+            />
+
+            {/* Soft Midnight Indigo Drifting Clouds */}
+            <svg
+              className="ocean-cloud-drift absolute top-[9%] left-0 w-32 sm:w-40 h-16 sm:h-20 opacity-40"
+              style={{ animationDuration: '58s', animationDelay: '-12s' }}
+              viewBox="0 0 200 100"
+              fill="#334155"
+            >
+              <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
+            </svg>
+            <svg
+              className="ocean-cloud-drift absolute top-[20%] left-0 w-36 sm:w-48 h-18 sm:h-24 opacity-35"
+              style={{ animationDuration: '74s', animationDelay: '-36s' }}
+              viewBox="0 0 200 100"
+              fill="#1E293B"
+            >
+              <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
+            </svg>
+          </>
+        ) : (
+          <>
+            {/* Pulsing Glowing Sun Orb (Day Theme: 6AM–6PM) */}
+            <div
+              className="ocean-sun-pulse absolute right-[8%] top-[5%] w-16 h-16 sm:w-24 sm:h-24 rounded-full"
+              style={{
+                background:
+                  'radial-gradient(circle, #fef08a 25%, #fde047 68%, rgba(253, 224, 71, 0) 100%)',
+                boxShadow: '0 0 65px 22px rgba(254, 240, 138, 0.62)',
+              }}
+            />
+
+            {/* Drifting Fluffy Day Clouds */}
+            <svg
+              className="ocean-cloud-drift absolute top-[7%] left-0 w-28 sm:w-36 h-16 sm:h-20 opacity-90"
+              style={{ animationDuration: '52s', animationDelay: '-8s' }}
+              viewBox="0 0 200 100"
+              fill="white"
+            >
+              <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
+            </svg>
+            <svg
+              className="ocean-cloud-drift absolute top-[17%] left-0 w-32 sm:w-44 h-18 sm:h-24 opacity-85"
+              style={{ animationDuration: '68s', animationDelay: '-32s' }}
+              viewBox="0 0 200 100"
+              fill="white"
+            >
+              <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
+            </svg>
+            <svg
+              className="ocean-cloud-drift absolute top-[5%] left-0 w-24 sm:w-28 h-14 sm:h-16 opacity-80"
+              style={{ animationDuration: '42s', animationDelay: '-20s' }}
+              viewBox="0 0 200 100"
+              fill="white"
+            >
+              <path d="M45,80 Q20,80 20,60 Q20,42 38,40 Q45,18 72,18 Q98,18 106,38 Q125,35 135,50 Q155,50 155,68 Q155,80 135,80 Z" />
+            </svg>
+
+            {/* Gliding Seagulls */}
+            <svg
+              className="ocean-seagull-glide absolute top-[18%] left-[18%] w-10 sm:w-12 h-6 sm:h-7"
+              viewBox="0 0 60 30"
+              fill="none"
+            >
+              <path d="M5,20 Q18,6 30,18 Q42,6 55,20" stroke="#334155" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
+            <svg
+              className="ocean-seagull-glide absolute top-[12%] left-[68%] w-8 sm:w-10 h-5 sm:h-6"
+              style={{ animationDelay: '-5s' }}
+              viewBox="0 0 60 30"
+              fill="none"
+            >
+              <path d="M5,20 Q18,6 30,18 Q42,6 55,20" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
+          </>
+        )}
 
         {/* Seamless 200% Dual-Cycle Back Wave Layer */}
         <svg
@@ -577,8 +731,8 @@ export function ShipVotingModal({
           preserveAspectRatio="none"
         >
           <path
-            fill="#38bdf8"
-            fillOpacity="0.65"
+            fill={isNight ? '#1e3a8a' : '#38bdf8'}
+            fillOpacity={isNight ? '0.68' : '0.65'}
             d="M0,25 C180,55 360,0 540,25 C720,50 900,5 1080,25 C1260,45 1350,15 1440,25 C1620,55 1800,0 1980,25 C2160,50 2340,5 2520,25 C2700,45 2790,15 2880,25 L2880,60 L0,60 Z"
           />
         </svg>
@@ -590,39 +744,40 @@ export function ShipVotingModal({
           preserveAspectRatio="none"
         >
           <path
-            fill="#0284c7"
-            fillOpacity="0.72"
+            fill={isNight ? '#172554' : '#0284c7'}
+            fillOpacity={isNight ? '0.82' : '0.72'}
             d="M0,30 C240,5 480,55 720,30 C960,5 1200,55 1440,30 C1680,5 1920,55 2160,30 C2400,5 2640,55 2880,30 L2880,60 L0,60 Z"
           />
         </svg>
 
-        {/* Seamless 200% Dual-Cycle Front Wave Layer with White Foam Crest */}
+        {/* Seamless 200% Dual-Cycle Front Wave Layer with Foam / Moonlight Crest */}
         <svg
           className="ocean-wave-front absolute left-0 top-[calc(44%-2px)] w-[200%] h-13 sm:h-15"
           viewBox="0 0 2880 60"
           preserveAspectRatio="none"
         >
           <path
-            fill="#0369a1"
-            fillOpacity="0.62"
+            fill={isNight ? '#0f172a' : '#0369a1'}
+            fillOpacity={isNight ? '0.78' : '0.62'}
             d="M0,22 C180,48 360,8 540,28 C720,48 900,8 1080,28 C1260,48 1350,18 1440,22 C1620,48 1800,8 1980,28 C2160,48 2340,8 2520,28 C2700,48 2790,18 2880,22 L2880,60 L0,60 Z"
           />
           <path
             fill="none"
-            stroke="#e0f2fe"
+            stroke={isNight ? '#7dd3fc' : '#e0f2fe'}
             strokeWidth="3.2"
             strokeLinecap="round"
-            strokeOpacity="0.85"
+            strokeOpacity={isNight ? '0.58' : '0.85'}
             d="M0,22 C180,48 360,8 540,28 C720,48 900,8 1080,28 C1260,48 1350,18 1440,22 C1620,48 1800,8 1980,28 C2160,48 2340,8 2520,28 C2700,48 2790,18 2880,22"
           />
         </svg>
 
-        {/* Underwater Diagonal Sunbeams */}
+        {/* Underwater Diagonal Sunbeams / Moonbeams */}
         <div
           className="absolute inset-x-0 top-[44%] bottom-0"
           style={{
-            background:
-              'repeating-linear-gradient(105deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 34px, transparent 34px, transparent 92px)',
+            background: isNight
+              ? 'repeating-linear-gradient(105deg, rgba(165,243,252,0.06) 0px, rgba(165,243,252,0.06) 28px, transparent 28px, transparent 98px)'
+              : 'repeating-linear-gradient(105deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 34px, transparent 34px, transparent 92px)',
             maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 92%)',
             WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 92%)',
           }}
@@ -632,8 +787,9 @@ export function ShipVotingModal({
         <div
           className="absolute inset-x-0 top-[44%] bottom-0"
           style={{
-            background:
-              'linear-gradient(180deg, rgba(14,165,233,0.12) 0%, rgba(3,105,161,0.34) 55%, rgba(8,47,73,0.65) 100%)',
+            background: isNight
+              ? 'linear-gradient(180deg, rgba(15,23,42,0.22) 0%, rgba(7,20,41,0.58) 55%, rgba(2,6,23,0.85) 100%)'
+              : 'linear-gradient(180deg, rgba(14,165,233,0.12) 0%, rgba(3,105,161,0.34) 55%, rgba(8,47,73,0.65) 100%)',
           }}
         />
 
@@ -643,8 +799,8 @@ export function ShipVotingModal({
           style={{ animationDuration: '24s', animationDelay: '-5s' }}
           viewBox="0 0 40 20"
         >
-          <path d="M8,10 Q18,2 30,10 Q18,18 8,10 Z" fill="#fde047" />
-          <polygon points="8,10 1,4 1,16" fill="#facc15" />
+          <path d="M8,10 Q18,2 30,10 Q18,18 8,10 Z" fill={isNight ? '#38bdf8' : '#fde047'} />
+          <polygon points="8,10 1,4 1,16" fill={isNight ? '#0ea5e9' : '#facc15'} />
           <circle cx="24" cy="9" r="1.5" fill="#0f172a" />
         </svg>
         <svg
@@ -652,8 +808,8 @@ export function ShipVotingModal({
           style={{ animationDuration: '31s', animationDelay: '-15s' }}
           viewBox="0 0 40 20"
         >
-          <path d="M8,10 Q18,2 30,10 Q18,18 8,10 Z" fill="#fb7185" />
-          <polygon points="8,10 1,4 1,16" fill="#f43f5e" />
+          <path d="M8,10 Q18,2 30,10 Q18,18 8,10 Z" fill={isNight ? '#a78bfa' : '#fb7185'} />
+          <polygon points="8,10 1,4 1,16" fill={isNight ? '#8b5cf6' : '#f43f5e'} />
           <circle cx="24" cy="9" r="1.5" fill="#0f172a" />
         </svg>
         <svg
@@ -666,7 +822,7 @@ export function ShipVotingModal({
           <circle cx="24" cy="9" r="1.5" fill="#0f172a" />
         </svg>
 
-        {/* Rising Ambient Underwater Bubbles */}
+        {/* Rising Ambient Underwater Bubbles (Bioluminescent glow at Night!) */}
         {AMBIENT_BUBBLES.map((b, i) => (
           <div
             key={i}
@@ -678,9 +834,13 @@ export function ShipVotingModal({
               height: b.size,
               animationDuration: b.duration,
               animationDelay: b.delay,
-              background:
-                'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(186,230,253,0.3))',
-              border: '1px solid rgba(255,255,255,0.6)',
+              background: isNight
+                ? 'radial-gradient(circle at 30% 30%, rgba(165,243,252,0.92), rgba(56,189,248,0.22))'
+                : 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(186,230,253,0.3))',
+              border: isNight
+                ? '1px solid rgba(125,211,252,0.68)'
+                : '1px solid rgba(255,255,255,0.6)',
+              boxShadow: isNight ? '0 0 8px rgba(56,189,248,0.45)' : undefined,
             }}
           />
         ))}
@@ -691,27 +851,27 @@ export function ShipVotingModal({
           viewBox="0 0 1440 130"
           preserveAspectRatio="none"
         >
-          <path fill="#0f3d5e" d="M0,45 Q360,15 720,45 T1440,35 L1440,130 L0,130 Z" />
-          <path fill="#164e63" d="M0,65 Q300,90 680,60 T1440,70 L1440,130 L0,130 Z" />
+          <path fill={isNight ? '#061529' : '#0f3d5e'} d="M0,45 Q360,15 720,45 T1440,35 L1440,130 L0,130 Z" />
+          <path fill={isNight ? '#0a223d' : '#164e63'} d="M0,65 Q300,90 680,60 T1440,70 L1440,130 L0,130 Z" />
           <g className="ocean-seaweed-sway">
-            <path d="M130,98 Q115,65 135,45 Q150,25 130,10" stroke="#10b981" strokeWidth="8" strokeLinecap="round" fill="none" />
-            <path d="M150,98 Q165,70 145,50 Q130,35 152,20" stroke="#34d399" strokeWidth="6" strokeLinecap="round" fill="none" />
+            <path d="M130,98 Q115,65 135,45 Q150,25 130,10" stroke={isNight ? '#059669' : '#10b981'} strokeWidth="8" strokeLinecap="round" fill="none" />
+            <path d="M150,98 Q165,70 145,50 Q130,35 152,20" stroke={isNight ? '#2dd4bf' : '#34d399'} strokeWidth="6" strokeLinecap="round" fill="none" />
           </g>
           <g className="ocean-seaweed-sway" style={{ animationDelay: '-1.8s' }}>
-            <path d="M1260,98 Q1245,65 1265,45 Q1280,25 1260,10" stroke="#10b981" strokeWidth="8" strokeLinecap="round" fill="none" />
-            <path d="M1282,98 Q1295,70 1278,52 Q1265,35 1285,22" stroke="#34d399" strokeWidth="6" strokeLinecap="round" fill="none" />
+            <path d="M1260,98 Q1245,65 1265,45 Q1280,25 1260,10" stroke={isNight ? '#059669' : '#10b981'} strokeWidth="8" strokeLinecap="round" fill="none" />
+            <path d="M1282,98 Q1295,70 1278,52 Q1265,35 1285,22" stroke={isNight ? '#2dd4bf' : '#34d399'} strokeWidth="6" strokeLinecap="round" fill="none" />
           </g>
-          <path d="M740,86 L740,56 M740,72 L727,60 M740,66 L753,54" stroke="#fb7185" strokeWidth="6" strokeLinecap="round" fill="none" />
-          <ellipse cx="430" cy="96" rx="48" ry="18" fill="#0e3a53" />
-          <ellipse cx="980" cy="94" rx="56" ry="20" fill="#0e3a53" />
+          <path d="M740,86 L740,56 M740,72 L727,60 M740,66 L753,54" stroke={isNight ? '#f472b6' : '#fb7185'} strokeWidth="6" strokeLinecap="round" fill="none" />
+          <ellipse cx="430" cy="96" rx="48" ry="18" fill={isNight ? '#071a30' : '#0e3a53'} />
+          <ellipse cx="980" cy="94" rx="56" ry="20" fill={isNight ? '#071a30' : '#0e3a53'} />
           <polygon
             points="430,76 434,84 443,85 436,91 438,99 430,95 422,99 424,91 417,85 426,84"
-            fill="#fb7185"
+            fill={isNight ? '#f472b6' : '#fb7185'}
           />
         </svg>
       </div>
 
-      {/* === MINIMAL TOP BAR (Back Button + Clean Title + Standings Trophy) === */}
+      {/* === MINIMAL TOP BAR (Back Button + Clean Title + Day/Night Indicator + Standings Trophy) === */}
       <div className="relative z-30 flex items-center justify-between px-3 sm:px-6 pt-2.5 sm:pt-4 pointer-events-none">
         <button
           type="button"
@@ -726,11 +886,61 @@ export function ShipVotingModal({
         </button>
 
         <div className="pointer-events-none flex flex-col items-center">
-          <div className="font-display text-sm sm:text-base font-black text-[#0F172A] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+          <div
+            className={`font-display text-sm sm:text-base font-black ${
+              isNight
+                ? 'text-[#F8FAFC] drop-shadow-[0_2px_6px_rgba(2,6,23,0.95)]'
+                : 'text-[#0F172A] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]'
+            }`}
+          >
             PBB Collab 3.0 Top 10 Ships
           </div>
-          <div className="text-[10px] sm:text-[11px] font-extrabold text-[#1E293B]/80 tabular-nums">
-            {summary.totalVotes.toLocaleString()} live votes · {SHIP_PAIRS.length} total ships
+          <div className="flex items-center justify-center flex-wrap gap-1.5 mt-0.5">
+            <span
+              className={`text-[10px] sm:text-[11px] font-extrabold tabular-nums ${
+                isNight ? 'text-[#CBD5E1]' : 'text-[#1E293B]/80'
+              }`}
+            >
+              {summary.totalVotes.toLocaleString()} votes ·{' '}
+              {!uid
+                ? '1 vote/day'
+                : votedToday
+                  ? `Reset in ${resetCountdown}`
+                  : '1/1 vote ready today'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                setThemeOverride((prev) =>
+                  prev === 'auto'
+                    ? autoNight
+                      ? 'day'
+                      : 'night'
+                    : prev === 'night'
+                      ? 'day'
+                      : 'night',
+                );
+              }}
+              title="Auto-switches at 6:00 PM (Night) and 6:00 AM (Day) · Tap to preview"
+              className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                isNight
+                  ? 'bg-[#1E293B]/85 border-[#6366F1]/70 text-[#FEF08A] hover:bg-[#312E81]/90'
+                  : 'bg-[#FFFBEB]/85 border-[#F59E0B]/70 text-[#92400E] hover:bg-white'
+              }`}
+            >
+              {isNight ? (
+                <>
+                  <Moon className="w-2.5 h-2.5 fill-current" />
+                  <span>Night</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-2.5 h-2.5" />
+                  <span>Day</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -830,6 +1040,7 @@ export function ShipVotingModal({
                       hullColor={item.pair.hullColor}
                       stripeColor={item.pair.stripeColor}
                       sinking={isSinking}
+                      isNight={isNight}
                       className={
                         item.rank === 1
                           ? 'w-28 sm:w-38 [@media(max-height:460px)]:w-24 h-auto'
@@ -1039,6 +1250,7 @@ export function ShipVotingModal({
                       hullColor={selectedShip.pair.hullColor}
                       stripeColor={selectedShip.pair.stripeColor}
                       sinking={selectedShip.tier === 'palubog'}
+                      isNight={isNight}
                       className="w-28 [@media(max-height:520px)]:w-24 h-auto"
                     />
                   )}
@@ -1060,7 +1272,7 @@ export function ShipVotingModal({
                   </span>
                 </div>
 
-                <div className="mt-4 w-full">
+                <div className="mt-4 w-full space-y-2">
                   {!uid ? (
                     <button
                       type="button"
@@ -1074,20 +1286,26 @@ export function ShipVotingModal({
                       Sign in with Google
                     </button>
                   ) : selectedShip.isMyVote ? (
-                    <div className="w-full py-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] text-[#065F46] font-display text-sm font-black flex items-center justify-center gap-2">
-                      <Check className="w-4 h-4 stroke-[3]" />
-                      Voted
+                    <div className="w-full py-2.5 px-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] text-[#065F46] flex flex-col items-center justify-center gap-0.5">
+                      <div className="font-display text-sm font-black flex items-center justify-center gap-1.5">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>Voted Today!</span>
+                      </div>
+                      <div className="text-[10.5px] font-extrabold text-[#047857] inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="w-3 h-3" />
+                        <span>Next vote in {resetCountdown} (12AM PHT)</span>
+                      </div>
                     </div>
-                  ) : summary.myVote ? (
-                    <button
-                      type="button"
-                      disabled={votingBusy}
-                      onClick={() => void handleCastSingleVote(selectedShip.pair.id)}
-                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#EC4899] hover:brightness-105 text-white border-2 border-[#2B1B12] shadow-[0_4px_0_#2B1B12] font-display text-sm font-black flex items-center justify-center gap-2 cursor-pointer transition-transform active:translate-y-0.5 disabled:opacity-60"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      Change Vote
-                    </button>
+                  ) : votedToday ? (
+                    <div className="w-full py-2.5 px-3 rounded-2xl bg-[#F3E5CA] border-2 border-[#C7B089] text-[#5A3F2D] flex flex-col items-center justify-center gap-0.5">
+                      <div className="font-display text-xs sm:text-sm font-black">
+                        1 Vote / Day Used
+                      </div>
+                      <div className="text-[10.5px] font-extrabold text-[#7C5A43] inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="w-3 h-3" />
+                        <span>Resets in {resetCountdown} (12AM PHT)</span>
+                      </div>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -1096,8 +1314,14 @@ export function ShipVotingModal({
                       className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#EC4899] to-[#F97316] hover:brightness-105 text-white border-2 border-[#2B1B12] shadow-[0_4px_0_#2B1B12] font-display text-sm font-black flex items-center justify-center gap-2 cursor-pointer transition-transform active:translate-y-0.5 disabled:opacity-60"
                     >
                       <Heart className="w-4 h-4 fill-current" />
-                      Vote
+                      <span>{votingBusy ? 'Voting...' : 'Vote Today (1/1)'}</span>
                     </button>
+                  )}
+
+                  {voteFeedback && (
+                    <p className="text-[11px] font-extrabold text-[#B91C1C] leading-snug">
+                      {voteFeedback}
+                    </p>
                   )}
                 </div>
               </div>

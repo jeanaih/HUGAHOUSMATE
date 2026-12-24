@@ -383,31 +383,14 @@ export class LocalTagRunner {
       });
     });
 
-    // Assign at most 3 random Heroes (Rescuers) in Rescue mode; 0 in No-Save mode
+    // In Rescue mode, ALL non-chaser housemates are Heroes (Rescuers); 0 in No-Save mode
     if (this.tagMode === 'rescue') {
       const runnerPlayers = this.players.filter((p) => p.role === 'tag_runner');
+      runnerPlayers.forEach((r) => {
+        r.isRescuer = true;
+      });
       if (opts.playerRole === 'tag_runner') {
-        // Player chose Hero: player is guaranteed rescuer + up to 2 random AI allies
-        localPlayer.isRescuer = true;
         localPlayer.bubble = { text: 'Ako ang Hero! 🛡️', ttl: 2.4, maxTtl: 2.4, tone: 'boost' };
-        const aiRunners = runnerPlayers.filter((p) => p.uid !== LOCAL_TAG_UID);
-        for (let i = aiRunners.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [aiRunners[i], aiRunners[j]] = [aiRunners[j], aiRunners[i]];
-        }
-        aiRunners.slice(0, 2).forEach((r) => {
-          r.isRescuer = true;
-        });
-      } else {
-        // Player is Taya: 3 random AI runners become Heroes
-        const pool = [...runnerPlayers];
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        pool.slice(0, 3).forEach((r) => {
-          r.isRescuer = true;
-        });
       }
     }
 
@@ -419,8 +402,8 @@ export class LocalTagRunner {
           ? `No-Save Tag! Freeze all ${total - chasersWanted} housemates — walang save!`
           : `No-Save Tag! Dodge ${chasersWanted} Taya — once frozen, no saves!`
         : opts.playerRole === 'tag_chaser'
-          ? `Freeze Tag! Only 3 Heroes can rescue (3 cracks to free)!`
-          : `Hero! Tap 3× to crack frozen allies (0.0s CD)!`;
+          ? `Freeze Tag! All housemates are Heroes and can crack frozen allies (3 clicks)!`
+          : `All Housemates are Heroes! Tap 3× to crack frozen allies (0.0s CD)!`;
     this.announcementTimer = 4.2;
 
     this.emitSnapshot();

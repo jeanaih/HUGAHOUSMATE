@@ -1,12 +1,15 @@
 import {
+  Anchor,
   Check,
   Copy,
   Crown,
+  Flag,
   Flame,
   Gamepad2,
   Globe,
   Hash,
   Heart,
+  Infinity as InfinityIcon,
   Lock,
   Pizza,
   Play,
@@ -82,6 +85,7 @@ interface MultiplayerHubModalProps {
     tagTargetPlayers?: number;
     tagChaserCount?: number;
     tagMode?: 'rescue' | 'no_save';
+    bangkaSubMode?: 'race' | 'infinite';
     characterId: string;
     transport: 'local' | 'online';
   }) => void;
@@ -95,6 +99,7 @@ interface MultiplayerHubModalProps {
     tagTargetPlayers?: number;
     tagChaserCount?: number;
     tagMode?: 'rescue' | 'no_save';
+    bangkaSubMode?: 'race' | 'infinite';
   }) => void;
   onToggleReady: () => void;
   onStartMatch: () => void;
@@ -136,14 +141,14 @@ const MODE_LABELS: Record<
   tag: {
     title: 'Tag / Habulan',
     shortTag: 'Freeze Tag · Rescue / No-Save',
-    desc: 'Up to 3 Heroes crack frozen allies (3 clicks) or No-Save Mode!',
+    desc: 'All Housemates are Heroes who crack frozen allies (3 clicks) or No-Save Mode!',
     badge: 'bg-[#DBEAFE] text-[#1E40AF] border-[#3B82F6]',
     accent: '#2563EB',
     icon: Flame,
     preview: previewTag,
   },
   pasa_picha: {
-    title: "Domino's Pasa-Picha",
+    title: 'Housemates Pasa-Picha',
     shortTag: '2×3 Pizza Patintero',
     desc: '1v1–3v3 · Switchable Defenders (L1/CTR/L2) vs Runners',
     badge: 'bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]',
@@ -152,7 +157,7 @@ const MODE_LABELS: Record<
     preview: previewPizza,
   },
   dowee_donut: {
-    title: 'Dowee Donut Dama',
+    title: 'Housemates Donut Dama',
     shortTag: '8×8 Choco Dama',
     desc: '1v1–3v3 · Choco vs Strawberry Dama · 2-POV flip + team turns',
     badge: 'bg-[#FCE7F3] text-[#9D174D] border-[#EC4899]',
@@ -167,6 +172,15 @@ const MODE_LABELS: Record<
     badge: 'bg-[#FEF3C7] text-[#92400E] border-[#B45309]',
     accent: '#B45309',
     icon: FlexedArmIcon as unknown as typeof Heart,
+    preview: previewHug,
+  },
+  bangka_race: {
+    title: 'Trip to Palawan',
+    shortTag: '2P Co-op · Left/Right Oars',
+    desc: '2-Player Teamwork! P1 rows Left, P2 rows Right · 3 Lives · Race & Infinite',
+    badge: 'bg-[#E0F2FE] text-[#075985] border-[#0284C7]',
+    accent: '#0284C7',
+    icon: Anchor,
     preview: previewHug,
   },
 };
@@ -218,6 +232,7 @@ export function MultiplayerHubModal({
   const [tagTargetPlayers, setTagTargetPlayers] = useState<number>(18);
   const [tagChaserCount, setTagChaserCount] = useState<number>(2);
   const [tagMode, setTagMode] = useState<'rescue' | 'no_save'>('rescue');
+  const [bangkaSubMode, setBangkaSubMode] = useState<'race' | 'infinite'>('race');
   const [preferredChar, setPreferredChar] = useState<string>(
     cloudProfile?.favoriteCharacter || favoriteCharacter || 'ronnie',
   );
@@ -353,6 +368,7 @@ export function MultiplayerHubModal({
             const isMiniGame =
               roomSnapshot.mode === 'pasa_picha' || roomSnapshot.mode === 'dowee_donut';
             const isArmWrestling = roomSnapshot.mode === 'arm_wrestling';
+            const isBangkaRace = roomSnapshot.mode === 'bangka_race';
             const assignments = roomSnapshot.teamAssignments ?? {};
             const teamAPlayers = isMiniGame
               ? roomSnapshot.players.filter((p, idx) => (assignments[p.uid] ?? (idx % 2 === 0 ? 'a' : 'b')) === 'a')
@@ -840,6 +856,195 @@ export function MultiplayerHubModal({
                       </div>
                     );
                   })()
+                ) : isBangkaRace ? (
+                  /* 2-PLAYER CO-OP BANGKA SEA RACE LOBBY (LEFT OAR + RIGHT OAR TEAMWORK) */
+                  (() => {
+                    const leftP =
+                      roomSnapshot.players.find((p) => p.uid === roomSnapshot.hostUid) ??
+                      roomSnapshot.players[0];
+                    const rightP =
+                      roomSnapshot.players.find((p) => p.uid !== leftP?.uid) ?? null;
+                    const roomSubMode = roomSnapshot.bangkaSubMode === 'infinite' ? 'infinite' : 'race';
+                    const aiPartnerChar = leftP?.characterId === 'jeo' ? 'gehlee' : 'jeo';
+
+                    return (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-stretch">
+                          {/* Seat 1 (Host / Left Oar) */}
+                          <div className="rounded-2xl bg-[#FFFDF8] border-[2.5px] border-[#0284C7] p-3 flex items-center gap-3 shadow-[0_3px_0_rgba(43,27,18,0.16)]">
+                            <div className="relative shrink-0">
+                              <CastAvatar
+                                characterId={leftP?.characterId ?? 'jeo'}
+                                equippedSkins={leftP?.equippedSkins ?? equippedSkins}
+                                customAvatar={leftP?.customAvatar}
+                                customCharacters={customCharacters}
+                                className="w-14 h-14"
+                              />
+                              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FACC15] border border-[#2B1B12] flex items-center justify-center">
+                                <Crown className="w-3 h-3 text-[#2B1B12]" />
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0284C7]">
+                                Left Seat · Left Oar (Q / ←)
+                              </div>
+                              <div className="font-display text-base font-bold text-[#2B1B12] truncate">
+                                {leftP?.displayName ?? 'Host'}
+                              </div>
+                              <div className="text-xs font-bold text-[#6E513E]">
+                                {playableCast.find((c) => c.id === leftP?.characterId)?.name ??
+                                  leftP?.characterId ??
+                                  'Housemate'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-center">
+                            <div className="px-2.5 h-11 rounded-2xl bg-[#2B1B12] text-[#FDE047] border-2 border-[#FFF9EE] shadow-[0_3px_0_rgba(0,0,0,0.3)] flex items-center justify-center font-display text-sm font-bold">
+                              CO-OP
+                            </div>
+                          </div>
+
+                          {/* Seat 2 (Partner / Right Oar) */}
+                          <div className="rounded-2xl bg-[#FFFDF8] border-[2.5px] border-[#D92654] p-3 flex items-center gap-3 shadow-[0_3px_0_rgba(43,27,18,0.16)]">
+                            <CastAvatar
+                              characterId={rightP ? rightP.characterId : aiPartnerChar}
+                              equippedSkins={rightP?.equippedSkins}
+                              customAvatar={rightP?.customAvatar}
+                              customCharacters={customCharacters}
+                              className="w-14 h-14 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#D92654]">
+                                {rightP ? 'Right Seat · Right Oar (E / →)' : 'Open Partner Slot (Right Oar)'}
+                              </div>
+                              <div className="font-display text-base font-bold text-[#2B1B12] truncate">
+                                {rightP ? rightP.displayName : 'Waiting for Partner (1/2)...'}
+                              </div>
+                              <div className="text-xs font-bold text-[#6E513E]">
+                                {rightP
+                                  ? `${playableCast.find((c) => c.id === rightP.characterId)?.name ?? rightP.characterId}${rightP.ready ? ' · Ready' : ''}`
+                                  : `Invite a friend or start with ${aiPartnerChar === 'jeo' ? 'Jeo' : 'Gehlee'} AI`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3">
+                          <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-3">
+                            <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#6E513E] mb-2">
+                              <span>Pick Your Housemate</span>
+                              <span className="text-[#0284C7]">
+                                {playableCast.find((c) => c.id === localMember?.characterId)?.name ??
+                                  localMember?.characterId}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-6 sm:grid-cols-9 gap-2 place-items-center py-1 max-h-44 overflow-y-auto pr-1">
+                              {playableCast.map((c) => {
+                                const mine = localMember?.characterId === c.id;
+                                const locked = !c.customConfig && takenByOthers.has(c.id) && !allCastFull;
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    disabled={locked}
+                                    onClick={() => onSelectCharacter(c.id)}
+                                    title={c.name}
+                                    className={`relative w-10 h-10 sm:w-11 sm:h-11 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform bg-transparent p-0 focus:outline-none ${mine
+                                      ? 'scale-110 ring-[3px] ring-[#0284C7] ring-offset-2 ring-offset-[#FFFDF8] cursor-default'
+                                      : locked
+                                        ? 'opacity-40 grayscale cursor-not-allowed'
+                                        : 'hover:scale-105 cursor-pointer'
+                                      }`}
+                                  >
+                                    <CastAvatar
+                                      characterId={c.id}
+                                      equippedSkins={equippedSkins}
+                                      customAvatar={c.customConfig}
+                                      customCharacters={customCharacters}
+                                      className="w-full h-full"
+                                    />
+                                    {locked && (
+                                      <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#2B1B12] text-white flex items-center justify-center">
+                                        <Lock className="w-2.5 h-2.5" />
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl bg-[#F6E8CC] border-2 border-[#DEC498] p-3 flex flex-col justify-between gap-2.5">
+                            <div className="space-y-2">
+                              <p className="text-xs font-extrabold uppercase tracking-wider text-[#6E513E]">
+                                Course Mode
+                              </p>
+                              <div className="grid grid-cols-2 gap-2">
+                                {(
+                                  [
+                                    { id: 'race', label: 'Finish Line', icon: Flag },
+                                    { id: 'infinite', label: 'Infinite Sea', icon: InfinityIcon },
+                                  ] as const
+                                ).map((opt) => {
+                                  const ModeIcon = opt.icon;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      disabled={!isHost}
+                                      onClick={() => onUpdateRoomConfig({ bangkaSubMode: opt.id })}
+                                      className={`py-1.5 px-2 rounded-xl border-2 font-display text-xs font-bold flex items-center justify-center gap-1 ${roomSubMode === opt.id
+                                        ? 'bg-[#0284C7] text-white border-[#2B1B12]'
+                                        : 'bg-[#FFF9EE] text-[#2B1B12] border-[#D7BD8E]'
+                                        } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
+                                    >
+                                      <ModeIcon className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{opt.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <p className="text-[11px] font-bold text-[#5A3F2D] leading-snug">
+                                Teamwork! Host rows <strong>LEFT OAR only</strong>, Partner rows <strong>RIGHT OAR only</strong>. Sync strokes together &amp; protect your <strong>3 Hearts</strong>!
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {isHost ? (
+                                <button
+                                  type="button"
+                                  onClick={onStartMatch}
+                                  className="w-full py-2.5 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-display text-base sm:text-lg font-bold border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                  <Play className="w-4 h-4 fill-white" />
+                                  <span>{rightP ? 'Start 2P Trip to Palawan' : 'Start with AI Partner'}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={onToggleReady}
+                                  className={`w-full py-2.5 rounded-2xl font-display text-base font-bold border-[2.5px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] cursor-pointer ${localMember?.ready
+                                    ? 'bg-[#059669] text-white'
+                                    : 'bg-[#FEF3C7] text-[#2B1B12]'
+                                    }`}
+                                >
+                                  {localMember?.ready ? 'Ready! Waiting for Host...' : 'Mark Ready'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={onLeaveRoom}
+                                className="w-full py-1.5 rounded-xl bg-[#FFF9EE] hover:bg-[#FEE2E2] text-[#7F1D1D] font-extrabold text-xs border-2 border-[#DEC498] cursor-pointer"
+                              >
+                                Leave Room
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
                   /* STANDARD HOUSE LOBBY (Hug a Housemate & Tag — Mode Locked) */
                   <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
@@ -1000,7 +1205,7 @@ export function MultiplayerHubModal({
                               <div className="grid grid-cols-2 gap-1.5">
                                 {(
                                   [
-                                    { id: 'rescue', label: 'Rescue (3 Heroes)' },
+                                    { id: 'rescue', label: 'Rescue (All Heroes)' },
                                     { id: 'no_save', label: 'No-Save Mode' },
                                   ] as const
                                 ).map((opt) => {
@@ -1318,6 +1523,7 @@ export function MultiplayerHubModal({
                         'pasa_picha',
                         'dowee_donut',
                         'arm_wrestling',
+                        'bangka_race',
                       ] as MultiplayerMode[]
                     ).map((m) => {
                       const info = MODE_LABELS[m];
@@ -1335,6 +1541,9 @@ export function MultiplayerHubModal({
                               if (!ARM_ROSTER.some((w) => w.id === preferredChar)) {
                                 setPreferredChar('jeo');
                               }
+                            } else if (m === 'bangka_race') {
+                              setDurationSec(180);
+                              setMaxPlayers(2);
                             } else if (m === 'pasa_picha') {
                               setDurationSec(180);
                               setMaxPlayers(6);
@@ -1409,6 +1618,30 @@ export function MultiplayerHubModal({
                           />
                         </div>
                       </div>
+                    ) : mode === 'bangka_race' ? (
+                      <div className="relative w-full h-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#2B1B12] bg-gradient-to-r from-[#075985] via-[#0284C7] to-[#0D9488] flex items-center justify-between px-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <CastAvatar
+                            characterId={preferredChar}
+                            equippedSkins={equippedSkins}
+                            customCharacters={customCharacters}
+                            className="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-[0_3px_0_rgba(0,0,0,0.45)] shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <h3 className="font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_0_#2B1B12] leading-tight truncate">
+                              Trip to Palawan Co-op
+                            </h3>
+                            <p className="text-[10.5px] font-bold text-[#FEF08A] mt-0.5 truncate">
+                              2 Players · P1 Left Oar + P2 Right Oar · 3 Hearts
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-2.5 py-1 rounded-xl bg-[#2B1B12] text-[#FDE047] font-display text-xs sm:text-sm font-bold border border-[#FDE68A]/50">
+                            2P CO-OP
+                          </span>
+                        </div>
+                      </div>
                     ) : (
                       <div className="relative w-full h-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-[#2B1B12] bg-[#2B1B12]">
                         <img
@@ -1465,7 +1698,7 @@ export function MultiplayerHubModal({
                       <div>
                         <div className="flex justify-between text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E] mb-1">
                           <span>
-                            {mode === 'arm_wrestling'
+                            {mode === 'arm_wrestling' || mode === 'bangka_race'
                               ? 'Match Format'
                               : mode === 'pasa_picha' || mode === 'dowee_donut'
                                 ? 'Team Cap'
@@ -1474,14 +1707,20 @@ export function MultiplayerHubModal({
                           <span className="text-[#D92654] tabular-nums">
                             {mode === 'arm_wrestling'
                               ? '1v1 (2)'
-                              : mode === 'pasa_picha' || mode === 'dowee_donut'
-                                ? '3v3 (6)'
-                                : maxPlayers}
+                              : mode === 'bangka_race'
+                                ? '2P Co-op (2)'
+                                : mode === 'pasa_picha' || mode === 'dowee_donut'
+                                  ? '3v3 (6)'
+                                  : maxPlayers}
                           </span>
                         </div>
                         {mode === 'arm_wrestling' ? (
                           <div className="h-[38px] px-3 rounded-xl bg-[#FEF3C7] border-2 border-[#B45309] text-[#92400E] font-display text-xs font-bold flex items-center justify-center">
                             1v1 (2 Players Max)
+                          </div>
+                        ) : mode === 'bangka_race' ? (
+                          <div className="h-[38px] px-3 rounded-xl bg-[#E0F2FE] border-2 border-[#0284C7] text-[#075985] font-display text-xs font-bold flex items-center justify-center">
+                            2 Players Co-op
                           </div>
                         ) : mode === 'pasa_picha' || mode === 'dowee_donut' ? (
                           <div className="h-[38px] px-3 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] text-[#92400E] font-display text-xs font-bold flex items-center justify-center">
@@ -1502,8 +1741,39 @@ export function MultiplayerHubModal({
                       </div>
                     </div>
 
+                    {/* Bangka Course Mode Selector */}
+                    {mode === 'bangka_race' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E]">
+                          Course
+                        </span>
+                        {(
+                          [
+                            { id: 'race', label: 'Finish Line Race', icon: Flag },
+                            { id: 'infinite', label: 'Infinite Sea', icon: InfinityIcon },
+                          ] as const
+                        ).map((opt) => {
+                          const ModeIcon = opt.icon;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setBangkaSubMode(opt.id)}
+                              className={`px-3 py-1 rounded-xl border-2 font-display text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${bangkaSubMode === opt.id
+                                ? 'bg-[#0284C7] text-white border-[#2B1B12]'
+                                : 'bg-[#FFFDF8] text-[#2B1B12] border-[#D7BD8E]'
+                                }`}
+                            >
+                              <ModeIcon className="w-3.5 h-3.5" />
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Timer + Tag Rules Controls */}
-                    {mode !== 'tambay' && mode !== 'arm_wrestling' && (
+                    {mode !== 'tambay' && mode !== 'arm_wrestling' && mode !== 'bangka_race' && (
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#6E513E]">
@@ -1534,7 +1804,7 @@ export function MultiplayerHubModal({
                             <div className="flex items-center gap-1.5 ml-auto">
                               {(
                                 [
-                                  { id: 'rescue', label: 'Rescue (3 Heroes)' },
+                                  { id: 'rescue', label: 'Rescue (All Heroes)' },
                                   { id: 'no_save', label: 'No-Save' },
                                 ] as const
                               ).map((opt) => (
@@ -1692,7 +1962,7 @@ export function MultiplayerHubModal({
                           isPrivate,
                           durationSec,
                           maxPlayers:
-                            mode === 'arm_wrestling'
+                            mode === 'arm_wrestling' || mode === 'bangka_race'
                               ? 2
                               : mode === 'pasa_picha' || mode === 'dowee_donut'
                                 ? 6
@@ -1700,6 +1970,7 @@ export function MultiplayerHubModal({
                           tagTargetPlayers: mode === 'tag' ? tagTargetPlayers : undefined,
                           tagChaserCount: mode === 'tag' ? tagChaserCount : undefined,
                           tagMode: mode === 'tag' ? tagMode : undefined,
+                          bangkaSubMode: mode === 'bangka_race' ? bangkaSubMode : undefined,
                           characterId:
                             mode === 'arm_wrestling' && !ARM_ROSTER.some((w) => w.id === preferredChar)
                               ? 'jeo'

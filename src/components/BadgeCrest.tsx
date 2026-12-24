@@ -195,6 +195,44 @@ export function BadgeCrest({
           fill={emblem}
         />
       )}
+
+      {/* Daily Hero: Calendar Check emblem */}
+      {trackId === 'daily-hero' && (
+        <>
+          <rect
+            x="17.5"
+            y="14.5"
+            width="13"
+            height="11.5"
+            rx="2.2"
+            fill={emblem}
+          />
+          <path
+            d="M20.2 20.6L22.6 23L27.6 17.8"
+            stroke={inner}
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+
+      {/* Ako Ang Bagyo (Summon Shea 100x): Storm Cloud + Lightning */}
+      {trackId === 'summon-shea-bagyo' && (
+        <>
+          <path
+            d="M18.2 20.8C16.8 20.8 15.8 19.7 15.8 18.4C15.8 17.2 16.7 16.2 17.9 16C18.5 14.3 20.1 13.2 21.9 13.2C23.4 13.2 24.8 14 25.5 15.2C25.8 15.1 26.2 15 26.6 15C28.4 15 29.9 16.4 30 18.1C31 18.4 31.7 19.2 31.7 20.2C31.7 21.4 30.7 22.3 29.5 22.3H18.2Z"
+            fill={emblem}
+          />
+          <path
+            d="M24.8 18.8L20.6 24.1H23.7L22.6 28.4L27.4 22.7H24.3L24.8 18.8Z"
+            fill={unlocked ? '#38BDF8' : '#78716C'}
+            stroke={unlocked ? '#0C4A6E' : '#57534E'}
+            strokeWidth="0.9"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
     </svg>
   );
 }

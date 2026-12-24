@@ -1,9 +1,15 @@
 import './index.css';
 import { Analytics } from '@vercel/analytics/react';
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+
+const QaAdminPanel = lazy(() => import('./components/QaAdminPanel.tsx'));
+const isQaAdminRoute =
+  typeof window !== 'undefined' &&
+  (window.location.pathname === '/qa-admin' || window.location.pathname === '/qa-admin/');
 
 function showBootError(message: string): void {
   const rootEl = document.getElementById('root');
@@ -96,8 +102,22 @@ if (rootEl) {
   try {
     createRoot(rootEl).render(
       <ErrorBoundary>
-        <App />
-        <Analytics />
+        {isQaAdminRoute ? (
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 bg-slate-50 flex items-center justify-center text-sm text-slate-600 font-sans">
+                Loading QA console…
+              </div>
+            }
+          >
+            <QaAdminPanel />
+          </Suspense>
+        ) : (
+          <>
+            <App />
+            <Analytics />
+          </>
+        )}
       </ErrorBoundary>,
     );
   } catch (err) {

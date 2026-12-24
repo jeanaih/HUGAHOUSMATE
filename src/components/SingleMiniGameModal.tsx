@@ -86,9 +86,9 @@ export function SingleMiniGameModal({
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498] hover:bg-[#F6E8CC]'
                 }`}
               >
-                <div className="font-display text-base font-bold">Domino&apos;s Pasa-Picha</div>
+                <div className="font-display text-base font-bold">Housemates Pasa-Picha</div>
                 <div className={`text-[11px] font-bold mt-0.5 ${mode === 'pasa_picha' ? 'text-[#FEE2E2]' : 'text-[#6E513E]'}`}>
-                  Indoor 2x3 Domino Patintero · Switchable Defenders or Pizza Runner
+                  Indoor 2×3 Pizza Patintero · Switchable Defenders or Pizza Runner
                 </div>
               </button>
 
@@ -101,7 +101,7 @@ export function SingleMiniGameModal({
                     : 'bg-[#FFFDF8] text-[#2B1B12] border-[#DEC498] hover:bg-[#F6E8CC]'
                 }`}
               >
-                <div className="font-display text-base font-bold">Dowee Donut Dama</div>
+                <div className="font-display text-base font-bold">Housemates Donut Dama</div>
                 <div className={`text-[11px] font-bold mt-0.5 ${mode === 'dowee_donut' ? 'text-[#FCE7F3]' : 'text-[#6E513E]'}`}>
                   Indoor 8x8 Filipino Dama · Choco vs Strawberry Donuts
                 </div>
@@ -200,7 +200,7 @@ export function SingleMiniGameModal({
           >
             <Play className="w-5 h-5 fill-white" />
             <span>
-              Play {mode === 'pasa_picha' ? "Pasa-Picha" : 'Dowee Donut'} vs AI
+              Play {mode === 'pasa_picha' ? 'Pasa-Picha' : 'Donut Dama'} vs AI
             </span>
           </button>
         </div>

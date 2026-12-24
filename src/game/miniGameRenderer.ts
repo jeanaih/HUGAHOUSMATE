@@ -723,7 +723,7 @@ export function renderPasaPichaArena(
   ctx.fillText("ACTIVITY AREA · PASA-PICHA", PP_WORLD_W / 2, 30);
   ctx.font = '800 10.5px sans-serif';
   ctx.fillStyle = '#6B462C';
-  ctx.fillText('2x3 DOMINO GRID COURT', PP_WORLD_W / 2, 46);
+  ctx.fillText('THE HOUSEMATES · 2×3 PIZZA COURT', PP_WORLD_W / 2, 46);
   ctx.restore();
 
   // Confetti fluttering inside studio above finish line
@@ -814,25 +814,25 @@ export function renderPasaPichaArena(
   ctx.fillStyle = '#B47E48';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.2;
-  ctx.fillRect(PP_CENTER_X - 88, PP_COURT.y - 54, 8, 52);
-  ctx.strokeRect(PP_CENTER_X - 88, PP_COURT.y - 54, 8, 52);
-  ctx.fillRect(PP_CENTER_X + 80, PP_COURT.y - 54, 8, 52);
-  ctx.strokeRect(PP_CENTER_X + 80, PP_COURT.y - 54, 8, 52);
+  ctx.fillRect(PP_CENTER_X - 98, PP_COURT.y - 54, 8, 52);
+  ctx.strokeRect(PP_CENTER_X - 98, PP_COURT.y - 54, 8, 52);
+  ctx.fillRect(PP_CENTER_X + 90, PP_COURT.y - 54, 8, 52);
+  ctx.strokeRect(PP_CENTER_X + 90, PP_COURT.y - 54, 8, 52);
 
-  roundRect(ctx, PP_CENTER_X - 84, PP_COURT.y - 60, 168, 34, 5);
+  roundRect(ctx, PP_CENTER_X - 94, PP_COURT.y - 60, 188, 34, 5);
   ctx.fillStyle = '#FFFDF5';
   ctx.fill();
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#D91E36' : '#FFFFFF';
-    ctx.fillRect(PP_CENTER_X - 82 + i * 11.7, PP_COURT.y - 34, 11.7, 6);
+    ctx.fillRect(PP_CENTER_X - 92 + i * 11.5, PP_COURT.y - 34, 11.5, 6);
   }
   ctx.fillStyle = INK;
-  ctx.font = '900 10.5px sans-serif';
+  ctx.font = '900 9.5px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('DELIVERY ZONE / FINISH LINE', PP_CENTER_X, PP_COURT.y - 43);
+  ctx.fillText('DELIVERY ZONE / FINISH LINE', PP_CENTER_X, PP_COURT.y - 43, 172);
 
   // Wall-mounted Live Scoreboard
   drawScoreboard(
@@ -1056,7 +1056,7 @@ export function renderDoweeDonutArena(
   ctx.fillText('ACTIVITY AREA · CHOCO VS STRAWBERRY', DONUT_WORLD_W / 2, 28);
   ctx.font = '800 10.5px sans-serif';
   ctx.fillStyle = '#6B462C';
-  ctx.fillText('DOWEE DONUT SPECIAL TASK · DAMA', DONUT_WORLD_W / 2, 44);
+  ctx.fillText('THE HOUSEMATES · DONUT DAMA TASK', DONUT_WORLD_W / 2, 44);
   ctx.restore();
 
   // Indoor Donut Balloon Arch (top-left of board)

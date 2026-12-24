@@ -20,6 +20,7 @@ interface GameHudProps {
   muted: boolean;
   equippedSkins?: Record<string, string>;
   gamepadConnected?: boolean;
+  hideSummonSheaButton?: boolean;
   onToggleMute: () => void;
   onPause: () => void;
   onSummonShea?: () => void;
@@ -30,6 +31,7 @@ export function GameHud({
   muted,
   equippedSkins,
   gamepadConnected,
+  hideSummonSheaButton = false,
   onToggleMute,
   onPause,
   onSummonShea,
@@ -271,8 +273,8 @@ export function GameHud({
         </div>
       )}
 
-      {/* Summon Shea Click-to-Trigger Button (PC [1 / E] + Mobile/Tablet Tap) */}
-      {hud.phase === 'PLAYING' && hud.role !== 'jeo' && (hud.summonSheaCharges ?? 0) > 0 && onSummonShea && (
+      {/* Summon Shea Click-to-Trigger Button (PC [1 / E]; mobile moves icon-only above Hug button) */}
+      {!hideSummonSheaButton && hud.phase === 'PLAYING' && hud.role !== 'jeo' && (hud.summonSheaCharges ?? 0) > 0 && onSummonShea && (
         <div className="pointer-events-auto fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1.25rem,env(safe-area-inset-left))] top-[4.4rem] sm:top-[4.8rem] z-20">
           <button
             type="button"

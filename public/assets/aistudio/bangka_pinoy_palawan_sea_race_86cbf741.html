@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bangka Pinoy: Palawan Sea Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1e293b;
+    --cream: #fffdf5;
+    --gold: #facc15;
+    --amber: #f59e0b;
+    --blue: #2563eb;
+    --sky: #38bdf8;
+    --red: #ef4444;
+    --green: #22c55e;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0284c7;
+    font-family: 'Fredoka', 'Inter', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+  }
+
+  #game-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hud-pill {
+    background: rgba(255, 253, 245, 0.94);
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 rgba(30, 41, 59, 0.32);
+    color: var(--ink);
+  }
+
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 14px;
+    z-index: 10;
+  }
+
+  .hud-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .score-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 118px;
+  }
+
+  .score-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+  }
+
+  .star-badge {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    filter: drop-shadow(0 2px 0 rgba(0,0,0,0.2));
+  }
+
+  .score-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #0284c7;
+    line-height: 1;
+  }
+
+  .score-val {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.05;
+    color: #1e293b;
+  }
+
+  .coin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    width: fit-content;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    max-width: 360px;
+    min-width: 130px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin: 0 auto;
+  }
+
+  .progress-track {
+    position: relative;
+    width: 100%;
+    height: 18px;
+    background: #e2e8f0;
+    border: 3px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 rgba(30,41,59,0.3);
+    overflow: visible;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #facc15, #f59e0b);
+    border-radius: 999px;
+    transition: width 0.08s linear;
+  }
+
+  .progress-boat {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    transform: translate(-50%, -62%);
+    font-size: 21px;
+    filter: drop-shadow(0 2px 0 rgba(0,0,0,0.28));
+    transition: left 0.08s linear;
+  }
+
+  .progress-flag {
+    position: absolute;
+    right: -8px;
+    top: 50%;
+    transform: translateY(-60%);
+    font-size: 20px;
+    filter: drop-shadow(0 2px 0 rgba(0,0,0,0.25));
+  }
+
+  .timer-pill {
+    padding: 3px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 253, 245, 0.96);
+  }
+
+  .top-right-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    border: 3px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 0 3px 0 rgba(30,41,59,0.35);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    color: var(--ink);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+
+  .icon-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(30,41,59,0.35);
+  }
+
+  /* Bottom HUD & Touch Controls */
+  .hud-bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .boost-panel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    min-width: 162px;
+    max-width: 235px;
+  }
+
+  .bolt-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    border: 2.5px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+
+  .boost-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .boost-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink);
+  }
+
+  .boost-bar {
+    width: 100%;
+    height: 13px;
+    background: #1e293b;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .boost-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #facc15, #f97316);
+    border-radius: 999px;
+    transition: width 0.08s linear;
+  }
+
+  .boost-ready .bolt-icon {
+    animation: pulseBolt 0.65s infinite alternate;
+    background: linear-gradient(135deg, #fef08a, #ef4444);
+  }
+
+  @keyframes pulseBolt {
+    from { transform: scale(1); }
+    to { transform: scale(1.12); }
+  }
+
+  .oar-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .oar-btn {
+    width: 74px;
+    height: 74px;
+    border-radius: 22px;
+    border: 3.5px solid var(--ink);
+    background: linear-gradient(180deg, #fef9c3, #facc15);
+    box-shadow: 0 5px 0 var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-family: inherit;
+    color: var(--ink);
+    transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.08s ease;
+    touch-action: manipulation;
+  }
+
+  .oar-btn.active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ink);
+    background: linear-gradient(180deg, #fde047, #f59e0b);
+  }
+
+  .oar-btn .key-cap {
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--ink);
+    color: #fff;
+    padding: 1px 7px;
+    border-radius: 7px;
+    line-height: 1.25;
+  }
+
+  .oar-btn .oar-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .oar-btn .oar-hint {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.78;
+    line-height: 1;
+  }
+
+  .boost-btn {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 3.5px solid var(--ink);
+    background: linear-gradient(180deg, #e2e8f0, #cbd5e1);
+    box-shadow: 0 5px 0 var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-weight: 700;
+    color: #475569;
+    transition: transform 0.06s ease, box-shadow 0.06s ease;
+    touch-action: manipulation;
+  }
+
+  .boost-btn.ready {
+    background: linear-gradient(180deg, #fef08a, #f97316);
+    color: var(--ink);
+    animation: boostGlow 0.7s infinite alternate;
+  }
+
+  @keyframes boostGlow {
+    from { box-shadow: 0 5px 0 var(--ink), 0 0 0 0 rgba(249,115,22,0.55); }
+    to { box-shadow: 0 5px 0 var(--ink), 0 0 18px 4px rgba(249,115,22,0.75); }
+  }
+
+  .boost-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+
+  .boost-btn .big-txt {
+    font-size: 15px;
+    line-height: 1.05;
+  }
+
+  .boost-btn .sub-txt {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(12, 74, 110, 0.48);
+    backdrop-filter: blur(4px);
+    z-index: 30;
+    padding: 16px;
+  }
+
+  .overlay.hidden {
+    display: none;
+  }
+
+  .card {
+    background: var(--cream);
+    border: 4px solid var(--ink);
+    border-radius: 28px;
+    box-shadow: 0 10px 0 rgba(30, 41, 59, 0.4);
+    max-width: 460px;
+    width: 100%;
+    padding: 24px 22px;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .card h1 {
+    margin: 0;
+    font-size: clamp(26px, 5vw, 34px);
+    line-height: 1.05;
+    color: #0284c7;
+    text-shadow: 0 2px 0 #fde047;
+  }
+
+  .subtitle {
+    margin: 6px 0 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .ctrl-card {
+    background: #fef9c3;
+    border: 3px solid var(--ink);
+    border-radius: 16px;
+    padding: 10px 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .ctrl-card .kbd {
+    display: inline-block;
+    background: var(--ink);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .ctrl-note {
+    background: #e0f2fe;
+    border: 2.5px solid #0284c7;
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0c4a6e;
+    margin-bottom: 18px;
+  }
+
+  .play-btn {
+    width: 100%;
+    padding: 14px 20px;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    background: linear-gradient(180deg, #fde047, #f59e0b);
+    border: 3.5px solid var(--ink);
+    border-radius: 18px;
+    box-shadow: 0 5px 0 var(--ink);
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+
+  .play-btn:hover { filter: brightness(1.04); }
+  .play-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 var(--ink);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 14px 0 18px;
+  }
+
+  .stat-tile {
+    background: #f1f5f9;
+    border: 2.5px solid var(--ink);
+    border-radius: 14px;
+    padding: 10px;
+  }
+
+  .stat-tile .lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+
+  .stat-tile .val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .best-banner {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    border: 2px solid #16a34a;
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  @media (max-width: 600px) {
+    #hud { padding: 8px 10px; }
+    .score-box { min-width: 96px; }
+    .score-val { font-size: 16px; }
+    .progress-wrap { max-width: 155px; min-width: 102px; }
+    .oar-btn { width: 62px; height: 62px; border-radius: 18px; }
+    .boost-btn { width: 64px; height: 64px; }
+    .boost-panel { min-width: 126px; padding: 5px 8px; }
+    .icon-btn { width: 36px; height: 36px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="score-box">
+        <div class="hud-pill score-main">
+          <div class="star-badge">⭐</div>
+          <div>
+            <div class="score-label">SCORE</div>
+            <div class="score-val" id="scoreVal">0</div>
+          </div>
+        </div>
+        <div class="hud-pill coin-pill">
+          <span>🪙</span>
+          <span id="coinVal">x0</span>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-boat" id="progressBoat">🛶</div>
+          <div class="progress-flag">🏁</div>
+        </div>
+        <div class="hud-pill timer-pill">
+          <span>⏱️</span>
+          <span id="timerVal">00:00.00</span>
+        </div>
+      </div>
+
+      <div class="top-right-col">
+        <div class="top-actions">
+          <button class="icon-btn" id="muteBtn" title="Mute / Unmute Sound" aria-label="Toggle Sound">🔊</button>
+          <button class="icon-btn" id="restartBtn" title="Restart Race" aria-label="Restart">↻</button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-pill boost-panel" id="boostPanel">
+        <div class="bolt-icon">⚡</div>
+        <div class="boost-meta">
+          <div class="boost-title">
+            <span>STAMINA</span>
+            <span id="boostPct">0%</span>
+          </div>
+          <div class="boost-bar">
+            <div class="boost-fill" id="boostFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="oar-controls">
+        <button class="oar-btn" id="btnLeftOar" aria-label="Row Left Oar (Q or Left Arrow)">
+          <span class="key-cap">Q / ←</span>
+          <span class="oar-label">LEFT</span>
+          <span class="oar-hint">↪ turn right</span>
+        </button>
+
+        <button class="boost-btn" id="btnBoost" aria-label="Turbo Boost (Space)">
+          <span class="big-txt">ROW!</span>
+          <span class="sub-txt">SPACE</span>
+        </button>
+
+        <button class="oar-btn" id="btnRightOar" aria-label="Row Right Oar (E or Right Arrow)">
+          <span class="key-cap">E / →</span>
+          <span class="oar-label">RIGHT</span>
+          <span class="oar-hint">↩ turn left</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="logo-badge">
+        <svg width="72" height="44" viewBox="0 0 120 72" aria-hidden="true">
+          <path d="M54 8 C28 12, 12 24, 6 36 C12 48, 28 60, 54 64 C42 48, 42 24, 54 8Z" fill="#2563eb" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M66 8 C92 12, 108 24, 114 36 C108 48, 92 60, 66 64 C78 48, 78 24, 66 8Z" fill="#ef4444" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="60" cy="36" r="14" fill="#facc15" stroke="#1e293b" stroke-width="3.5"/>
+          <circle cx="55.5" cy="34" r="1.8" fill="#1e293b"/>
+          <circle cx="64.5" cy="34" r="1.8" fill="#1e293b"/>
+          <path d="M55 39 Q60 44 65 39" fill="none" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>BANGKA PINOY</h1>
+      <p class="subtitle">Palawan Sea Race • 2.5D Weighted Oars</p>
+
+      <div class="controls-grid">
+        <div class="ctrl-card">
+          <div class="kbd">Q / ←</div>
+          <div>Pull <strong>Left Oar</strong><br>Smooth push &amp; curve <strong>right</strong></div>
+        </div>
+        <div class="ctrl-card">
+          <div class="kbd">E / →</div>
+          <div>Pull <strong>Right Oar</strong><br>Smooth push &amp; curve <strong>left</strong></div>
+        </div>
+      </div>
+
+      <div class="ctrl-note">
+        🏝️ Stay inside the <strong>buoy sea lanes</strong> and weave around the <strong>Palawan limestone mountains</strong> Pull <strong>Q &amp; E together</strong> for a <strong>SYNC Boost</strong>. Press <strong>SPACE</strong> at 100% Stamina!
+      </div>
+
+      <button class="play-btn" id="startBtn">SAGWAN NA! (PLAY)</button>
+    </div>
+  </div>
+
+  <!-- Finish Overlay -->
+  <div class="overlay hidden" id="finishOverlay">
+    <div class="card">
+      <div id="bestBadge" class="best-banner" style="display:none;">🏆 NEW BEST TIME!</div>
+      <h1>FINISH LINE!</h1>
+      <p class="subtitle">Nalampasan ng Bangka Pinoy ang mga bundok ng Palawan!</p>
+
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="lbl">Time</div>
+          <div class="val" id="resTime">00:00.00</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">Score</div>
+          <div class="val" id="resScore">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">Coins</div>
+          <div class="val" id="resCoins">x0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">Sync Strokes</div>
+          <div class="val" id="resSync">0</div>
+        </div>
+      </div>
+
+      <button class="play-btn" id="playAgainBtn">LARO ULIT (RACE AGAIN)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+
+  // DOM Elements
+  const scoreVal = document.getElementById('scoreVal');
+  const coinVal = document.getElementById('coinVal');
+  const timerVal = document.getElementById('timerVal');
+  const progressFill = document.getElementById('progressFill');
+  const progressBoat = document.getElementById('progressBoat');
+  const boostFill = document.getElementById('boostFill');
+  const boostPct = document.getElementById('boostPct');
+  const boostPanel = document.getElementById('boostPanel');
+  const btnBoost = document.getElementById('btnBoost');
+  const btnLeftOar = document.getElementById('btnLeftOar');
+  const btnRightOar = document.getElementById('btnRightOar');
+  const muteBtn = document.getElementById('muteBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const startOverlay = document.getElementById('startOverlay');
+  const finishOverlay = document.getElementById('finishOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const resTime = document.getElementById('resTime');
+  const resScore = document.getElementById('resScore');
+  const resCoins = document.getElementById('resCoins');
+  const resSync = document.getElementById('resSync');
+  const bestBadge = document.getElementById('bestBadge');
+
+  // =========================================================================
+  // SYNTHESIZED WEB AUDIO SFX
+  // =========================================================================
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playSplash(pitch = 1) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const dur = 0.2;
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.075));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520 * pitch, now);
+    filter.frequency.exponentialRampToValueAtTime(1050 * pitch, now + dur);
+    filter.Q.value = 1.4;
+
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    src.start(now);
+  }
+
+  function playTone(freq, type, dur, vol = 0.13, slideTo = null) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  function playCoin(isStar = false) {
+    if (isStar) {
+      playTone(660, 'triangle', 0.1, 0.14);
+      setTimeout(() => playTone(880, 'triangle', 0.1, 0.14), 60);
+      setTimeout(() => playTone(1174, 'triangle', 0.2, 0.16), 120);
+    } else {
+      playTone(784, 'sine', 0.08, 0.11);
+      setTimeout(() => playTone(1046, 'sine', 0.12, 0.11), 50);
+    }
+  }
+
+  function playSync() {
+    playTone(523, 'triangle', 0.11, 0.13);
+    setTimeout(() => playTone(784, 'triangle', 0.16, 0.14), 50);
+  }
+
+  function playBump() {
+    playTone(145, 'sawtooth', 0.16, 0.14, 52);
+  }
+
+  function playBoost() {
+    playTone(240, 'sawtooth', 0.3, 0.11, 860);
+    playSplash(1.45);
+  }
+
+  function playVictory() {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, idx) => {
+      setTimeout(() => playTone(n, 'triangle', 0.28, 0.15), idx * 110);
+    });
+  }
+
+  // Sizing
+  let W = 800;
+  let H = 600;
+  let DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================================
+  // PALAWAN SEA COURSE LAYOUT (WIDE LANE + SWEEPING CURVES)
+  // =========================================================================
+  const COURSE_LENGTH = 10400;
+  const BASE_HALF_WIDTH = 440; // Much wider sea lane!
+
+  function courseCenterX(worldY) {
+    // Broad sweeping S-curves weaving between Palawan karst islands
+    return (
+      Math.sin(worldY * 0.00055) * 280 +
+      Math.sin(worldY * 0.00115 + 0.8) * 110
+    );
+  }
+
+  function courseHalfWidth(worldY) {
+    return BASE_HALF_WIDTH + Math.sin(worldY * 0.0009) * 38;
+  }
+
+  // Game State
+  let gameState = 'menu'; // 'menu' | 'playing' | 'finished'
+  let elapsedTime = 0;
+  let score = 0;
+  let coins = 0;
+  let syncCount = 0;
+  let stamina = 0;
+  let boostTimer = 0;
+  let screenShake = 0;
+  let cameraY = 0;
+  let cameraX = 0;
+  let lastFrame = performance.now();
+
+  // Weighted, Stable Boat Physics
+  const boat = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: 0,        // radians, 0 = straight up course, + = right
+    angVel: 0,       // radians/sec
+    leftOarAnim: 0,
+    rightOarAnim: 0,
+    leftCooldown: 0,
+    rightCooldown: 0,
+    lastLeftPress: -999,
+    lastRightPress: -999,
+    leftStreak: 0,
+    rightStreak: 0,
+    hitFlash: 0,
+    bobPhase: 0
+  };
+
+  let mountains = [];      // Big Palawan karst islands inside/along the lane to weave around!
+  let scenicIslands = [];  // Background islands outside the buoy lines
+  let obstacles = [];      // Floating buoys/logs/small rocks
+  let collectibles = [];
+  let rapids = [];
+  let particles = [];
+  let floatTexts = [];
+  let waveLines = [];
+
+  function generateWorld() {
+    mountains = [];
+    scenicIslands = [];
+    obstacles = [];
+    collectibles = [];
+    rapids = [];
+    particles = [];
+    floatTexts = [];
+    waveLines = [];
+
+    // 5 Big Iconic Palawan Limestone Karst Islands positioned to weave around!
+    const mountainDefs = [
+      { y: 1750, side: -0.26, r: 118, h: 165, label: 'BIG LAGOON' },
+      { y: 3650, side:  0.30, r: 132, h: 190, label: 'LIMESTONE ROCK' },
+      { y: 5600, side: -0.28, r: 126, h: 185, label: 'SECRET ISLE' },
+      { y: 7450, side:  0.26, r: 138, h: 205, label: 'CORON PEAK' },
+      { y: 9050, side:  0.00, r: 112, h: 175, label: 'TWIN KARST' }
+    ];
+
+    for (const def of mountainDefs) {
+      const cx = courseCenterX(def.y);
+      const hw = courseHalfWidth(def.y);
+      mountains.push({
+        x: cx + def.side * hw,
+        y: def.y,
+        r: def.r,
+        h: def.h,
+        label: def.label,
+        seed: def.y * 0.013,
+        inCourse: true
+      });
+    }
+
+    // Open sea sides kept clean — only main course mountains to weave around
+
+    // Sparkling sea wave lines
+    for (let i = 0; i < 70; i++) {
+      waveLines.push({
+        xOffset: (Math.random() - 0.5) * 2400,
+        y: Math.random() * 1800,
+        len: 36 + Math.random() * 62,
+        speed: 85 + Math.random() * 55,
+        alpha: 0.14 + Math.random() * 0.2
+      });
+    }
+
+    // Helper: check if position is safely away from all in-course mountains
+    function clearOfMountains(x, y, pad = 65) {
+      for (const m of mountains) {
+        const dx = x - m.x;
+        const dy = y - m.y;
+        const minD = m.r + pad;
+        if (dx * dx + dy * dy < minD * minD) return false;
+      }
+      return true;
+    }
+
+    // Place Boost Current Pads, Forgiving Obstacles, and Coin Arcs weaving around mountains
+    for (let y = 520; y < COURSE_LENGTH - 420; y += 310) {
+      const cx = courseCenterX(y);
+      const hw = courseHalfWidth(y);
+      const safeSpan = hw - 95;
+
+      // Occasional sea current boost pad
+      if (Math.random() < 0.28) {
+        const rx = cx + (Math.random() - 0.5) * (safeSpan * 1.1);
+        if (clearOfMountains(rx, y, 75)) {
+          rapids.push({ x: rx, y: y - 40, w: 72, h: 130 });
+        }
+      }
+
+      // Fewer, spaced-out small obstacles (easy & fun to dodge!)
+      const ox = cx + (Math.random() - 0.5) * (safeSpan * 1.4);
+      if (clearOfMountains(ox, y, 80)) {
+        const isLog = Math.random() < 0.55;
+        obstacles.push({
+          x: ox,
+          y: y + (Math.random() - 0.5) * 50,
+          type: isLog ? 'log' : 'rock',
+          r: isLog ? 20 : 19,
+          w: isLog ? 66 : 38,
+          h: isLog ? 22 : 34,
+          alive: true
+        });
+      }
+
+      // Coins & Stars guide the player cleanly around each mountain!
+      let targetX = cx + (Math.random() - 0.5) * (safeSpan * 0.8);
+      for (const m of mountains) {
+        if (Math.abs(y - m.y) < m.r + 220) {
+          // Guide along the wider open side!
+          const mcx = courseCenterX(m.y);
+          targetX = m.x >= mcx ? mcx - hw * 0.52 : mcx + hw * 0.52;
+          break;
+        }
+      }
+      if (clearOfMountains(targetX, y, 58)) {
+        if (Math.random() < 0.28) {
+          collectibles.push({
+            x: targetX,
+            y: y + 70,
+            type: 'star',
+            r: 19,
+            collected: false,
+            phase: Math.random() * 6
+          });
+        } else {
+          for (let c = 0; c < 3; c++) {
+            const cy = y + 35 + c * 52;
+            if (clearOfMountains(targetX, cy, 48)) {
+              collectibles.push({
+                x: targetX + Math.sin(c * 0.7) * 14,
+                y: cy,
+                type: 'coin',
+                r: 15,
+                collected: false,
+                phase: c * 0.6
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function resetGame(autoStart = false) {
+    elapsedTime = 0;
+    score = 0;
+    coins = 0;
+    syncCount = 0;
+    stamina = 0;
+    boostTimer = 0;
+    screenShake = 0;
+
+    boat.x = courseCenterX(0);
+    boat.y = 0;
+    boat.vx = 0;
+    boat.vy = 0;
+    boat.angle = 0;
+    boat.angVel = 0;
+    boat.leftOarAnim = 0;
+    boat.rightOarAnim = 0;
+    boat.leftCooldown = 0;
+    boat.rightCooldown = 0;
+    boat.lastLeftPress = -999;
+    boat.lastRightPress = -999;
+    boat.leftStreak = 0;
+    boat.rightStreak = 0;
+    boat.hitFlash = 0;
+
+    cameraX = boat.x;
+    cameraY = boat.y + 135;
+
+    generateWorld();
+    updateHUD();
+
+    finishOverlay.classList.add('hidden');
+    if (autoStart) {
+      startOverlay.classList.add('hidden');
+      gameState = 'playing';
+    } else {
+      startOverlay.classList.remove('hidden');
+      gameState = 'menu';
+    }
+  }
+
+  function addFloatText(x, y, text, color = '#facc15', size = 20) {
+    floatTexts.push({ x, y, text, color, size, life: 0.9, maxLife: 0.9 });
+  }
+
+  function spawnSplash(x, y, count = 6, color = 'rgba(255,255,255,0.9)', speed = 95) {
+    if (particles.length > 90) return; // keep optimized!
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.35 + Math.random() * 0.8) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 3 + Math.random() * 4,
+        color,
+        life: 0.32 + Math.random() * 0.25,
+        maxLife: 0.58
+      });
+    }
+  }
+
+  // =========================================================================
+  // REALISTIC WEIGHTED OAR STROKES (Stable, Smooth, Controlled!)
+  // =========================================================================
+  function rowOar(side) {
+    if (gameState !== 'playing') return;
+    ensureAudio();
+
+    const now = performance.now();
+    const isBoost = boostTimer > 0;
+    const thrust = isBoost ? 235 : 185;
+    // Weighted on first single tap, then ramps up faster when spam-clicked on the same side!
+    const baseTurn = 0.58;
+
+    if (side === 'left') {
+      if (boat.leftCooldown > 0) return;
+      boat.leftCooldown = 0.10;
+      boat.leftOarAnim = 1.0;
+
+      if (now - boat.lastLeftPress < 460) {
+        boat.leftStreak = Math.min(5, boat.leftStreak + 1);
+      } else {
+        boat.leftStreak = 1;
+      }
+      boat.rightStreak = 0;
+      boat.lastLeftPress = now;
+
+      const turnMult = 1 + (boat.leftStreak - 1) * 0.42;
+      boat.vx += Math.sin(boat.angle) * thrust;
+      boat.vy += Math.cos(boat.angle) * thrust;
+      boat.angVel += baseTurn * turnMult;
+
+      const tipX = boat.x - Math.cos(boat.angle) * 44;
+      const tipY = boat.y + Math.sin(boat.angle) * 44;
+      spawnSplash(tipX, tipY, 5 + boat.leftStreak, 'rgba(255,255,255,0.9)', 85 + boat.leftStreak * 12);
+      playSplash(0.95 + boat.leftStreak * 0.04);
+      flashBtn(btnLeftOar);
+      stamina = Math.min(100, stamina + 5.5);
+
+      if (now - boat.lastRightPress < 180) triggerSync();
+    } else {
+      if (boat.rightCooldown > 0) return;
+      boat.rightCooldown = 0.10;
+      boat.rightOarAnim = 1.0;
+
+      if (now - boat.lastRightPress < 460) {
+        boat.rightStreak = Math.min(5, boat.rightStreak + 1);
+      } else {
+        boat.rightStreak = 1;
+      }
+      boat.leftStreak = 0;
+      boat.lastRightPress = now;
+
+      const turnMult = 1 + (boat.rightStreak - 1) * 0.42;
+      boat.vx += Math.sin(boat.angle) * thrust;
+      boat.vy += Math.cos(boat.angle) * thrust;
+      boat.angVel -= baseTurn * turnMult;
+
+      const tipX = boat.x + Math.cos(boat.angle) * 44;
+      const tipY = boat.y - Math.sin(boat.angle) * 44;
+      spawnSplash(tipX, tipY, 5 + boat.rightStreak, 'rgba(255,255,255,0.9)', 85 + boat.rightStreak * 12);
+      playSplash(1.08 + boat.rightStreak * 0.04);
+      flashBtn(btnRightOar);
+      stamina = Math.min(100, stamina + 5.5);
+
+      if (now - boat.lastLeftPress < 180) triggerSync();
+    }
+  }
+
+  function triggerSync() {
+    boat.lastLeftPress = -999;
+    boat.lastRightPress = -999;
+    syncCount++;
+    score += 120;
+    stamina = Math.min(100, stamina + 9);
+    // Stabilize heading cleanly and surge straight ahead!
+    boat.angVel *= 0.18;
+    boat.vx += Math.sin(boat.angle) * 145;
+    boat.vy += Math.cos(boat.angle) * 145;
+    addFloatText(boat.x, boat.y + 48, 'SYNC! +120', '#fde047', 19);
+    spawnSplash(boat.x, boat.y - 24, 10, '#fef08a', 120);
+    playSync();
+  }
+
+  function activateBoost() {
+    if (gameState !== 'playing') return;
+    if (stamina < 100 || boostTimer > 0) return;
+    ensureAudio();
+    stamina = 0;
+    boostTimer = 3.2;
+    score += 250;
+    addFloatText(boat.x, boat.y + 56, 'TURBO SAGWAN!', '#fb923c', 22);
+    spawnSplash(boat.x, boat.y - 32, 16, '#fde047', 180);
+    playBoost();
+  }
+
+  function flashBtn(el) {
+    el.classList.add('active');
+    setTimeout(() => el.classList.remove('active'), 110);
+  }
+
+  // Input Handling
+  const heldKeys = new Set();
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+    if (heldKeys.has(code)) return;
+    heldKeys.add(code);
+
+    if (code === 'KeyQ' || code === 'ArrowLeft' || code === 'KeyA') {
+      rowOar('left');
+    } else if (code === 'KeyE' || code === 'ArrowRight' || code === 'KeyD') {
+      rowOar('right');
+    } else if (code === 'Space') {
+      if (gameState === 'menu' || gameState === 'finished') resetGame(true);
+      else if (gameState === 'playing') activateBoost();
+    }
+  });
+  window.addEventListener('keyup', (e) => heldKeys.delete(e.code));
+
+  btnLeftOar.addEventListener('pointerdown', (e) => { e.preventDefault(); rowOar('left'); });
+  btnRightOar.addEventListener('pointerdown', (e) => { e.preventDefault(); rowOar('right'); });
+  btnBoost.addEventListener('pointerdown', (e) => { e.preventDefault(); activateBoost(); });
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+  restartBtn.addEventListener('click', () => resetGame(true));
+  startBtn.addEventListener('click', () => { ensureAudio(); resetGame(true); });
+  playAgainBtn.addEventListener('click', () => { ensureAudio(); resetGame(true); });
+
+  function formatTime(t) {
+    const mins = Math.floor(t / 60);
+    const secs = Math.floor(t % 60);
+    const cs = Math.floor((t % 1) * 100);
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+  }
+
+  function updateHUD() {
+    scoreVal.textContent = score.toLocaleString();
+    coinVal.textContent = 'x' + coins;
+    timerVal.textContent = formatTime(elapsedTime);
+
+    const pct = Math.max(0, Math.min(100, (boat.y / COURSE_LENGTH) * 100));
+    progressFill.style.width = pct + '%';
+    progressBoat.style.left = pct + '%';
+
+    const sPct = Math.round(stamina);
+    boostFill.style.width = sPct + '%';
+    boostPct.textContent = boostTimer > 0 ? 'BOOST!' : sPct + '%';
+
+    if (stamina >= 100 && boostTimer <= 0) {
+      boostPanel.classList.add('boost-ready');
+      btnBoost.classList.add('ready');
+    } else {
+      boostPanel.classList.remove('boost-ready');
+      btnBoost.classList.remove('ready');
+    }
+  }
+
+  function finishRace() {
+    gameState = 'finished';
+    playVictory();
+
+    resTime.textContent = formatTime(elapsedTime);
+    resScore.textContent = score.toLocaleString();
+    resCoins.textContent = 'x' + coins;
+    resSync.textContent = syncCount;
+
+    let isNewBest = false;
+    try {
+      const prev = parseFloat(localStorage.getItem('bangka_pinoy_palawan_best'));
+      if (isNaN(prev) || elapsedTime < prev) {
+        localStorage.setItem('bangka_pinoy_palawan_best', String(elapsedTime));
+        isNewBest = true;
+      }
+    } catch (_) {}
+
+    bestBadge.style.display = isNewBest ? 'inline-block' : 'none';
+    finishOverlay.classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // PHYSICS UPDATE (Smooth, Weighted, Stable)
+  // =========================================================================
+  function update(dt) {
+    boat.bobPhase += dt * 3.8;
+
+    if (gameState !== 'playing') {
+      for (const s of waveLines) {
+        s.y -= s.speed * dt * 0.4;
+        if (s.y < -120) s.y += 1800;
+      }
+      return;
+    }
+
+    elapsedTime += dt;
+    if (boat.leftCooldown > 0) boat.leftCooldown -= dt;
+    if (boat.rightCooldown > 0) boat.rightCooldown -= dt;
+    if (boat.leftOarAnim > 0) boat.leftOarAnim = Math.max(0, boat.leftOarAnim - dt * 3.6);
+    if (boat.rightOarAnim > 0) boat.rightOarAnim = Math.max(0, boat.rightOarAnim - dt * 3.6);
+    if (boat.hitFlash > 0) boat.hitFlash = Math.max(0, boat.hitFlash - dt * 3);
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 18);
+
+    // Gentle ocean swell forward
+    boat.vy += 32 * dt;
+
+    // Turbo boost thrust
+    if (boostTimer > 0) {
+      boostTimer -= dt;
+      boat.vx += Math.sin(boat.angle) * 410 * dt;
+      boat.vy += Math.cos(boat.angle) * 410 * dt;
+      if (Math.random() < 0.65) {
+        spawnSplash(boat.x + (Math.random() - 0.5) * 20, boat.y - 26, 1, Math.random() < 0.5 ? '#fde047' : '#7dd3fc', 65);
+      }
+    }
+
+    // Anisotropic keel drag — resists sideways sliding & glides steadily forward!
+    const fx = Math.sin(boat.angle);
+    const fy = Math.cos(boat.angle);
+    const rx = Math.cos(boat.angle);
+    const ry = -Math.sin(boat.angle);
+
+    let forwardVel = boat.vx * fx + boat.vy * fy;
+    let lateralVel = boat.vx * rx + boat.vy * ry;
+
+    const maxSpeed = boostTimer > 0 ? 580 : 410;
+    forwardVel *= Math.pow(0.32, dt);
+    lateralVel *= Math.pow(0.025, dt); // strong stable keel tracking
+    if (forwardVel > maxSpeed) forwardVel = maxSpeed;
+    if (forwardVel < -90) forwardVel = -90;
+
+    boat.vx = fx * forwardVel + rx * lateralVel;
+    boat.vy = fy * forwardVel + ry * lateralVel;
+
+    // Weighted rotational inertia that accelerates cleanly when spam-clicking one side
+    boat.angVel *= Math.pow(0.065, dt);
+    boat.angle += boat.angVel * dt;
+    // Clamp max turning angle so boat always faces forward cleanly
+    const maxAngle = 1.22;
+    if (boat.angle > maxAngle) { boat.angle = maxAngle; boat.angVel *= -0.2; }
+    if (boat.angle < -maxAngle) { boat.angle = -maxAngle; boat.angVel *= -0.2; }
+
+    boat.x += boat.vx * dt;
+    boat.y += boat.vy * dt;
+
+    // Keep smoothly inside the wide buoy sea lane lines
+    const cx = courseCenterX(boat.y);
+    const hw = courseHalfWidth(boat.y);
+    const laneMargin = 38;
+    if (boat.x < cx - hw + laneMargin) {
+      boat.x = cx - hw + laneMargin;
+      boat.vx = Math.abs(boat.vx) * 0.35 + 42;
+      boat.angVel += 0.32;
+      if (boat.hitFlash <= 0) {
+        boat.hitFlash = 0.22;
+        playBump();
+        spawnSplash(boat.x - 18, boat.y, 5, 'rgba(255,255,255,0.85)', 70);
+      }
+    } else if (boat.x > cx + hw - laneMargin) {
+      boat.x = cx + hw - laneMargin;
+      boat.vx = -Math.abs(boat.vx) * 0.35 - 42;
+      boat.angVel -= 0.32;
+      if (boat.hitFlash <= 0) {
+        boat.hitFlash = 0.22;
+        playBump();
+        spawnSplash(boat.x + 18, boat.y, 5, 'rgba(255,255,255,0.85)', 70);
+      }
+    }
+
+    // Collide gently & slide smoothly around Palawan karst mountains!
+    for (const m of mountains) {
+      if (Math.abs(m.y - boat.y) > m.r + 60) continue;
+      const dx = boat.x - m.x;
+      const dy = boat.y - m.y;
+      const minDist = m.r + 20; // forgiving smaller boat radius!
+      const dSq = dx * dx + dy * dy;
+      if (dSq < minDist * minDist && dSq > 0.001) {
+        const d = Math.sqrt(dSq);
+        const nx = dx / d;
+        const ny = dy / d;
+        boat.x = m.x + nx * minDist;
+        boat.y = m.y + ny * minDist;
+        boat.vx += nx * 135;
+        boat.vy += ny * 45;
+        boat.angVel += (nx > 0 ? 0.35 : -0.35);
+        if (boat.hitFlash <= 0) {
+          boat.hitFlash = 0.35;
+          screenShake = 4;
+          playBump();
+          spawnSplash(boat.x - nx * 16, boat.y - ny * 16, 8, '#e0f2fe', 95);
+        }
+      }
+    }
+
+    // Soft wake trail
+    if (forwardVel > 95 && Math.random() < 0.5) {
+      particles.push({
+        x: boat.x - fx * 24 + (Math.random() - 0.5) * 18,
+        y: boat.y - fy * 24,
+        vx: (Math.random() - 0.5) * 20,
+        vy: -24,
+        r: 3 + Math.random() * 3.5,
+        color: 'rgba(255,255,255,0.62)',
+        life: 0.38,
+        maxLife: 0.38
+      });
+    }
+
+    // Sea current boost pads
+    for (const r of rapids) {
+      if (Math.abs(boat.x - r.x) < r.w * 0.7 && Math.abs(boat.y - r.y) < r.h * 0.58) {
+        boat.vy += 420 * dt;
+        stamina = Math.min(100, stamina + 18 * dt);
+      }
+    }
+
+    // Forgiving obstacle collisions (smaller boat hitbox!)
+    for (const o of obstacles) {
+      if (!o.alive || Math.abs(o.y - boat.y) > 65) continue;
+      const dx = boat.x - o.x;
+      const dy = boat.y - o.y;
+      const hitDist = o.type === 'log' ? 30 : 28;
+      if (dx * dx + dy * dy < hitDist * hitDist) {
+        if (boostTimer > 0 && o.type === 'log') {
+          o.alive = false;
+          score += 200;
+          screenShake = 4;
+          spawnSplash(o.x, o.y, 12, '#92400e', 145);
+          addFloatText(o.x, o.y + 18, 'SMASH! +200', '#fb923c', 19);
+          playBump();
+        } else if (boat.hitFlash <= 0) {
+          boat.hitFlash = 0.65;
+          screenShake = 5;
+          boat.vy = Math.min(boat.vy, 75) - 55;
+          boat.vx += dx > 0 ? 85 : -85;
+          stamina = Math.max(0, stamina - 8);
+          playBump();
+          spawnSplash(boat.x, boat.y + 16, 8, '#e0f2fe', 105);
+          addFloatText(boat.x, boat.y + 38, 'ARAY!', '#f87171', 17);
+        }
+      }
+    }
+
+    // Collectibles
+    for (const c of collectibles) {
+      if (c.collected) continue;
+      c.phase += dt * 4;
+      const dx = boat.x - c.x;
+      const dy = boat.y - c.y;
+      if (dx * dx + dy * dy < (c.r + 28) * (c.r + 28)) {
+        c.collected = true;
+        if (c.type === 'star') {
+          score += 300;
+          stamina = Math.min(100, stamina + 18);
+          playCoin(true);
+          addFloatText(c.x, c.y + 18, '+300 ⭐', '#fde047', 21);
+          spawnSplash(c.x, c.y, 10, '#fef08a', 110);
+        } else {
+          coins++;
+          score += 100;
+          stamina = Math.min(100, stamina + 6);
+          playCoin(false);
+          addFloatText(c.x, c.y + 14, '+100', '#fde047', 17);
+          spawnSplash(c.x, c.y, 5, '#fef08a', 80);
+        }
+      }
+    }
+
+    // Particles & Floating Texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const f = floatTexts[i];
+      f.y += 60 * dt;
+      f.life -= dt;
+      if (f.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    // Smooth camera tracking
+    cameraX += (boat.x * 0.72 + courseCenterX(boat.y + 150) * 0.28 - cameraX) * Math.min(1, dt * 5.2);
+    cameraY += (boat.y + Math.min(H * 0.24, 175) - cameraY) * Math.min(1, dt * 7.5);
+
+    if (boat.y >= COURSE_LENGTH) {
+      boat.y = COURSE_LENGTH;
+      updateHUD();
+        finishRace();
+      return;
+    }
+
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 2.5D PERSPECTIVE PROJECTION
+  // =========================================================================
+  const CAM_FOV = 540;
+  const CAM_DIST_BACK = 265;
+  const CAM_HEIGHT = 258;
+
+  function getHorizonY() {
+    return H * 0.16;
+  }
+
+  function project(worldX, worldY, worldZ = 0) {
+    const relY = worldY - (cameraY - 140) + CAM_DIST_BACK;
+    if (relY < 48) return null;
+    const scale = CAM_FOV / relY;
+    const sx = W * 0.5 + (worldX - cameraX) * scale;
+    const sy = getHorizonY() + (CAM_HEIGHT - worldZ) * scale;
+    return { x: sx, y: sy, s: scale, depth: relY };
+  }
+
+  // =========================================================================
+  // PALAWAN SKY, OPEN SEA & BUOY LANE LINES
+  // =========================================================================
+  function drawSkyAndSea() {
+    const hY = getHorizonY() + 10;
+
+    // Bright tropical Palawan sky
+    const sky = ctx.createLinearGradient(0, 0, 0, hY);
+    sky.addColorStop(0, '#0ea5e9');
+    sky.addColorStop(0.65, '#bae6fd');
+    sky.addColorStop(1, '#fef9c3');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, hY + 4);
+
+    // Warm sun
+    const sunX = W * 0.5 - cameraX * 0.03;
+    const sunY = hY - 34;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 100);
+    sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+    sunGlow.addColorStop(0.45, 'rgba(250, 204, 21, 0.35)');
+    sunGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 100, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 300 + W * 0.1 - cameraX * 0.05) % (W + 240) + (W + 240)) % (W + 240) - 120;
+      const cy = 24 + (i % 2) * 24;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.arc(cx + 18, cy - 6, 22, 0, Math.PI * 2);
+      ctx.arc(cx + 40, cy, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant jagged Palawan mountain silhouette on horizon
+    const shift = -cameraX * 0.08;
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(0, hY + 6);
+    for (let x = -40; x <= W + 60; x += 48) {
+      const h = 14 + Math.max(0, Math.sin((x - shift) * 0.0085)) * 28 + Math.cos((x - shift) * 0.023) * 8;
+      ctx.lineTo(x, hY - h);
+    }
+    ctx.lineTo(W, hY + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vast sparkling open sea stretching to the horizon!
+    const seaGrad = ctx.createLinearGradient(0, hY, 0, H);
+    seaGrad.addColorStop(0, '#0284c7');
+    seaGrad.addColorStop(0.22, '#06b6d4');
+    seaGrad.addColorStop(0.65, '#0ea5e9');
+    seaGrad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, hY, W, H - hY);
+
+    // Subtle sunlit ocean sparkle streaks
+    const nearY = (cameraY - 140) - CAM_DIST_BACK + 60;
+    const farY = cameraY + 1850;
+    ctx.lineCap = 'round';
+    for (const s of waveLines) {
+      const syWorld = nearY + ((s.y - cameraY * 0.45) % 1800 + 1800) % 1800;
+      const p1 = project(cameraX + s.xOffset, syWorld, 0);
+      const p2 = project(cameraX + s.xOffset + s.len, syWorld, 0);
+      if (p1 && p2) {
+        ctx.strokeStyle = `rgba(255,255,255,${s.alpha * Math.min(1, p1.s * 1.15)})`;
+        ctx.lineWidth = Math.max(1.2, 2.8 * p1.s);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+    }
+
+    // Highlighted slightly brighter crystal-lagoon race corridor
+    const step = 55;
+    const slices = [];
+    for (let y = farY; y >= nearY; y -= step) {
+      const cx = courseCenterX(y);
+      const hw = courseHalfWidth(y);
+      const pL = project(cx - hw, y, 0);
+      const pR = project(cx + hw, y, 0);
+      if (pL && pR) slices.push({ y, cx, hw, pL, pR });
+    }
+    if (slices.length >= 2) {
+      ctx.beginPath();
+      for (let i = 0; i < slices.length; i++) {
+        if (i === 0) ctx.moveTo(slices[i].pL.x, slices[i].pL.y);
+        else ctx.lineTo(slices[i].pL.x, slices[i].pL.y);
+      }
+      for (let i = slices.length - 1; i >= 0; i--) {
+        ctx.lineTo(slices[i].pR.x, slices[i].pR.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.16)';
+      ctx.fill();
+
+      // Subtle dashed center guide line
+      ctx.save();
+      ctx.setLineDash([12, 16]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i < slices.length; i++) {
+        const pm = project(slices[i].cx, slices[i].y, 0);
+        if (!pm) continue;
+        if (i === 0) ctx.moveTo(pm.x, pm.y);
+        else ctx.lineTo(pm.x, pm.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Buoy lane rope lines (left & right!)
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.beginPath();
+      for (let i = 0; i < slices.length; i++) {
+        if (i === 0) ctx.moveTo(slices[i].pL.x, slices[i].pL.y);
+        else ctx.lineTo(slices[i].pL.x, slices[i].pL.y);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < slices.length; i++) {
+        if (i === 0) ctx.moveTo(slices[i].pR.x, slices[i].pR.y);
+        else ctx.lineTo(slices[i].pR.x, slices[i].pR.y);
+      }
+      ctx.stroke();
+
+      // Floating red/yellow buoys spaced cleanly along the lane lines
+      const buoyStep = 140;
+      const startB = Math.floor(nearY / buoyStep) * buoyStep;
+      for (let by = startB; by <= farY; by += buoyStep) {
+        const bcx = courseCenterX(by);
+        const bhw = courseHalfWidth(by);
+        const isRed = Math.floor(by / buoyStep) % 2 === 0;
+        const bob = Math.sin(performance.now() * 0.004 + by * 0.02) * 3;
+        [bcx - bhw, bcx + bhw].forEach((bx) => {
+          const bp = project(bx, by, bob + 3);
+          if (!bp || bp.x < -30 || bp.x > W + 30) return;
+          const r = Math.max(2.5, 9 * bp.s);
+          ctx.fillStyle = isRed ? '#ef4444' : '#facc15';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = Math.max(1, 2.2 * bp.s);
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // White top stripe
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(bp.x - r * 0.25, bp.y - r * 0.25, r * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    // Rapid Boost Pads
+    const pulse = (performance.now() * 0.004) % 1;
+    for (const r of rapids) {
+      if (r.y < nearY - 60 || r.y > farY) continue;
+      for (let i = -1; i <= 1; i++) {
+        const cy = r.y + i * 36 + pulse * 26;
+        const pL = project(r.x - 24, cy - 10, 0);
+        const pM = project(r.x, cy + 12, 0);
+        const pR = project(r.x + 24, cy - 10, 0);
+        if (pL && pM && pR) {
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+          ctx.lineWidth = Math.max(2, 5.5 * pM.s);
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pM.x, pM.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // PALAWAN LIMESTONE KARST MOUNTAINS (2.5D)
+  // =========================================================================
+  function drawKarstMountain(m) {
+    const pBase = project(m.x, m.y, 0);
+    if (!pBase || pBase.x < -380 || pBase.x > W + 380) return;
+    const s = pBase.s;
+    const r = m.r * s;
+    const h = m.h * s;
+
+    // Shallow turquoise sandbar halo glowing around island base
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(pBase.x, pBase.y + 4 * s, r * 1.32, r * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated white surf foam lapping the limestone base
+    const foamPulse = 1.08 + Math.sin(performance.now() * 0.003 + m.seed) * 0.05;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = Math.max(1.5, 4.5 * s);
+    ctx.beginPath();
+    ctx.ellipse(pBase.x, pBase.y + 2 * s, r * foamPulse, r * 0.42 * foamPulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Dramatic vertical Palawan limestone cliff body
+    const cliffGrad = ctx.createLinearGradient(pBase.x - r, pBase.y, pBase.x + r, pBase.y);
+    cliffGrad.addColorStop(0, '#475569');
+    cliffGrad.addColorStop(0.35, '#64748b');
+    cliffGrad.addColorStop(0.75, '#94a3b8');
+    cliffGrad.addColorStop(1, '#475569');
+
+    ctx.fillStyle = cliffGrad;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = Math.max(1.5, 3 * s);
+    ctx.beginPath();
+    ctx.moveTo(pBase.x - r, pBase.y);
+    ctx.quadraticCurveTo(pBase.x - r * 0.92, pBase.y - h * 0.65, pBase.x - r * 0.58, pBase.y - h * 0.88);
+    ctx.lineTo(pBase.x - r * 0.22, pBase.y - h);
+    ctx.lineTo(pBase.x + r * 0.28, pBase.y - h * 0.94);
+    ctx.lineTo(pBase.x + r * 0.64, pBase.y - h * 0.82);
+    ctx.quadraticCurveTo(pBase.x + r * 0.94, pBase.y - h * 0.55, pBase.x + r, pBase.y);
+    ctx.quadraticCurveTo(pBase.x, pBase.y + r * 0.38, pBase.x - r, pBase.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle limestone vertical rock strata ridges
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.28)';
+    ctx.lineWidth = Math.max(1, 2 * s);
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(pBase.x + i * r * 0.28, pBase.y - h * 0.12);
+      ctx.lineTo(pBase.x + i * r * 0.2, pBase.y - h * 0.72);
+      ctx.stroke();
+    }
+
+    // Lush emerald tropical jungle canopy cap on top of the cliff!
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = Math.max(1.2, 2.5 * s);
+    ctx.beginPath();
+    ctx.arc(pBase.x - r * 0.32, pBase.y - h * 0.8, r * 0.36, 0, Math.PI * 2);
+    ctx.arc(pBase.x, pBase.y - h * 0.92, r * 0.44, 0, Math.PI * 2);
+    ctx.arc(pBase.x + r * 0.36, pBase.y - h * 0.78, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sunlit green highlight tufts
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(pBase.x - r * 0.12, pBase.y - h * 0.95, r * 0.24, 0, Math.PI * 2);
+    ctx.arc(pBase.x + r * 0.24, pBase.y - h * 0.82, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawFinishLineObject() {
+    const cx = courseCenterX(COURSE_LENGTH);
+    const hw = courseHalfWidth(COURSE_LENGTH);
+    const pL = project(cx - hw, COURSE_LENGTH, 0);
+    const pR = project(cx + hw, COURSE_LENGTH, 0);
+    const pTopL = project(cx - hw, COURSE_LENGTH, 145);
+    const pTopR = project(cx + hw, COURSE_LENGTH, 145);
+    if (!pL || !pR || !pTopL || !pTopR) return;
+
+    const s = pL.s;
+    const width = pR.x - pL.x;
+    const sq = Math.max(6, width / 22);
+
+    for (let row = 0; row < 2; row++) {
+      const yBase = pL.y + row * (sq * 0.45);
+      for (let c = 0; c < 22; c++) {
+        ctx.fillStyle = (row + c) % 2 === 0 ? '#ffffff' : '#1e293b';
+        ctx.fillRect(pL.x + c * sq, yBase - sq * 0.45, sq + 0.5, sq * 0.48);
+      }
+    }
+
+    // Wooden arch poles
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = Math.max(2, 3 * s);
+    ctx.fillStyle = '#92400e';
+    const poleW = Math.max(4, 14 * s);
+    ctx.fillRect(pL.x - poleW / 2, pTopL.y, poleW, pL.y - pTopL.y);
+    ctx.strokeRect(pL.x - poleW / 2, pTopL.y, poleW, pL.y - pTopL.y);
+    ctx.fillRect(pR.x - poleW / 2, pTopR.y, poleW, pR.y - pTopR.y);
+    ctx.strokeRect(pR.x - poleW / 2, pTopR.y, poleW, pR.y - pTopR.y);
+
+    // Overhead rope + smiling-sun Eye Emblem
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(2, 6 * s);
+    ctx.beginPath();
+    ctx.moveTo(pTopL.x, pTopL.y + 8 * s);
+    ctx.quadraticCurveTo((pTopL.x + pTopR.x) * 0.5, pTopL.y + 22 * s, pTopR.x, pTopR.y + 8 * s);
+    ctx.stroke();
+
+    const pEye = project(cx, COURSE_LENGTH, 158);
+    if (pEye) {
+      ctx.save();
+      ctx.translate(pEye.x, pEye.y);
+      ctx.scale(s * 0.95, s * 0.95);
+      ctx.fillStyle = '#2563eb';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-8, -28);
+      ctx.bezierCurveTo(-40, -24, -60, -10, -68, 0);
+      ctx.bezierCurveTo(-60, 10, -40, 24, -8, 28);
+      ctx.bezierCurveTo(-22, 12, -22, -12, -8, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(8, -28);
+      ctx.bezierCurveTo(40, -24, 60, -10, 68, 0);
+      ctx.bezierCurveTo(60, 10, 40, 24, 8, 28);
+      ctx.bezierCurveTo(22, 12, 22, -12, 8, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(-6, -3, 2.2, 0, Math.PI * 2);
+      ctx.arc(6, -3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 2, 7, 0.2, Math.PI - 0.2);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawObstacle25D(o) {
+    const p = project(o.x, o.y, 0);
+    if (!p) return;
+    const s = p.s;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(s, s);
+
+    if (o.type === 'log') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 3, o.w * 0.56, o.h * 0.55, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-o.w / 2, -o.h * 0.35, o.w, o.h * 0.85, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(-o.w / 2, -o.h * 0.72, o.w, o.h * 0.7, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fcd34d';
+      ctx.beginPath();
+      ctx.ellipse(o.w / 2 - 4, -o.h * 0.25, 6, o.h * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 24, 13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-21, 2);
+      ctx.lineTo(-18, -18);
+      ctx.quadraticCurveTo(0, -28, 18, -16);
+      ctx.lineTo(21, 2);
+      ctx.quadraticCurveTo(0, 11, -21, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.ellipse(-2, -13, 13, 8, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCollectible25D(c) {
+    const hoverZ = 20 + Math.sin(c.phase) * 8;
+    const pShadow = project(c.x, c.y, 0);
+    const pObj = project(c.x, c.y, hoverZ);
+    if (!pShadow || !pObj) return;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(pShadow.x, pShadow.y, 12 * pShadow.s, 5.5 * pShadow.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(pObj.x, pObj.y);
+    ctx.scale(pObj.s, pObj.s);
+
+    if (c.type === 'star') {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 24 + Math.sin(c.phase * 2) * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      drawStarPath(0, 0, 5, 18, 8.5);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      const stretch = 0.72 + Math.abs(Math.cos(c.phase * 0.9)) * 0.28;
+      ctx.scale(stretch, 1);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStarPath(cx, cy, spikes, outerR, innerR) {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
+  // =========================================================================
+  // SMALLER, NIMBLE 2.5D BANGKA PINOY BOAT
+  // =========================================================================
+  function drawBoat() {
+    const bobZ = Math.sin(boat.bobPhase) * 3;
+    const p = project(boat.x, boat.y, bobZ);
+    if (!p) return;
+    const s = p.s * 0.80; // Smaller, easier to weave around obstacles & mountains!
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(s, s);
+    ctx.rotate(boat.angle * 0.34);
+
+    if (boat.hitFlash > 0 && Math.floor(boat.hitFlash * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+    }
+
+    // Waterline shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 42, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Turbo aura
+    if (boostTimer > 0) {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 48, 28 + Math.random() * 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Outrigger Floats (Katig)
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = '#d4a373';
+    ctx.beginPath();
+    ctx.roundRect(-82, -18, 11, 52, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(71, -18, 11, 52, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-76, -4); ctx.lineTo(-30, -14);
+    ctx.moveTo(-76, 18); ctx.lineTo(-32, 4);
+    ctx.moveTo(76, -4); ctx.lineTo(30, -14);
+    ctx.moveTo(76, 18); ctx.lineTo(32, 4);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#1e293b';
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#e6c298';
+    ctx.stroke();
+
+    // Animated Oars
+    const leftDip = boat.leftOarAnim;
+    ctx.save();
+    ctx.translate(-28, -14);
+    ctx.rotate(-0.18 + leftDip * 0.72);
+    ctx.fillStyle = '#b45309';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.8;
+    ctx.fillRect(-52, -3, 52, 6);
+    ctx.strokeRect(-52, -3, 52, 6);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.roundRect(-64, -8, 17, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const rightDip = boat.rightOarAnim;
+    ctx.save();
+    ctx.translate(28, -14);
+    ctx.rotate(0.18 - rightDip * 0.72);
+    ctx.fillStyle = '#b45309';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.8;
+    ctx.fillRect(0, -3, 52, 6);
+    ctx.strokeRect(0, -3, 52, 6);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.roundRect(47, -8, 17, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Boat bow
+    ctx.beginPath();
+    ctx.moveTo(-24, -18);
+    ctx.quadraticCurveTo(0, -56, 24, -18);
+    ctx.lineTo(34, 2);
+    ctx.lineTo(-34, 2);
+    ctx.closePath();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#2563eb';
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#1e293b';
+    ctx.stroke();
+
+    // Two Chibi Rowers
+    ctx.save();
+    ctx.translate(-14, -22 + boat.leftOarAnim * 4);
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-10, -2, 20, 22, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, -13, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-12, -14, 24, 5.5);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(14, -22 + boat.rightOarAnim * 4);
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-10, -2, 20, 22, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#7c5333';
+    ctx.beginPath();
+    ctx.arc(0, -13, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(0, -8, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8b5e3c';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 6, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Raised stern wall
+    ctx.beginPath();
+    ctx.moveTo(-34, -4);
+    ctx.quadraticCurveTo(0, -10, 34, -4);
+    ctx.lineTo(29, 20);
+    ctx.quadraticCurveTo(0, 27, -29, 20);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#1e293b';
+    ctx.stroke();
+
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(-32, -3);
+    ctx.quadraticCurveTo(0, -9, 32, -3);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(-28, 19);
+    ctx.quadraticCurveTo(0, 25, 28, 19);
+    ctx.stroke();
+
+
+
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const pr = project(p.x, p.y, 4);
+      if (!pr) continue;
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, Math.max(1.2, p.r * pr.s * (0.6 + alpha * 0.4)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawFloatTexts() {
+    ctx.textAlign = 'center';
+    for (const f of floatTexts) {
+      const pr = project(f.x, f.y, 54 + (1 - f.life / f.maxLife) * 28);
+      if (!pr) continue;
+      const alpha = Math.max(0, f.life / f.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `700 ${Math.max(11, Math.round(f.size * Math.min(1.15, pr.s * 1.1)))}px Fredoka, sans-serif`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#1e293b';
+      ctx.strokeText(f.text, pr.x, pr.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, pr.x, pr.y);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake * 2, (Math.random() - 0.5) * screenShake * 2);
+    }
+
+    drawSkyAndSea();
+
+    const nearY = (cameraY - 140) - CAM_DIST_BACK + 50;
+    const farY = cameraY + 1850;
+    const drawList = [];
+
+    if (COURSE_LENGTH >= nearY && COURSE_LENGTH <= farY) {
+      drawList.push({ y: COURSE_LENGTH, fn: drawFinishLineObject });
+    }
+
+    for (const m of mountains) {
+      if (m.y >= nearY - 180 && m.y <= farY + 150) {
+        drawList.push({ y: m.y, fn: () => drawKarstMountain(m) });
+      }
+    }
+    for (const o of obstacles) {
+      if (o.alive && o.y >= nearY && o.y <= farY) {
+        drawList.push({ y: o.y, fn: () => drawObstacle25D(o) });
+      }
+    }
+    for (const c of collectibles) {
+      if (!c.collected && c.y >= nearY && c.y <= farY) {
+        drawList.push({ y: c.y, fn: () => drawCollectible25D(c) });
+      }
+    }
+    drawList.push({ y: boat.y, fn: drawBoat });
+
+    // Painter's algorithm sort (farthest first)
+    drawList.sort((a, b) => b.y - a.y);
+    for (const item of drawList) item.fn();
+
+    drawParticles();
+    drawFloatTexts();
+    ctx.restore();
+
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.033, (now - lastFrame) / 1000);
+    lastFrame = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('load', () => {
+    resetGame(false);
+    lastFrame = performance.now();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

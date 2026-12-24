@@ -43,7 +43,7 @@ export function UpdateNoticeModal({ onClose }: UpdateNoticeModalProps) {
 
           <div className="relative min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-extrabold text-[#FDE68A]">
-              <span>Holiday Update</span>
+              <span>Patch Notes</span>
               <span aria-hidden="true">·</span>
               <span>The Housemates</span>
             </div>
@@ -142,7 +142,7 @@ export function UpdateNoticeModal({ onClose }: UpdateNoticeModalProps) {
               </li>
               <li>
                 <span className="font-bold text-[#2B1B12]">Housemate Saga</span> — match-3 puzzle
-                na may 4 boosters (Fudgee Barr, Pizza Bomb, Dowee Donut, at Domino).
+                na may 4 boosters (Fudgee Barr, Pizza Bomb, Housemates Donut, at Chain Zap).
               </li>
               <li>
                 <span className="font-bold text-[#2B1B12]">Jigsaw Puzzle</span> — 21 Housemates
@@ -222,7 +222,7 @@ export function UpdateNoticeModal({ onClose }: UpdateNoticeModalProps) {
         <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#F7EBD3]/75 border-t-2 border-[#2B1B12]/15 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#5A3F2D]">
             <Gift className="w-4 h-4 text-[#D62828] shrink-0" />
-            <span>Merry Christmas &amp; Enjoy, Housemates!</span>
+            <span>Enjoy the House, Housemates!</span>
           </div>
           <button
             type="button"

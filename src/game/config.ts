@@ -134,6 +134,26 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
 
 export const DIFFICULTY_ORDER: DifficultyId[] = ['chill', 'classic', 'rush'];
 
+export const JEO_DIFFICULTY_DURATIONS: Record<DifficultyId, number> = {
+  chill: 120,   // Easy: 2 mins
+  classic: 300, // Medium: 5 mins
+  rush: 600,    // Hard: 10 mins
+};
+
+export const JEO_DIFFICULTY_LABELS: Record<DifficultyId, string> = {
+  chill: 'Easy',
+  classic: 'Medium',
+  rush: 'Hard',
+};
+
+export function getDifficultyDurationSec(difficulty: DifficultyId, role: 'ronnie' | 'jeo' = 'ronnie'): number {
+  return role === 'jeo' ? JEO_DIFFICULTY_DURATIONS[difficulty] : DIFFICULTIES[difficulty].durationSec;
+}
+
+export function getDifficultyLabel(difficulty: DifficultyId, role: 'ronnie' | 'jeo' = 'ronnie'): string {
+  return role === 'jeo' ? JEO_DIFFICULTY_LABELS[difficulty] : DIFFICULTIES[difficulty].label;
+}
+
 // Room zone bounding boxes for UI labels, private-room checks, and dark overlays
 export const ROOM_ZONES = {
   activityTop: { id: 'activityTop', label: 'Activity Area', x: 600, y: -320, w: 720, h: 90 },
@@ -1805,14 +1825,27 @@ export interface SkinRarityMeta {
   buttonShadow: string;
 }
 
-export const SKIN_RARITY_ORDER: SkinRarity[] = ['limited', 'epic', 'special', 'rare'];
+export const SKIN_RARITY_ORDER: SkinRarity[] = ['legend', 'limited', 'epic', 'special', 'rare'];
 
 export const SKIN_RARITY_META: Record<SkinRarity, SkinRarityMeta> = {
+  legend: {
+    id: 'legend',
+    label: 'LEGEND LIMITED',
+    shortLabel: 'LEGEND',
+    rank: 0,
+    labelColor: '#9A3412',
+    borderColor: '#C27803',
+    accentBg: 'linear-gradient(135deg, #FEF08A 0%, #BAE6FD 52%, #FDE68A 100%)',
+    cardBg: 'linear-gradient(180deg, #FEF9C3 0%, #E0F2FE 54%, #FFFDF8 100%)',
+    badgeText: '#7C2D12',
+    buttonBg: 'linear-gradient(180deg, #F59E0B 0%, #0284C7 100%)',
+    buttonShadow: '#1E3A8A',
+  },
   limited: {
     id: 'limited',
-    label: 'LIMITED SKIN',
-    shortLabel: 'LIMITED',
-    rank: 0,
+    label: 'LEGEND LIMITED',
+    shortLabel: 'LEGEND',
+    rank: 1,
     labelColor: '#B45309',
     borderColor: '#D97706',
     accentBg: 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 55%, #FECDD3 100%)',
@@ -1825,7 +1858,7 @@ export const SKIN_RARITY_META: Record<SkinRarity, SkinRarityMeta> = {
     id: 'epic',
     label: 'EPIC SKIN',
     shortLabel: 'EPIC',
-    rank: 1,
+    rank: 2,
     labelColor: '#7E22CE',
     borderColor: '#9333EA',
     accentBg: 'linear-gradient(135deg, #F3E8FF 0%, #E9D5FF 100%)',
@@ -1838,7 +1871,7 @@ export const SKIN_RARITY_META: Record<SkinRarity, SkinRarityMeta> = {
     id: 'special',
     label: 'SPECIAL SKIN',
     shortLabel: 'SPECIAL',
-    rank: 2,
+    rank: 3,
     labelColor: '#0369A1',
     borderColor: '#0284C7',
     accentBg: 'linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)',
@@ -1851,7 +1884,7 @@ export const SKIN_RARITY_META: Record<SkinRarity, SkinRarityMeta> = {
     id: 'rare',
     label: 'RARE SKIN',
     shortLabel: 'RARE',
-    rank: 3,
+    rank: 4,
     labelColor: '#047857',
     borderColor: '#10B981',
     accentBg: 'linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%)',
@@ -1863,12 +1896,90 @@ export const SKIN_RARITY_META: Record<SkinRarity, SkinRarityMeta> = {
 };
 
 export const SHOP_SKINS: HousemateSkin[] = [
-  // === LIMITED SKINS (4) ===
+  // === LEGEND LIMITED SKINS ===
+  {
+    id: 'shea-ako-ang-bagyo',
+    housemateId: 'shea',
+    name: 'Ako Ang Bagyo',
+    subtitle: 'SHEA · LEGEND LIMITED',
+    description: 'Floating typhoon cyclone vortex, storm-cloud halo, swirling wind gusts, rain clouds & crackling lightning. Unlock by summoning Shea 100×.',
+    rarity: 'legend',
+    price: 0,
+    accent: '#0284C7',
+    hair: '#382921',
+    primary: '#527EA8',
+    stripe: '#CFE4F7',
+    pants: '#7B98B6',
+    outfitAccent: '#38BDF8',
+    hairStyle: 'shea-ako-ang-bagyo-halo',
+    outfitStyle: 'shea-ako-ang-bagyo',
+    achievementTrackId: 'summon-shea-bagyo',
+    achievementThreshold: 100,
+    achievementLabel: 'Summon Shea 100×',
+    secret: true,
+  },
+  {
+    id: 'mikee-mermaid',
+    housemateId: 'mikee',
+    name: 'Mermaid',
+    subtitle: 'MIKEE · LEGEND LIMITED',
+    description: 'Iridescent mint-to-lavender mermaid tail with full 4-way swim animation, seashell bra, pearl necklace, starfish clip, fin cuffs & rising bubbles.',
+    rarity: 'legend',
+    spinOnly: true,
+    price: 25000,
+    accent: '#14B8A6',
+    hair: '#4A3125',
+    primary: '#99F6E4',
+    stripe: '#C4B5FD',
+    pants: '#5EEAD4',
+    outfitAccent: '#F9A8D4',
+    hairStyle: 'mikee-mermaid-hair',
+    outfitStyle: 'mikee-mermaid',
+  },
+  {
+    id: 'eugene-salmon',
+    housemateId: 'eugene',
+    name: 'Salmon',
+    subtitle: 'EUGENE · LEGEND LIMITED',
+    description:
+      'Revamped swimming coral-salmon skin with animated forked tail (buntot), dorsal fin, flapping pectoral fins, shimmering scales & splash bubbles.',
+    rarity: 'legend',
+    spinOnly: true,
+    price: 25000,
+    accent: '#E06353',
+    hair: '#2E2623',
+    primary: '#F27D6B',
+    stripe: '#FCEAD7',
+    pants: '#F27D6B',
+    outfitAccent: '#38BDF8',
+    hairStyle: 'eugene-salmon-hood',
+    outfitStyle: 'eugene-salmon',
+  },
+  {
+    id: 'jeo-batman',
+    housemateId: 'jeo',
+    name: 'Batman',
+    subtitle: 'JEO · LEGEND LIMITED',
+    description:
+      'Dark Knight cowl with pointed bat ears, Jeo’s peeking long hair & brooding frown, slate-gray batsuit, yellow bat emblem, utility belt, scalloped cape & trusty mop.',
+    rarity: 'legend',
+    spinOnly: true,
+    price: 25000,
+    accent: '#FACC15',
+    hair: '#25211F',
+    primary: '#475569',
+    stripe: '#18181B',
+    pants: '#475569',
+    outfitAccent: '#FACC15',
+    hairStyle: 'wavy-long',
+    outfitStyle: 'tee-khaki',
+  },
+  // === LEGEND LIMITED (ROLETA) SKINS (4) ===
   {
     id: 'gehlee-princess',
     housemateId: 'gehlee',
     name: 'Princess',
-    subtitle: 'GEHLEE · LIMITED SKIN',
+    subtitle: 'GEHLEE · LEGEND LIMITED',
     description: 'Platinum tiara updo, ruby jewelry, crimson satin ballgown & gold lace ruffles.',
     rarity: 'limited',
     spinOnly: true,
@@ -1886,7 +1997,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     id: 'gehlee-unicorn',
     housemateId: 'gehlee',
     name: 'Unicorn',
-    subtitle: 'GEHLEE · LIMITED SKIN',
+    subtitle: 'GEHLEE · LEGEND LIMITED',
     description: 'Plush unicorn kigurumi with gold horn, rainbow mane, pastel wings, tail & star wand.',
     rarity: 'limited',
     spinOnly: true,
@@ -1904,7 +2015,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     id: 'anthony-ending-fairy',
     housemateId: 'anthony',
     name: 'Ending Fairy',
-    subtitle: 'ANTHONY · LIMITED SKIN',
+    subtitle: 'ANTHONY · LEGEND LIMITED',
     description: 'Floral crown, lavender fairy wings, pastel floral tulle outfit & golden star wand.',
     rarity: 'limited',
     spinOnly: true,
@@ -1922,7 +2033,7 @@ export const SHOP_SKINS: HousemateSkin[] = [
     id: 'gehlee-ball-night',
     housemateId: 'gehlee',
     name: 'Gehlee Ball Night',
-    subtitle: 'GEHLEE · LIMITED SKIN',
+    subtitle: 'GEHLEE · LEGEND LIMITED',
     description: 'Sheer bow updo, sparkly silver gown, rainbow shawl & open-back blue drape.',
     rarity: 'limited',
     spinOnly: true,
@@ -1937,7 +2048,24 @@ export const SHOP_SKINS: HousemateSkin[] = [
     outfitStyle: 'gehlee-ball-night',
   },
 
-  // === EPIC SKINS (10) ===
+  // === EPIC SKINS (13) ===
+  {
+    id: 'raheel-hee-heel',
+    housemateId: 'raheel',
+    name: 'Ra Hee Heel',
+    subtitle: 'RAHEEL · EPIC SKIN',
+    description: 'Pop star curly hair, stage makeup, sparkling black sequin jacket, silver armband, cropped pants, white socks & black loafers.',
+    rarity: 'epic',
+    price: 21000,
+    accent: '#B91C1C',
+    hair: '#232021',
+    primary: '#242529',
+    stripe: '#E2E8F0',
+    pants: '#1F2024',
+    outfitAccent: '#F8FAFC',
+    hairStyle: 'raheel-hee-heel-hair',
+    outfitStyle: 'raheel-hee-heel',
+  },
   {
     id: 'gehlee-majorette',
     housemateId: 'gehlee',
@@ -2146,7 +2274,24 @@ export const SHOP_SKINS: HousemateSkin[] = [
     outfitStyle: 'andrei-godzilla',
   },
 
-  // === SPECIAL SKINS (10) ===
+  // === SPECIAL SKINS (11) ===
+  {
+    id: 'mikee-lira',
+    housemateId: 'mikee',
+    name: 'Lira',
+    subtitle: 'MIKEE · SPECIAL SKIN',
+    description: 'Royal blue & silver-white Lira gown, delicate golden floral hairpiece, low braided bun, teardrop earrings, sheer cape & gold cuff bracelets.',
+    rarity: 'special',
+    price: 15000,
+    accent: '#2563EB',
+    hair: '#4A3327',
+    primary: '#2D51A2',
+    stripe: '#E8EEF5',
+    pants: '#C6D4E6',
+    outfitAccent: '#FBBF24',
+    hairStyle: 'mikee-lira-hair',
+    outfitStyle: 'mikee-lira',
+  },
   {
     id: 'jeo-marshmallow',
     housemateId: 'jeo',
@@ -2232,24 +2377,6 @@ export const SHOP_SKINS: HousemateSkin[] = [
     outfitAccent: '#CBE5FA',
     hairStyle: 'eugene-dolphin-hood',
     outfitStyle: 'eugene-dolphin',
-  },
-  {
-    id: 'eugene-salmon',
-    housemateId: 'eugene',
-    name: 'Salmon',
-    subtitle: 'EUGENE · SPECIAL SKIN',
-    description:
-      'Plush coral-salmon kigurumi with dorsal fin, fish-eye hood, cream belly panel, forked tail fin & slippers.',
-    rarity: 'special',
-    price: 15000,
-    accent: '#E06353',
-    hair: '#2E2623',
-    primary: '#F27D6B',
-    stripe: '#FCEAD7',
-    pants: '#F27D6B',
-    outfitAccent: '#D95C4C',
-    hairStyle: 'eugene-salmon-hood',
-    outfitStyle: 'eugene-salmon',
   },
   {
     id: 'nicole-peppa',
@@ -2473,6 +2600,43 @@ export const SHOP_SKINS: HousemateSkin[] = [
     outfitAccent: '#FFFFFF',
     hairStyle: 'wavy-long',
     outfitStyle: 'white-tank-pants',
+  },
+  {
+    id: 'ronnie-https',
+    housemateId: 'ronnie',
+    name: 'HTTPS',
+    subtitle: 'RONNIE · LEGEND LIMITED',
+    description: 'Buff Gigachad orange tabby cat with animated striped tail & golden legend aura.',
+    rarity: 'legend',
+    spinOnly: true,
+    price: 25000,
+    accent: '#F59E0B',
+    hair: '#C96926',
+    primary: '#F5A452',
+    stripe: '#C96926',
+    pants: '#F5A452',
+    outfitAccent: '#FDE68A',
+    hairStyle: 'wavy-long',
+    outfitStyle: 'white-tank-pants',
+  },
+  {
+    id: 'lans-divine-savior',
+    housemateId: 'lans',
+    name: 'Divine Savior',
+    subtitle: 'LANS · LEGEND LIMITED',
+    description:
+      'Celestial golden-winged angel with wavy honey-blonde hair, braided gold circlet, ivory & gold goddess dress, winged crystal staff & halo aura.',
+    rarity: 'legend',
+    spinOnly: true,
+    price: 25000,
+    accent: '#F59E0B',
+    hair: '#E6B86A',
+    primary: '#FFFDF7',
+    stripe: '#F5C451',
+    pants: '#D9A048',
+    outfitAccent: '#38BDF8',
+    hairStyle: 'lans-divine-savior-hair',
+    outfitStyle: 'lans-divine-savior',
   },
 ];
 
@@ -3019,7 +3183,7 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
   {
     id: 'pasa-picha-pro',
     trackTitle: 'Pasa-Picha Pro',
-    taskSummary: "Win Domino's Pasa-Picha matches",
+    taskSummary: 'Win Housemates Pasa-Picha matches',
     statKey: 'pasaPichaWins',
     category: 'pizza',
     accent: '#EA580C',
@@ -3031,7 +3195,7 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
         title: 'Pizza Rookie',
         threshold: 1,
         coinReward: 30,
-        description: "Win 1 Domino's Pasa-Picha match",
+        description: 'Win 1 Housemates Pasa-Picha match',
         accent: '#F97316',
         kuyaLine: 'Mainit-init ang panalo mo sa Pasa-Picha!',
       },
@@ -3042,18 +3206,18 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
         title: 'Slice Strategist',
         threshold: 10,
         coinReward: 100,
-        description: "Win 10 Domino's Pasa-Picha matches",
+        description: 'Win 10 Housemates Pasa-Picha matches',
         accent: '#EA580C',
-        kuyaLine: 'Sampung panalo sa Domino Patintero! Napakatalino ng galaw!',
+        kuyaLine: 'Sampung panalo sa Pasa-Picha Patintero! Napakatalino ng galaw!',
       },
       {
         id: 'pp-win-lv3',
         trackId: 'pasa-picha-pro',
         level: 3,
-        title: 'Domino Champion',
+        title: 'Pasa-Picha Champion',
         threshold: 30,
         coinReward: 280,
-        description: "Win 30 Domino's Pasa-Picha matches",
+        description: 'Win 30 Housemates Pasa-Picha matches',
         accent: '#C2410C',
         kuyaLine: '30 panalo! Ikaw ang tunay na kampeon ng Pasa-Picha!',
       },
@@ -3148,7 +3312,7 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
   {
     id: 'donut-dama-champ',
     trackTitle: 'Donut Dama Master',
-    taskSummary: 'Win Dowee Donut Dama matches',
+    taskSummary: 'Win Housemates Donut Dama matches',
     statKey: 'donutWins',
     category: 'donut',
     accent: '#DB2777',
@@ -3160,7 +3324,7 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
         title: 'Sweet Victory',
         threshold: 1,
         coinReward: 30,
-        description: 'Win 1 Dowee Donut Dama match',
+        description: 'Win 1 Housemates Donut Dama match',
         accent: '#EC4899',
         kuyaLine: 'Matamis ang unang panalo mo sa Donut Dama!',
       },
@@ -3171,7 +3335,7 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
         title: 'Board Tactician',
         threshold: 10,
         coinReward: 110,
-        description: 'Win 10 Dowee Donut Dama matches',
+        description: 'Win 10 Housemates Donut Dama matches',
         accent: '#DB2777',
         kuyaLine: 'Sampung panalo sa Dama! Ang husay ng diskarte mo!',
       },
@@ -3182,9 +3346,9 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
         title: 'Donut Grandmaster',
         threshold: 30,
         coinReward: 300,
-        description: 'Win 30 Dowee Donut Dama matches',
+        description: 'Win 30 Housemates Donut Dama matches',
         accent: '#9D174D',
-        kuyaLine: '30 panalo! Ikaw ang tunay na Grandmaster ng Dowee Donut!',
+        kuyaLine: '30 panalo! Ikaw ang tunay na Grandmaster ng Donut Dama!',
       },
     ],
   },
@@ -3790,6 +3954,83 @@ export const ACHIEVEMENT_TRACKS: AchievementTrack[] = [
       },
     ],
   },
+  {
+    id: 'daily-hero',
+    trackTitle: 'Daily Hero',
+    taskSummary: "Claim Kuya's Daily Quests consistently",
+    statKey: 'dailyQuestsCompleted',
+    category: 'arcade',
+    accent: '#059669',
+    tiers: [
+      {
+        id: 'daily-hero-lv1',
+        trackId: 'daily-hero',
+        level: 1,
+        title: 'Early Bird',
+        threshold: 3,
+        coinReward: 50,
+        description: 'Claim 3 Daily Quests',
+        accent: '#10B981',
+        kuyaLine: 'Masipag na housemate! Nakatapos ka na ng 3 Daily Quests!',
+      },
+      {
+        id: 'daily-hero-lv2',
+        trackId: 'daily-hero',
+        level: 2,
+        title: 'Task Finisher',
+        threshold: 10,
+        coinReward: 120,
+        description: 'Claim 10 Daily Quests',
+        accent: '#059669',
+        kuyaLine: '10 Daily Quests na! Maaasahan ka talaga sa bahay!',
+      },
+      {
+        id: 'daily-hero-lv3',
+        trackId: 'daily-hero',
+        level: 3,
+        title: 'House Regular',
+        threshold: 25,
+        coinReward: 250,
+        description: 'Claim 25 Daily Quests',
+        accent: '#047857',
+        kuyaLine: '25 Daily Quests na ang natapos mo — tunay kang haligi ng bahay!',
+      },
+      {
+        id: 'daily-hero-lv4',
+        trackId: 'daily-hero',
+        level: 4,
+        title: 'Kuya Favorite',
+        threshold: 50,
+        coinReward: 500,
+        description: 'Claim 50 Daily Quests',
+        accent: '#065F46',
+        kuyaLine: '50 Daily Quests! Ikaw na ang pinakamasipag na Housemate ni Kuya!',
+      },
+    ],
+  },
+  {
+    id: 'summon-shea-bagyo',
+    trackTitle: 'Ako Ang Bagyo',
+    taskSummary: 'Summon Shea 100 times in Hug Mode',
+    statKey: 'summonSheaCount',
+    category: 'hug',
+    secret: true,
+    accent: '#0284C7',
+    tiers: [
+      {
+        id: 'bagyo-100',
+        trackId: 'summon-shea-bagyo',
+        level: 1,
+        title: 'Ako Ang Bagyo',
+        threshold: 100,
+        coinReward: 500,
+        skinRewardId: 'shea-ako-ang-bagyo',
+        description: 'Summon Shea 100 times to unlock Shea “Ako Ang Bagyo” Legend Limited skin',
+        accent: '#0284C7',
+        kuyaLine: '100 beses mo nang tinawag si Shea! Bilang ganti, ikaw na ang bagyo ng bahay!',
+      },
+    ],
+  },
 ];
 
 export const ALL_ACHIEVEMENT_TIERS: AchievementTier[] = ACHIEVEMENT_TRACKS.flatMap(
@@ -3798,6 +4039,29 @@ export const ALL_ACHIEVEMENT_TIERS: AchievementTier[] = ACHIEVEMENT_TRACKS.flatM
 
 export function getTrackStatValue(stats: CareerStats, track: AchievementTrack): number {
   return (stats[track.statKey] as number) ?? 0;
+}
+
+export function isSecretSkinVisible(
+  skin: HousemateSkin,
+  ownedSkinIds: Set<string>,
+  summonSheaCount: number,
+): boolean {
+  if (!skin.secret) return true;
+  if (ownedSkinIds.has(skin.id)) return true;
+  if (skin.achievementTrackId && summonSheaCount >= (skin.achievementThreshold ?? 100)) {
+    return true;
+  }
+  return false;
+}
+
+export function isSecretTrackVisible(
+  track: AchievementTrack,
+  stats: CareerStats,
+): boolean {
+  if (!track.secret) return true;
+  const val = getTrackStatValue(stats, track);
+  const claimed = new Set(stats.claimedBadgeIds);
+  return track.tiers.some((t) => val >= t.threshold || claimed.has(t.id));
 }
 
 export function getClaimableTiers(stats: CareerStats): AchievementTier[] {

@@ -68,11 +68,34 @@ const QUEST_POOL: QuestTemplate[] = [
   },
 ];
 
-export function getLocalDateKey(now = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Daily Quests date key in Philippine Time (UTC+8, resets at 12:00 AM PHT)
+ * so it matches Ship Voting's midnight PHT reset cycle.
+ */
+export function getLocalDateKey(now: Date | number = Date.now()): string {
+  const ms = typeof now === 'number' ? now : now.getTime();
+  const pht = new Date(ms + PHT_OFFSET_MS);
+  const y = pht.getUTCFullYear();
+  const m = String(pht.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(pht.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function getMsUntilNextDailyQuestReset(nowMs = Date.now()): number {
+  const phtMs = nowMs + PHT_OFFSET_MS;
+  const elapsedInDay = ((phtMs % DAY_MS) + DAY_MS) % DAY_MS;
+  return Math.max(0, DAY_MS - elapsedInDay);
+}
+
+export function formatDailyQuestCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function hashDateKey(dateKey: string): number {

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../game/config';
+import { getStarsForActivityResult } from '../game/rank';
 import { isCustomCharacterId, type CustomCharacterConfig } from '../game/customCharacter';
 import type {
   InteractiveSpotPrompt,
@@ -733,6 +734,30 @@ export function MultiplayerGameOverlay({
               <p className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#6E513E] leading-snug">
                 {matchResult.summary}
               </p>
+              {(() => {
+                const me = matchResult.players.find((p) => p.uid === localUid);
+                if (!me) return null;
+                const delta = getStarsForActivityResult({
+                  won: me.won,
+                  isDraw: matchResult.winningSide === 'draw',
+                  performanceBonus: me.hugs >= 2 || me.tags >= 2 || me.bonks >= 2,
+                });
+                return (
+                  <div
+                    className={`mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 text-[11px] font-extrabold ${
+                      delta > 0
+                        ? 'bg-[#FEF9C3] border-[#CA8A04] text-[#854D0E]'
+                        : delta < 0
+                          ? 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B]'
+                          : 'bg-[#F3E5CA] border-[#C9AF82] text-[#5A3F2D]'
+                    }`}
+                  >
+                    <span>
+                      Rank {delta > 0 ? `+${delta} ★` : delta < 0 ? `${delta} ★` : '0 ★ (Draw)'}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3 space-y-1.5">

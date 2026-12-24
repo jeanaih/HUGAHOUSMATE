@@ -1,10 +1,18 @@
-import { CalendarCheck, Check, Coins, Sparkles, X } from 'lucide-react';
-import type { DailyQuestId, DailyQuestsState } from '../game/dailyQuests';
+import { CalendarCheck, Check, Clock, Coins, Sparkles, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  formatDailyQuestCountdown,
+  getLocalDateKey,
+  getMsUntilNextDailyQuestReset,
+  type DailyQuestId,
+  type DailyQuestsState,
+} from '../game/dailyQuests';
 
 interface DailyQuestsModalProps {
   open: boolean;
   state: DailyQuestsState;
   onClaimQuest: (questId: DailyQuestId) => void;
+  onRefreshRollover?: () => void;
   onClose: () => void;
 }
 
@@ -12,11 +20,33 @@ export function DailyQuestsModal({
   open,
   state,
   onClaimQuest,
+  onRefreshRollover,
   onClose,
 }: DailyQuestsModalProps) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!open) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [open]);
+
+  const currentPhtKey = getLocalDateKey(nowMs);
+
+  useEffect(() => {
+    if (!open || !onRefreshRollover) return;
+    if (state.dateKey !== currentPhtKey) {
+      onRefreshRollover();
+    }
+  }, [open, state.dateKey, currentPhtKey, onRefreshRollover]);
+
   if (!open) return null;
 
   const completedCount = state.quests.filter((q) => q.progress >= q.target).length;
+  const resetCountdown = formatDailyQuestCountdown(getMsUntilNextDailyQuestReset(nowMs));
 
   return (
     <div
@@ -129,8 +159,9 @@ export function DailyQuestsModal({
           })}
         </div>
 
-        <p className="mt-3 text-center text-[11px] font-bold text-[#6E513E]">
-          Quests reset automatically every day!
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#6E513E] tabular-nums">
+          <Clock className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+          <span>Resets in {resetCountdown} (12:00 AM PHT)</span>
         </p>
       </div>
     </div>

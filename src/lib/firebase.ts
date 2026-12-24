@@ -21,6 +21,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -83,6 +84,7 @@ export interface CloudUserSave {
   sagaBoosters?: SagaBoosterInventory;
   bagItems?: BagInventory;
   housemateRoster?: HousemateRosterState;
+  pinnedBadgeIds?: string[];
 }
 
 export interface CloudPlayerProfile {
@@ -102,6 +104,7 @@ export interface CloudPlayerProfile {
   donutKings: number;
   totalStarsEarned: number;
   playerCode?: string;
+  pinnedBadgeIds?: string[];
   equippedSkins?: Record<string, string>;
   customCharactersJson?: string;
   customCharacters?: CustomCharacterInventory;
@@ -234,6 +237,21 @@ function sanitizeCharacterId(id: string | null | undefined): string {
   return cleaned.length >= 1 ? cleaned : 'ronnie';
 }
 
+function sanitizePinnedBadgeIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const clean = item.replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 function parseEquippedSkins(json: string | undefined): Record<string, string> {
   if (!json) return {};
   try {
@@ -343,6 +361,9 @@ function toCloudProfile(uid: string, data: Record<string, unknown>): CloudPlayer
       typeof data.playerCode === 'string' && data.playerCode.length <= 16
         ? data.playerCode
         : undefined,
+    pinnedBadgeIds: Array.isArray(data.pinnedBadgeIds)
+      ? sanitizePinnedBadgeIds(data.pinnedBadgeIds)
+      : undefined,
     customCharactersJson:
       typeof data.customCharactersJson === 'string' ? data.customCharactersJson : undefined,
     customCharacters: parseCustomInventory(
@@ -435,6 +456,10 @@ function extractCloudUserSave(data: Record<string, unknown> | undefined): CloudU
     save.housemateRoster = sanitizeHousemateRoster(data.housemateRoster);
     hasAny = true;
   }
+  if (Array.isArray(data.pinnedBadgeIds)) {
+    save.pinnedBadgeIds = sanitizePinnedBadgeIds(data.pinnedBadgeIds);
+    hasAny = true;
+  }
 
   return hasAny ? save : null;
 }
@@ -521,6 +546,9 @@ function buildUserSavePatch(save: CloudUserSave): Record<string, unknown> {
   }
   if (save.housemateRoster !== undefined && typeof save.housemateRoster === 'object') {
     patch.housemateRoster = sanitizeHousemateRoster(save.housemateRoster);
+  }
+  if (save.pinnedBadgeIds !== undefined) {
+    patch.pinnedBadgeIds = sanitizePinnedBadgeIds(save.pinnedBadgeIds);
   }
   return patch;
 }
@@ -836,6 +864,7 @@ export async function updateCloudPlayerProfile(
     equippedSkins: Record<string, string>;
     customCharacters: CustomCharacterInventory;
     coins: number;
+    pinnedBadgeIds: string[];
   }>,
 ): Promise<CloudPlayerProfile> {
   const path = `playerProfiles/${uid}`;
@@ -862,6 +891,9 @@ export async function updateCloudPlayerProfile(
     if (patch.coins !== undefined) {
       updateBody.coins = Math.max(0, Math.floor(patch.coins));
     }
+    if (patch.pinnedBadgeIds !== undefined) {
+      updateBody.pinnedBadgeIds = sanitizePinnedBadgeIds(patch.pinnedBadgeIds);
+    }
     await updateDoc(ref, updateBody);
     const refreshed = await getDoc(ref);
     return toCloudProfile(uid, (refreshed.data() ?? {}) as Record<string, unknown>);
@@ -884,6 +916,7 @@ export async function recordMatchStatsToFirestore(
     donutCaptures?: number;
     donutKings?: number;
     totalStarsEarned?: number;
+    totalStarsEarnedAbsolute?: number;
   },
 ): Promise<CloudPlayerProfile | null> {
   const path = `playerProfiles/${uid}`;
@@ -917,7 +950,14 @@ export async function recordMatchStatsToFirestore(
     if (dPizza > 0) body.pizzaDeliveries = increment(dPizza);
     if (dDonutCaps > 0) body.donutCaptures = increment(dDonutCaps);
     if (dDonutKings > 0) body.donutKings = increment(dDonutKings);
-    if (dStars > 0) body.totalStarsEarned = increment(dStars);
+    if (
+      typeof delta.totalStarsEarnedAbsolute === 'number' &&
+      Number.isFinite(delta.totalStarsEarnedAbsolute)
+    ) {
+      body.totalStarsEarned = Math.max(0, Math.floor(delta.totalStarsEarnedAbsolute));
+    } else if (dStars > 0) {
+      body.totalStarsEarned = increment(dStars);
+    }
 
     await updateDoc(ref, body);
     const refreshed = await getDoc(ref);
@@ -1537,8 +1577,55 @@ export function createEmptyShipCounts(): Record<ShipVoteId, number> {
   };
 }
 
+const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Returns YYYY-MM-DD in Philippine Time (UTC+8) so Ship Voting resets cleanly every 12:00 AM PHT. */
+export function getShipVotePhtDateKey(nowMs = Date.now()): string {
+  const shifted = new Date(nowMs + PHT_OFFSET_MS);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Returns milliseconds remaining until the next 12:00 AM PHT daily Ship Vote reset. */
+export function getMsUntilNextShipVoteReset(nowMs = Date.now()): number {
+  const shiftedMs = nowMs + PHT_OFFSET_MS;
+  const elapsedToday = ((shiftedMs % DAY_MS) + DAY_MS) % DAY_MS;
+  return Math.max(0, DAY_MS - elapsedToday);
+}
+
+export function formatShipVoteCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function timestampToPhtDateKey(raw: unknown): string | null {
+  if (!raw) return null;
+  if (typeof raw === 'object' && raw !== null) {
+    const maybeTs = raw as { toMillis?: () => number; seconds?: number };
+    if (typeof maybeTs.toMillis === 'function') {
+      const ms = maybeTs.toMillis();
+      if (Number.isFinite(ms)) return getShipVotePhtDateKey(ms);
+    }
+    if (typeof maybeTs.seconds === 'number' && Number.isFinite(maybeTs.seconds)) {
+      return getShipVotePhtDateKey(maybeTs.seconds * 1000);
+    }
+  }
+  return null;
+}
+
 export interface ShipVotesSummary {
   counts: Record<ShipVoteId, number>;
+  /** Ship the current user voted for on their most recent voting day. */
+  myLastShipId: ShipVoteId | null;
+  /** YYYY-MM-DD (PHT) date when the current user last cast a vote. */
+  myLastVoteDate: string | null;
+  /** Ship the current user voted for TODAY (null if today's daily vote is still available). */
   myVote: ShipVoteId | null;
   totalVotes: number;
 }
@@ -1552,6 +1639,9 @@ export function subscribeShipVotes(
     q,
     (snap) => {
       const counts = createEmptyShipCounts();
+      const todayKey = getShipVotePhtDateKey(Date.now());
+      let myLastShipId: ShipVoteId | null = null;
+      let myLastVoteDate: string | null = null;
       let myVote: ShipVoteId | null = null;
       let totalVotes = 0;
 
@@ -1559,36 +1649,54 @@ export function subscribeShipVotes(
         const data = docSnap.data() as {
           uid?: string;
           shipId?: string;
+          lastVoteDate?: string;
           votesByShip?: Record<string, unknown>;
+          updatedAt?: unknown;
         };
         const isMe = Boolean(currentUid && (docSnap.id === currentUid || data.uid === currentUid));
+        const docDateKey =
+          typeof data.lastVoteDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.lastVoteDate)
+            ? data.lastVoteDate
+            : timestampToPhtDateKey(data.updatedAt);
 
-        if (typeof data.shipId === 'string' && data.shipId in counts) {
-          const sid = data.shipId as ShipVoteId;
-          counts[sid] += 1;
-          totalVotes += 1;
-          if (isMe) myVote = sid;
-        } else if (data.votesByShip && typeof data.votesByShip === 'object') {
-          // Legacy multi-vote doc compatibility: normalize to 1 vote for their top-voted valid ship
+        if (data.votesByShip && typeof data.votesByShip === 'object') {
           let topShip: ShipVoteId | null = null;
           let topCount = 0;
           for (const sid of ALL_SHIP_IDS) {
             const raw = data.votesByShip[sid];
-            const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
-            if (n > topCount) {
-              topCount = n;
-              topShip = sid;
+            const n = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+            if (n > 0) {
+              counts[sid] += n;
+              totalVotes += n;
+              if (n > topCount) {
+                topCount = n;
+                topShip = sid;
+              }
             }
           }
-          if (topShip) {
-            counts[topShip] += 1;
-            totalVotes += 1;
-            if (isMe) myVote = topShip;
+          if (isMe) {
+            const resolvedShip =
+              typeof data.shipId === 'string' && data.shipId in counts
+                ? (data.shipId as ShipVoteId)
+                : topShip;
+            myLastShipId = resolvedShip;
+            myLastVoteDate = docDateKey;
+            myVote = docDateKey === todayKey ? resolvedShip : null;
+          }
+        } else if (typeof data.shipId === 'string' && data.shipId in counts) {
+          // Legacy single-vote document compatibility (+1 preserved, resets automatically next PHT day)
+          const sid = data.shipId as ShipVoteId;
+          counts[sid] += 1;
+          totalVotes += 1;
+          if (isMe) {
+            myLastShipId = sid;
+            myLastVoteDate = docDateKey;
+            myVote = docDateKey === todayKey ? sid : null;
           }
         }
       });
 
-      onChange({ counts, myVote, totalVotes });
+      onChange({ counts, myLastShipId, myLastVoteDate, myVote, totalVotes });
     },
     (error) => {
       console.warn('subscribeShipVotes failed:', error);
@@ -1600,13 +1708,66 @@ export async function castShipVote(uid: string, shipId: ShipVoteId): Promise<voi
   const path = `shipVotes/${uid}`;
   try {
     const ref = doc(db, 'shipVotes', uid);
-    await setDoc(ref, {
-      uid,
-      shipId,
-      updatedAt: serverTimestamp(),
+    const todayKey = getShipVotePhtDateKey(Date.now());
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        tx.set(ref, {
+          uid,
+          shipId,
+          lastVoteDate: todayKey,
+          votesByShip: { [shipId]: 1 },
+          totalVotes: 1,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      const existing = snap.data() as {
+        shipId?: string;
+        lastVoteDate?: string;
+        votesByShip?: Record<string, unknown>;
+        updatedAt?: unknown;
+      };
+      const existingDateKey =
+        typeof existing.lastVoteDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(existing.lastVoteDate)
+          ? existing.lastVoteDate
+          : timestampToPhtDateKey(existing.updatedAt);
+
+      if (existingDateKey === todayKey) {
+        throw new Error('ALREADY_VOTED_TODAY');
+      }
+
+      const nextVotesByShip: Record<string, number> = {};
+      if (existing.votesByShip && typeof existing.votesByShip === 'object') {
+        for (const sid of ALL_SHIP_IDS) {
+          const raw = existing.votesByShip[sid];
+          const n = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+          if (n > 0) nextVotesByShip[sid] = n;
+        }
+      } else if (typeof existing.shipId === 'string' && ALL_SHIP_IDS.includes(existing.shipId as ShipVoteId)) {
+        // Preserve player's legacy 1 vote when upgrading to daily cumulative format
+        nextVotesByShip[existing.shipId] = 1;
+      }
+
+      nextVotesByShip[shipId] = (nextVotesByShip[shipId] ?? 0) + 1;
+      const nextTotalVotes = Object.values(nextVotesByShip).reduce((sum, n) => sum + n, 0);
+
+      tx.set(ref, {
+        uid,
+        shipId,
+        lastVoteDate: todayKey,
+        votesByShip: nextVotesByShip,
+        totalVotes: nextTotalVotes,
+        updatedAt: serverTimestamp(),
+      });
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ALREADY_VOTED_TODAY') {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
 

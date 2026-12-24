@@ -1,22 +1,29 @@
 import {
+  AlertTriangle,
   Award,
   Check,
   ChevronRight,
   ClipboardPaste,
   Clock,
   Copy,
+  Crown,
+  Flame,
   Gamepad2,
   Gift,
   Globe,
   Heart,
+  History,
+  ListChecks,
   Lock,
   LogOut,
   Mail,
   Maximize2,
   Pencil,
+  Pin,
   Pizza,
   Save,
   Settings,
+  Shield,
   Sparkles,
   Star,
   Trophy,
@@ -42,18 +49,34 @@ import {
   getClaimableTiers,
   getTrackStatValue,
   HOUSEMATE_PROFILES,
+  isSecretTrackVisible,
+  JEO_DIFFICULTY_DURATIONS,
+  JEO_DIFFICULTY_LABELS,
+  SHOP_SKINS,
 } from '../game/config';
 import type { CustomCharacterConfig } from '../game/customCharacter';
+import {
+  formatMatchRelativeTime,
+  type MatchHistoryEntry,
+  type MatchHistoryMode,
+} from '../game/matchHistory';
 import type { HousemateRosterState } from '../game/newHousemates';
 import {
   computeRankProgress,
   GRANDMASTER_START_STARS,
+  MAX_RANK_SHIELDS,
   RANK_TIERS,
+  TIER_PROMOTION_REWARDS,
   type RankState,
   type RankTierDefinition,
 } from '../game/rank';
 import { sound } from '../game/sound';
-import type { AchievementTier, BestRecordsMap, CareerStats } from '../game/types';
+import type {
+  AchievementTier,
+  AchievementTrack,
+  BestRecordsMap,
+  CareerStats,
+} from '../game/types';
 import { BadgeCrest } from './BadgeCrest';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
 import { CoinBadge } from './CoinBadge';
@@ -123,6 +146,9 @@ interface AchievementsModalProps {
   customCharacters?: CustomCharacterConfig[];
   housemateRoster?: HousemateRosterState;
   favoriteCharacter?: string;
+  matchHistory?: MatchHistoryEntry[];
+  pinnedBadgeIds?: string[];
+  onTogglePinBadge?: (trackId: string) => void;
   onToggleMute?: () => void;
   onChangeTouchControlsMode?: (mode: TouchControlsMode) => void;
   onGoogleSignIn?: () => void;
@@ -135,6 +161,21 @@ interface AchievementsModalProps {
 
 type ProfileTabId = 'profile' | 'tasks' | 'settings';
 type BadgeCategory = 'all' | 'hug' | 'tag' | 'pizza' | 'donut' | 'arm' | 'saga' | 'arcade' | 'rank';
+type BadgeStatusFilter = 'all' | 'claimable' | 'in_progress' | 'maxed';
+
+const MATCH_MODE_LABELS: Record<MatchHistoryMode, { label: string; bg: string; text: string }> = {
+  'Hug (Ronnie)': { label: 'Hug · Ronnie', bg: '#FFE4EC', text: '#BE123C' },
+  'Hug (Jeo)': { label: 'Hug · Jeo Guard', bg: '#F3E8FF', text: '#6D28D9' },
+  'Tag / Habulan': { label: 'Habulan', bg: '#DBEAFE', text: '#1D4ED8' },
+  'Pasa-Picha': { label: 'Pasa Picha', bg: '#FFEDD5', text: '#C2410C' },
+  'Donut Dama': { label: 'Donut Dama', bg: '#FCE7F3', text: '#BE185D' },
+  'Arm Wrestling': { label: 'Arm Wrestle', bg: '#FEF3C7', text: '#B45309' },
+  'Housemate Saga': { label: 'Housemate Saga', bg: '#E0E7FF', text: '#4338CA' },
+  'Jigsaw Puzzle': { label: 'Jigsaw', bg: '#CCFBF1', text: '#0F766E' },
+  'Bangka Sea Race': { label: 'Trip to Palawan', bg: '#E0F2FE', text: '#0369A1' },
+  'Bangka Infinite': { label: 'Palawan Sea', bg: '#CFFAFE', text: '#0E7490' },
+  Multiplayer: { label: 'Multiplayer', bg: '#DCFCE7', text: '#047857' },
+};
 
 const CATEGORY_OPTIONS: Array<{ id: BadgeCategory; label: string }> = [
   { id: 'all', label: 'All' },
@@ -180,6 +221,9 @@ export function AchievementsModal({
   customCharacters = [],
   housemateRoster,
   favoriteCharacter = 'ronnie',
+  matchHistory = [],
+  pinnedBadgeIds = [],
+  onTogglePinBadge,
   onToggleMute,
   onChangeTouchControlsMode,
   onGoogleSignIn,
@@ -191,6 +235,8 @@ export function AchievementsModal({
 }: AchievementsModalProps) {
   const [activeTab, setActiveTab] = useState<ProfileTabId>('profile');
   const [category, setCategory] = useState<BadgeCategory>('all');
+  const [badgeStatusFilter, setBadgeStatusFilter] = useState<BadgeStatusFilter>('all');
+  const [roadmapTrack, setRoadmapTrack] = useState<AchievementTrack | null>(null);
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
   const [showRankTrailModal, setShowRankTrailModal] = useState<boolean>(false);
   const [isDraggingTrail, setIsDraggingTrail] = useState(false);
@@ -213,6 +259,7 @@ export function AchievementsModal({
   useEffect(() => {
     if (!open) {
       setShowRankTrailModal(false);
+      setRoadmapTrack(null);
       setEditingProfile(false);
       setRedeemResult(null);
       return;
@@ -260,11 +307,11 @@ export function AchievementsModal({
   };
 
   const trailNodes = useMemo(() => buildRankTrailNodes(), []);
-  // Unified wins count synced across Menu, Profile, Hub & Leaderboard
-  const rankWins = rankWinsProp ?? cloudProfile?.wins ?? (careerStats.mpWins + careerStats.gamesWon);
+  // Live synced Rank Stars across Menu, Profile, Hub & Leaderboard
+  const rankWins = rankWinsProp ?? rankState.stars;
   const rank = computeRankProgress(rankWins);
-  // Actual stars earned (for Grandmaster display)
-  const actualStars = cloudProfile?.totalStarsEarned ?? careerStats.totalStarsEarned ?? rankState.stars;
+  // Keep Grandmaster star readout strictly in sync with live Rank Stars
+  const actualStars = rankWins;
 
   // Convert vertical mouse-wheel scrolling cleanly into horizontal trail scroll
   useEffect(() => {
@@ -330,15 +377,20 @@ export function AchievementsModal({
   const claimableTiers = getClaimableTiers(careerStats);
   const claimableCoins = claimableTiers.reduce((sum, t) => sum + t.coinReward, 0);
 
-  const totalUnlockedTiers = ACHIEVEMENT_TRACKS.reduce((sum, track) => {
+  const visibleTracks = ACHIEVEMENT_TRACKS.filter((t) =>
+    isSecretTrackVisible(t, careerStats),
+  );
+  const visibleTotalTiers = visibleTracks.reduce((sum, t) => sum + t.tiers.length, 0);
+
+  const totalUnlockedTiers = visibleTracks.reduce((sum, track) => {
     const val = getTrackStatValue(careerStats, track);
     return sum + track.tiers.filter((t) => val >= t.threshold).length;
   }, 0);
 
   const filteredTracks =
     category === 'all'
-      ? ACHIEVEMENT_TRACKS
-      : ACHIEVEMENT_TRACKS.filter((t) => (t.category ?? 'hug') === category);
+      ? visibleTracks
+      : visibleTracks.filter((t) => (t.category ?? 'hug') === category);
 
   // Claimable badge tracks float to the front; once claimed they settle back
   // into their original config order (stable sort keeps relative order).
@@ -346,22 +398,83 @@ export function AchievementsModal({
     const statVal = getTrackStatValue(careerStats, track);
     return track.tiers.some((t) => statVal >= t.threshold && !claimedSet.has(t.id));
   };
-  const displayTracks = [...filteredTracks].sort(
+  const trackIsMaxed = (track: (typeof ACHIEVEMENT_TRACKS)[number]) => {
+    const statVal = getTrackStatValue(careerStats, track);
+    return (
+      track.tiers.every((t) => statVal >= t.threshold) &&
+      track.tiers.every((t) => claimedSet.has(t.id))
+    );
+  };
+  const statusCounts = {
+    all: filteredTracks.length,
+    claimable: filteredTracks.filter((t) => trackHasClaimable(t)).length,
+    in_progress: filteredTracks.filter((t) => !trackHasClaimable(t) && !trackIsMaxed(t)).length,
+    maxed: filteredTracks.filter((t) => trackIsMaxed(t)).length,
+  };
+  const statusFilteredTracks = filteredTracks.filter((track) => {
+    if (badgeStatusFilter === 'claimable') return trackHasClaimable(track);
+    if (badgeStatusFilter === 'maxed') return trackIsMaxed(track);
+    if (badgeStatusFilter === 'in_progress') return !trackHasClaimable(track) && !trackIsMaxed(track);
+    return true;
+  });
+  const displayTracks = [...statusFilteredTracks].sort(
     (a, b) => Number(trackHasClaimable(b)) - Number(trackHasClaimable(a)),
   );
 
+  const pinnedSet = new Set(pinnedBadgeIds);
+  const pinnedShowcaseTracks = pinnedBadgeIds
+    .map((id) => visibleTracks.find((t) => t.id === id))
+    .filter((t): t is AchievementTrack => Boolean(t))
+    .slice(0, 3);
+
   const playableCast = buildPlayableCastList(customCharacters, housemateRoster);
   const displayName = cloudProfile?.displayName || playerName || 'Housemate';
-  const displayCoins = cloudProfile ? Math.max(coins, cloudProfile.coins || 0) : coins;
+  // Live local coins already hydrate from cloud on sign-in and update immediately on spend/earn
+  const displayCoins = coins;
   const activeCharName =
     playableCast.find((c) => c.id === editFavChar)?.name ?? editFavChar;
 
   const totalHugsVal = Math.max(careerStats.totalHugs, cloudProfile?.totalHugs ?? 0);
   const gehleeHugsVal = Math.max(careerStats.gehleeHugs, cloudProfile?.gehleeHugs ?? 0);
   const tagsMadeVal = Math.max(careerStats.tagTagsMade, cloudProfile?.tagsMade ?? 0);
-  const mpWinsVal = Math.max(careerStats.mpWins, cloudProfile?.wins ?? 0);
-  const mpMatchesVal = Math.max(careerStats.mpMatchesPlayed, cloudProfile?.matchesPlayed ?? 0);
+  const mpWinsVal = careerStats.mpWins;
+  const localTotalWins =
+    careerStats.gamesWon +
+    careerStats.mpWins +
+    careerStats.tagWins +
+    careerStats.pasaPichaWins +
+    careerStats.donutWins +
+    careerStats.jeoDefenderWins +
+    (careerStats.armWrestlingWins ?? 0) +
+    (careerStats.sagaWins ?? 0);
+  const localTotalMatches =
+    careerStats.gamesPlayed +
+    careerStats.mpMatchesPlayed +
+    careerStats.tagGamesPlayed +
+    careerStats.pasaPichaPlayed +
+    careerStats.donutPlayed +
+    careerStats.jeoDefenderPlayed +
+    (careerStats.armWrestlingPlayed ?? 0) +
+    (careerStats.sagaPlayed ?? 0);
+  const totalWinsVal = Math.max(localTotalWins, cloudProfile?.wins ?? 0);
+  const totalMatchesVal = Math.max(localTotalMatches, cloudProfile?.matchesPlayed ?? 0, totalWinsVal);
+  const overallWinRatePct =
+    totalMatchesVal > 0 ? Math.min(100, Math.round((totalWinsVal / totalMatchesVal) * 100)) : 0;
+  const mpMatchesVal = careerStats.mpMatchesPlayed;
   const bonksVal = Math.max(careerStats.jeoDefenderBonks, cloudProfile?.bonksLanded ?? 0);
+
+  const isDemotionRisk =
+    !rank.isGrandmaster &&
+    rank.starsInLevel === 0 &&
+    rank.totalStars > 0 &&
+    (rankState.rankShields ?? 0) === 0;
+  const nextMajorTier = !rank.isGrandmaster
+    ? RANK_TIERS[Math.min(RANK_TIERS.length - 1, rank.tierIndex + 1)]
+    : null;
+  const nextTierPromoCoins =
+    nextMajorTier && !rankState.claimedTierRewards?.includes(nextMajorTier.id)
+      ? (TIER_PROMOTION_REWARDS[nextMajorTier.id] ?? 0)
+      : 0;
 
   return (
     <div
@@ -385,7 +498,7 @@ export function AchievementsModal({
               {TAB_TITLES[activeTab]}
             </h2>
             <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-[#F3E5CA] border border-[#DEC498] text-[10.5px] font-extrabold text-[#6E513E] tabular-nums">
-              {totalUnlockedTiers}/{ALL_ACHIEVEMENT_TIERS.length} Badges
+              {totalUnlockedTiers}/{visibleTotalTiers} Badges
             </span>
           </div>
 
@@ -532,6 +645,52 @@ export function AchievementsModal({
                         <Pencil className="w-4 h-4" />
                       </button>
                     </div>
+
+                    {/* Pinned Showcase Badges Row (up to 3) */}
+                    {!editingProfile && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-[#EFE0C3]">
+                        {pinnedShowcaseTracks.length > 0 ? (
+                          pinnedShowcaseTracks.map((track) => {
+                            const val = getTrackStatValue(careerStats, track);
+                            const unlocked = track.tiers.filter((t) => val >= t.threshold);
+                            const highestTier = unlocked[unlocked.length - 1] ?? track.tiers[0];
+                            return (
+                              <button
+                                key={track.id}
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setRoadmapTrack(track);
+                                }}
+                                title={`${track.trackTitle} · Lv.${unlocked.length}/${track.tiers.length}`}
+                                className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-xl bg-[#FBF2E1] hover:bg-[#F3E5CA] border border-[#DEC498] text-[10.5px] font-extrabold text-[#2B1B12] cursor-pointer max-w-[160px]"
+                              >
+                                <BadgeCrest
+                                  trackId={track.id}
+                                  level={highestTier.level}
+                                  unlocked={unlocked.length > 0}
+                                  accent={highestTier.accent}
+                                  className="w-5 h-5 shrink-0"
+                                />
+                                <span className="truncate">{track.trackTitle}</span>
+                              </button>
+                            );
+                          })
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              setActiveTab('tasks');
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FBF2E1] hover:bg-[#F3E5CA] border border-dashed border-[#CCA974] text-[10px] font-extrabold text-[#7A5B44] cursor-pointer"
+                          >
+                            <Pin className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
+                            <span>Pin up to 3 Showcase Badges in Badges tab</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {/* Google Account Quick Action (when not editing inline) */}
                     {!editingProfile && (
@@ -751,14 +910,24 @@ export function AchievementsModal({
                       </div>
                     ) : (
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: rank.starsRequired }).map((_, idx) => (
-                            <Star
-                              key={idx}
-                              className={`w-4 h-4 ${idx < rank.starsInLevel ? 'fill-current' : 'opacity-25'}`}
-                              style={{ color: rank.tier.accent }}
-                            />
-                          ))}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: rank.starsRequired }).map((_, idx) => (
+                              <Star
+                                key={idx}
+                                className={`w-4 h-4 ${idx < rank.starsInLevel ? 'fill-current' : 'opacity-25'}`}
+                                style={{ color: rank.tier.accent }}
+                              />
+                            ))}
+                          </div>
+                          {nextTierPromoCoins > 0 && nextMajorTier && (
+                            <span
+                              className="text-[10px] font-extrabold tabular-nums opacity-85"
+                              style={{ color: rank.tier.text }}
+                            >
+                              {nextMajorTier.label}: +{nextTierPromoCoins}c
+                            </span>
+                          )}
                         </div>
                         <div className="h-2 w-full rounded-full bg-black/15 overflow-hidden">
                           <div
@@ -768,6 +937,46 @@ export function AchievementsModal({
                         </div>
                       </div>
                     )}
+
+                    {/* Rank Shields, Win Streak & Demotion Warning Strip */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span
+                        title="Rank Protection Shield absorbs a -1 ★ loss automatically. Earned on tier promotion!"
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold tabular-nums ${
+                          (rankState.rankShields ?? 0) > 0
+                            ? 'bg-[#DBEAFE]/90 border-[#2563EB]/60 text-[#1E3A8A]'
+                            : 'bg-white/60 border-[#2B1B12]/20 text-[#6E513E]'
+                        }`}
+                      >
+                        <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>
+                          Shield {rankState.rankShields ?? 0}/{MAX_RANK_SHIELDS}
+                        </span>
+                      </span>
+
+                      {(rankState.winStreak ?? 0) > 0 && (
+                        <span
+                          title="Win 3 matches in a row for a +1 ★ Streak Bonus!"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[#92400E] text-[10px] font-extrabold tabular-nums"
+                        >
+                          <Flame className="w-3 h-3 text-[#EA580C] shrink-0" aria-hidden="true" />
+                          <span>
+                            {rankState.winStreak} Streak
+                            {rankState.bestWinStreak >= 2 ? ` · Best ${rankState.bestWinStreak}` : ''}
+                          </span>
+                        </span>
+                      )}
+
+                      {isDemotionRisk && (
+                        <span
+                          title="0 stars in current rank & no Shield — next loss drops 1 division"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEE2E2] border border-[#DC2626] text-[#991B1B] text-[10px] font-extrabold"
+                        >
+                          <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Demotion Risk</span>
+                        </span>
+                      )}
+                    </div>
                   </button>
                 </div>
 
@@ -918,8 +1127,8 @@ export function AchievementsModal({
                       accent: '#C2410C',
                     },
                     {
-                      label: 'MP Wins',
-                      val: mpWinsVal.toLocaleString(),
+                      label: 'Total Wins',
+                      val: totalWinsVal.toLocaleString(),
                       icon: Trophy,
                       bg: '#ECFDF5',
                       border: '#34D399',
@@ -949,14 +1158,45 @@ export function AchievementsModal({
                   ))}
                 </div>
 
+                {/* Overall Win Rate & Streak Strip */}
+                <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="px-2.5 py-1 rounded-xl bg-[#ECFDF5] border border-[#34D399] text-center shrink-0">
+                      <div className="font-display text-lg font-bold text-[#047857] leading-none tabular-nums">
+                        {overallWinRatePct}%
+                      </div>
+                      <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                        Win Rate
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#2B1B12] tabular-nums">
+                        <span>
+                          {totalWinsVal.toLocaleString()} Wins / {totalMatchesVal.toLocaleString()} Matches
+                        </span>
+                        <span className="text-[#EA580C] inline-flex items-center gap-0.5 shrink-0">
+                          <Flame className="w-3 h-3" aria-hidden="true" />
+                          Best Streak: {rankState.bestWinStreak ?? 0}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2 w-full rounded-full bg-[#EFE0C3] overflow-hidden border border-[#DEC498]">
+                        <div
+                          className="h-full rounded-full bg-[#059669] transition-all duration-300"
+                          style={{ width: `${overallWinRatePct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Mode Breakdown & Hug Clear Times */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  {/* Hug a Housemate Best Clear Times */}
-                  <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-3.5 space-y-2">
-                    <div className="flex items-center justify-between">
+                  {/* Hug a Housemate Best Clear Times (Ronnie & Jeo Modes) */}
+                  <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-bold text-[#2B1B12] flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-[#D92654]" />
-                        <span>Hug Best Clear Times</span>
+                        <span>Hug Mode Records</span>
                       </h3>
                       <span className="text-[10.5px] font-extrabold text-[#9A4B16]">
                         Gehlee Hugs: {gehleeHugsVal.toLocaleString()}
@@ -964,6 +1204,9 @@ export function AchievementsModal({
                     </div>
 
                     <div className="space-y-1.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#6E513E]">
+                        Ronnie Mode · Best Clear Times
+                      </div>
                       {DIFFICULTY_ORDER.map((id) => {
                         const cfg = DIFFICULTIES[id];
                         const rec = bestRecords[id];
@@ -994,6 +1237,43 @@ export function AchievementsModal({
                         );
                       })}
                     </div>
+
+                    <div className="pt-1 border-t border-[#E8D5B2] space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#6E513E]">
+                        <span>Jeo Defender Mode · Survivals</span>
+                        <span className="text-[#7C3AED] tabular-nums">
+                          {careerStats.jeoDefenderWins.toLocaleString()} Total Wins
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {DIFFICULTY_ORDER.map((id) => {
+                          const label = JEO_DIFFICULTY_LABELS[id];
+                          const dur = JEO_DIFFICULTY_DURATIONS[id];
+                          const wins =
+                            id === 'chill'
+                              ? (careerStats.jeoEasyWins ?? 0)
+                              : id === 'classic'
+                                ? (careerStats.jeoMediumWins ?? 0)
+                                : (careerStats.jeoHardWins ?? 0);
+                          return (
+                            <div
+                              key={`jeo-${id}`}
+                              className="rounded-xl bg-[#F3E8FF]/70 border border-[#D8B4FE] px-2 py-1.5 text-center"
+                            >
+                              <div className="font-display text-xs font-bold text-[#2B1B12]">
+                                {label}
+                              </div>
+                              <div className="text-[9.5px] font-bold text-[#6E513E] tabular-nums">
+                                {formatDuration(dur)}
+                              </div>
+                              <div className="mt-0.5 font-display text-xs font-bold text-[#6D28D9] tabular-nums">
+                                {wins.toLocaleString()} {wins === 1 ? 'win' : 'wins'}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
 
                   {/* All-Mode Activity Counters */}
@@ -1022,6 +1302,7 @@ export function AchievementsModal({
                         { label: 'Ship Votes', val: (careerStats.shipVotesCast ?? 0).toLocaleString() },
                         { label: 'Def. Wins', val: careerStats.jeoDefenderWins.toLocaleString() },
                         { label: 'Girls Saved', val: careerStats.jeoDefenderSaved.toLocaleString() },
+                        { label: 'MP Wins', val: mpWinsVal.toLocaleString() },
                         { label: 'MP Matches', val: mpMatchesVal.toLocaleString() },
                         { label: 'Jeo Bonks', val: bonksVal.toLocaleString() },
                       ].map((item) => (
@@ -1040,11 +1321,123 @@ export function AchievementsModal({
                     </div>
                   </div>
                 </div>
+
+                {/* Recent Match History (Last 10 Matches) */}
+                <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold text-[#2B1B12] flex items-center gap-1.5">
+                      <History className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
+                      <span>Recent Matches</span>
+                    </h3>
+                    <span className="text-[10px] font-extrabold text-[#7A5B44] tabular-nums">
+                      Last {matchHistory.length} / 10
+                    </span>
+                  </div>
+
+                  {matchHistory.length === 0 ? (
+                    <div className="rounded-xl bg-[#FBF2E1] border border-dashed border-[#DEC498] px-3 py-3 text-center text-xs font-bold text-[#7A5B44]">
+                      No matches recorded yet — finish any round to track your wins, stars, and streak here!
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {matchHistory.slice(0, 10).map((entry) => {
+                        const modeStyle = MATCH_MODE_LABELS[entry.mode];
+                        return (
+                          <div
+                            key={entry.id}
+                            className="rounded-xl bg-[#FBF2E1]/85 border border-[#E2CDA7] px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-black uppercase shrink-0 border ${
+                                  entry.isDraw
+                                    ? 'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]'
+                                    : entry.won
+                                      ? 'bg-[#DCFCE7] text-[#065F46] border-[#10B981]'
+                                      : 'bg-[#FEE2E2] text-[#991B1B] border-[#F87171]'
+                                }`}
+                              >
+                                {entry.isDraw ? 'DRAW' : entry.won ? 'WIN' : 'LOSS'}
+                              </span>
+                              <span
+                                className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shrink-0"
+                                style={{ backgroundColor: modeStyle.bg, color: modeStyle.text }}
+                              >
+                                {modeStyle.label}
+                              </span>
+                              {entry.detail && (
+                                <span className="text-[10.5px] font-bold text-[#5A3F2D] truncate hidden sm:inline">
+                                  {entry.detail}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                              {entry.shieldSaved ? (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#DBEAFE] border border-[#60A5FA] text-[#1E40AF] text-[10px] font-extrabold">
+                                  <Shield className="w-2.5 h-2.5" aria-hidden="true" />
+                                  Saved
+                                </span>
+                              ) : entry.starDelta !== 0 ? (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                                    entry.starDelta > 0
+                                      ? 'bg-[#FEF3C7] text-[#B45309]'
+                                      : 'bg-[#FEE2E2] text-[#B91C1C]'
+                                  }`}
+                                >
+                                  {entry.starDelta > 0 ? `+${entry.starDelta}` : entry.starDelta} ★
+                                </span>
+                              ) : null}
+
+                              {entry.streakBonus && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#FFEDD5] text-[#C2410C] text-[9.5px] font-extrabold">
+                                  <Flame className="w-2.5 h-2.5" aria-hidden="true" />
+                                  +1★
+                                </span>
+                              )}
+
+                              {entry.coinsEarned > 0 && (
+                                <span className="text-[10.5px] font-extrabold text-[#B45309]">
+                                  +{entry.coinsEarned}c
+                                </span>
+                              )}
+
+                              <span className="text-[9.5px] font-bold text-[#8C7056] w-11 text-right">
+                                {formatMatchRelativeTime(entry.timestampMs)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {activeTab === 'tasks' && (
               <div className="space-y-2.5 animate-tab-switch">
+                {/* Sticky/Top Claim All Ready Banner */}
+                {claimableTiers.length > 0 && (
+                  <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] px-3 py-2 flex items-center justify-between gap-2 flex-wrap shadow-[0_2px_0_rgba(5,150,105,0.2)]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-4 h-4 text-[#059669] shrink-0" aria-hidden="true" />
+                      <span className="text-xs font-extrabold text-[#065F46]">
+                        {claimableTiers.length} badge {claimableTiers.length === 1 ? 'reward' : 'rewards'} ready to claim!
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onClaimRewards(claimableTiers)}
+                      className="ui-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#059669] hover:bg-[#047857] text-white border-2 border-[#2B1B12] text-xs font-extrabold cursor-pointer whitespace-nowrap tabular-nums"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Claim All (+{claimableCoins}c)</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Category Filter Row */}
                 <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                   {CATEGORY_OPTIONS.map((opt) => (
@@ -1065,121 +1458,230 @@ export function AchievementsModal({
                   ))}
                 </div>
 
-                {/* Badges Grid */}
-                <div
-                  key={`tasks-${category}`}
-                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
-                >
-                  {displayTracks.map((track) => {
-                    const statVal = getTrackStatValue(careerStats, track);
-                    const unlockedTiers = track.tiers.filter((t) => statVal >= t.threshold);
-                    const claimableTier = track.tiers.find(
-                      (t) => statVal >= t.threshold && !claimedSet.has(t.id),
-                    );
-                    const nextLockedTier = track.tiers.find((t) => statVal < t.threshold);
-                    const finalTier = track.tiers[track.tiers.length - 1];
-                    const focusTier = claimableTier ?? nextLockedTier ?? finalTier;
-
-                    const allClaimed =
-                      unlockedTiers.length === track.tiers.length && !claimableTier;
-                    const progressCap = focusTier.threshold;
-                    const progressVal = Math.min(statVal, progressCap);
-                    const pct = Math.min(100, Math.round((progressVal / progressCap) * 100));
-
-                    return (
-                      <div
-                        key={track.id}
-                        className={`ui-card rounded-2xl border-2 px-3 py-2 flex flex-col justify-between gap-1.5 ${claimableTier
-                          ? 'bg-[#FFFDF6] border-[#059669] shadow-[0_3px_0_#059669]'
-                          : unlockedTiers.length > 0
-                            ? 'bg-[#FFFDF8] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
-                            : 'bg-[#F5E8D0]/80 border-[#DEC498]'
-                          }`}
+                {/* Status Filter Chips + Showcase Pin Counter */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {(
+                      [
+                        { id: 'all', label: `All (${statusCounts.all})` },
+                        { id: 'claimable', label: `Claimable (${statusCounts.claimable})` },
+                        { id: 'in_progress', label: `In Progress (${statusCounts.in_progress})` },
+                        { id: 'maxed', label: `Maxed (${statusCounts.maxed})` },
+                      ] as Array<{ id: BadgeStatusFilter; label: string }>
+                    ).map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          setBadgeStatusFilter(chip.id);
+                        }}
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold whitespace-nowrap cursor-pointer tabular-nums ${
+                          badgeStatusFilter === chip.id
+                            ? 'bg-[#2B1B12] text-[#FDE68A] border-[#2B1B12]'
+                            : 'bg-[#FBF2E1] text-[#6E513E] border-[#DEC498] hover:bg-[#F3E5CA]'
+                        }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <BadgeCrest
-                            trackId={track.id}
-                            level={focusTier.level}
-                            unlocked={unlockedTiers.length > 0}
-                            accent={focusTier.accent}
-                            className="w-10 h-10 shrink-0"
-                          />
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                  {onTogglePinBadge && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#7A5B44] tabular-nums">
+                      <Pin className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
+                      <span>Showcase: {pinnedBadgeIds.length}/3 pinned</span>
+                    </span>
+                  )}
+                </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A4B16] truncate">
-                                {track.trackTitle} · Lv. {unlockedTiers.length}/{track.tiers.length}
-                              </span>
-                              {allClaimed ? (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#059669] whitespace-nowrap">
-                                  <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
-                                  Max
-                                </span>
-                              ) : claimableTier ? (
-                                <span className="text-[10px] font-extrabold text-[#059669] whitespace-nowrap">
-                                  Claim!
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-extrabold text-[#7A5B44] inline-flex items-center gap-0.5 whitespace-nowrap">
-                                  <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                                  Lv.{focusTier.level}
-                                </span>
-                              )}
-                            </div>
+                {/* Badges Grid */}
+                {displayTracks.length === 0 ? (
+                  <div className="rounded-2xl bg-[#FBF2E1] border-2 border-dashed border-[#DEC498] px-4 py-8 text-center text-xs font-extrabold text-[#7A5B44]">
+                    No badges match this filter right now. Try switching back to &ldquo;All&rdquo;!
+                  </div>
+                ) : (
+                  <div
+                    key={`tasks-${category}-${badgeStatusFilter}`}
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
+                  >
+                    {displayTracks.map((track) => {
+                      const statVal = getTrackStatValue(careerStats, track);
+                      const unlockedTiers = track.tiers.filter((t) => statVal >= t.threshold);
+                      const claimableTier = track.tiers.find(
+                        (t) => statVal >= t.threshold && !claimedSet.has(t.id),
+                      );
+                      const nextLockedTier = track.tiers.find((t) => statVal < t.threshold);
+                      const finalTier = track.tiers[track.tiers.length - 1];
+                      const focusTier = claimableTier ?? nextLockedTier ?? finalTier;
 
-                            <h3 className="font-display text-sm font-bold text-[#2B1B12] leading-tight truncate">
-                              {focusTier.title}
-                            </h3>
+                      const allClaimed =
+                        unlockedTiers.length === track.tiers.length && !claimableTier;
+                      const progressCap = focusTier.threshold;
+                      const progressVal = Math.min(statVal, progressCap);
+                      const pct = Math.min(100, Math.round((progressVal / progressCap) * 100));
+                      const isPinned = pinnedSet.has(track.id);
+                      const canPin = Boolean(onTogglePinBadge) && unlockedTiers.length > 0;
 
-                            <p className="text-[10.5px] font-bold text-[#6E513E] leading-tight truncate">
-                              {focusTier.description}
-                            </p>
-                          </div>
-                        </div>
-
-                        {claimableTier ? (
-                          <div className="flex items-center justify-between gap-2 pt-0.5">
-                            <span className="text-[10.5px] font-extrabold text-[#047857] tabular-nums">
-                              {formatCompactNum(progressVal)} / {formatCompactNum(progressCap)} ready
-                            </span>
+                      return (
+                        <div
+                          key={track.id}
+                          className={`ui-card rounded-2xl border-2 px-3 py-2 flex flex-col justify-between gap-1.5 ${claimableTier
+                            ? 'bg-[#FFFDF6] border-[#059669] shadow-[0_3px_0_#059669]'
+                            : unlockedTiers.length > 0
+                              ? 'bg-[#FFFDF8] border-[#2B1B12] shadow-[0_2px_0_#2B1B12]'
+                              : 'bg-[#F5E8D0]/80 border-[#DEC498]'
+                            }`}
+                        >
+                          <div className="flex items-center gap-2.5">
                             <button
                               type="button"
-                              onClick={() => onClaimRewards([claimableTier])}
-                              className="ui-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] text-white border border-[#2B1B12] text-[10.5px] font-extrabold cursor-pointer whitespace-nowrap tabular-nums"
+                              onClick={() => {
+                                sound.playClick();
+                                setRoadmapTrack(track);
+                              }}
+                              title={`View ${track.trackTitle} tier roadmap`}
+                              className="shrink-0 cursor-pointer hover:scale-105 transition-transform"
                             >
-                              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              <span>+{claimableTier.coinReward}c</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center justify-between text-[10px] font-extrabold text-[#5A3F2D] tabular-nums">
-                              <span>
-                                {formatCompactNum(progressVal)} / {formatCompactNum(progressCap)}
-                              </span>
-                              <span>
-                                {allClaimed ? 'Completed' : `+${focusTier.coinReward}c`}
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full rounded-full bg-[#E3D1B1] overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all duration-300"
-                                style={{
-                                  width: `${allClaimed ? 100 : pct}%`,
-                                  backgroundColor: allClaimed
-                                    ? '#059669'
-                                    : unlockedTiers.length > 0
-                                      ? focusTier.accent
-                                      : '#9A7C58',
-                                }}
+                              <BadgeCrest
+                                trackId={track.id}
+                                level={focusTier.level}
+                                unlocked={unlockedTiers.length > 0}
+                                accent={focusTier.accent}
+                                className="w-10 h-10"
                               />
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A4B16] truncate">
+                                  {track.trackTitle} · Lv. {unlockedTiers.length}/{track.tiers.length}
+                                </span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {canPin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        sound.playClick();
+                                        onTogglePinBadge?.(track.id);
+                                      }}
+                                      title={
+                                        isPinned
+                                          ? 'Unpin from Profile Showcase'
+                                          : 'Pin to Profile & Leaderboard Showcase (max 3)'
+                                      }
+                                      aria-label={
+                                        isPinned
+                                          ? `Unpin ${track.trackTitle}`
+                                          : `Pin ${track.trackTitle} to showcase`
+                                      }
+                                      className={`w-5 h-5 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                                        isPinned
+                                          ? 'bg-[#FEF3C7] border-[#D97706] text-[#B45309]'
+                                          : 'bg-[#FBF2E1] border-[#DEC498] text-[#8C7056] hover:text-[#2B1B12]'
+                                      }`}
+                                    >
+                                      <Pin className="w-3 h-3" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sound.playClick();
+                                      setRoadmapTrack(track);
+                                    }}
+                                    title="View all tiers & rewards"
+                                    aria-label={`View ${track.trackTitle} roadmap`}
+                                    className="w-5 h-5 rounded-md bg-[#FBF2E1] hover:bg-[#EFE0C3] border border-[#DEC498] text-[#6E513E] flex items-center justify-center cursor-pointer"
+                                  >
+                                    <ListChecks className="w-3 h-3" aria-hidden="true" />
+                                  </button>
+                                  {allClaimed ? (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#059669] whitespace-nowrap">
+                                      <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
+                                      Max
+                                    </span>
+                                  ) : claimableTier ? (
+                                    <span className="text-[10px] font-extrabold text-[#059669] whitespace-nowrap">
+                                      Claim!
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-extrabold text-[#7A5B44] inline-flex items-center gap-0.5 whitespace-nowrap">
+                                      <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                                      Lv.{focusTier.level}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <h3 className="font-display text-sm font-bold text-[#2B1B12] leading-tight truncate">
+                                {focusTier.title}
+                              </h3>
+
+                              <p className="text-[10.5px] font-bold text-[#6E513E] leading-tight truncate">
+                                {focusTier.description}
+                              </p>
+
+                              {focusTier.skinRewardId && (() => {
+                                const rwSkin = SHOP_SKINS.find((s) => s.id === focusTier.skinRewardId);
+                                if (!rwSkin) return null;
+                                return (
+                                  <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#E0F2FE] border border-[#0284C7] text-[9.5px] font-black text-[#0369A1] max-w-full">
+                                    <Crown className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      Skin Reward: {rwSkin.name}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+
+                          {claimableTier ? (
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="text-[10.5px] font-extrabold text-[#047857] tabular-nums">
+                                {formatCompactNum(progressVal)} / {formatCompactNum(progressCap)} ready
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onClaimRewards([claimableTier])}
+                                className="ui-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] text-white border border-[#2B1B12] text-[10.5px] font-extrabold cursor-pointer whitespace-nowrap tabular-nums"
+                              >
+                                <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {claimableTier.skinRewardId ? 'Claim Skin!' : `+${claimableTier.coinReward}c`}
+                                </span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[10px] font-extrabold text-[#5A3F2D] tabular-nums">
+                                <span>
+                                  {formatCompactNum(progressVal)} / {formatCompactNum(progressCap)}
+                                </span>
+                                <span>
+                                  {allClaimed ? 'Completed' : `+${focusTier.coinReward}c`}
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-[#E3D1B1] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${allClaimed ? 100 : pct}%`,
+                                    backgroundColor: allClaimed
+                                      ? '#059669'
+                                      : unlockedTiers.length > 0
+                                        ? focusTier.accent
+                                        : '#9A7C58',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1425,6 +1927,147 @@ export function AchievementsModal({
             </div>
           </div>
         )}
+
+        {/* Badge Track Milestone Roadmap Modal */}
+        {roadmapTrack && (() => {
+          const statVal = getTrackStatValue(careerStats, roadmapTrack);
+          const unlockedCount = roadmapTrack.tiers.filter((t) => statVal >= t.threshold).length;
+          const isPinned = pinnedSet.has(roadmapTrack.id);
+          return (
+            <div
+              onClick={() => setRoadmapTrack(null)}
+              className="absolute inset-0 z-30 flex items-center justify-center bg-[#221710]/60 backdrop-blur-[2px] p-3 sm:p-5 animate-backdrop-in"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md max-h-[85dvh] rounded-3xl bg-[#FFF9EE] border-[3px] border-[#2B1B12] shadow-[0_10px_0_#2B1B12,0_20px_40px_rgba(0,0,0,0.45)] p-4 sm:p-5 flex flex-col gap-3 overflow-hidden animate-pop-in"
+              >
+                <div className="flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <BadgeCrest
+                      trackId={roadmapTrack.id}
+                      level={Math.max(1, unlockedCount)}
+                      unlocked={unlockedCount > 0}
+                      accent={roadmapTrack.tiers[Math.max(0, unlockedCount - 1)]?.accent ?? '#D97706'}
+                      className="w-11 h-11 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="font-display text-lg font-bold text-[#2B1B12] leading-tight truncate">
+                        {roadmapTrack.trackTitle}
+                      </h3>
+                      <p className="text-[11px] font-extrabold text-[#6E513E] tabular-nums">
+                        Current Progress: {statVal.toLocaleString()} · {unlockedCount}/{roadmapTrack.tiers.length} Tiers
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {onTogglePinBadge && unlockedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          onTogglePinBadge(roadmapTrack.id);
+                        }}
+                        className={`px-2 py-1 rounded-xl border-2 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer ${
+                          isPinned
+                            ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
+                            : 'bg-[#F3E5CA] border-[#2B1B12] text-[#2B1B12]'
+                        }`}
+                      >
+                        <Pin className="w-3 h-3" aria-hidden="true" />
+                        <span>{isPinned ? 'Pinned' : 'Pin'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setRoadmapTrack(null)}
+                      aria-label="Close roadmap"
+                      className="w-8 h-8 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] border-2 border-[#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+                  {roadmapTrack.tiers.map((tier) => {
+                    const unlocked = statVal >= tier.threshold;
+                    const claimed = claimedSet.has(tier.id);
+                    const claimable = unlocked && !claimed;
+                    const skinReward = tier.skinRewardId
+                      ? SHOP_SKINS.find((s) => s.id === tier.skinRewardId)
+                      : null;
+                    return (
+                      <div
+                        key={tier.id}
+                        className={`rounded-2xl border-2 px-3 py-2 flex items-center justify-between gap-2.5 ${
+                          claimable
+                            ? 'bg-[#ECFDF5] border-[#059669]'
+                            : claimed
+                              ? 'bg-[#FFFDF8] border-[#DEC498]'
+                              : 'bg-[#F5E8D0]/70 border-[#E2CDA7] opacity-85'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <BadgeCrest
+                            trackId={roadmapTrack.id}
+                            level={tier.level}
+                            unlocked={unlocked}
+                            accent={tier.accent}
+                            className="w-9 h-9 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[9.5px] font-black uppercase tracking-wider text-[#9A4B16]">
+                                Lv.{tier.level}
+                              </span>
+                              <span className="font-display text-sm font-bold text-[#2B1B12] truncate">
+                                {tier.title}
+                              </span>
+                            </div>
+                            <p className="text-[10.5px] font-bold text-[#6E513E] leading-tight">
+                              {tier.description}
+                            </p>
+                            {skinReward && (
+                              <span className="mt-0.5 inline-flex items-center gap-1 text-[9.5px] font-black text-[#0369A1]">
+                                <Crown className="w-2.5 h-2.5" aria-hidden="true" />
+                                Skin: {skinReward.name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          {claimable ? (
+                            <button
+                              type="button"
+                              onClick={() => onClaimRewards([tier])}
+                              className="ui-btn px-2.5 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] text-white border border-[#2B1B12] text-[10.5px] font-extrabold cursor-pointer whitespace-nowrap tabular-nums"
+                            >
+                              {skinReward ? 'Claim!' : `+${tier.coinReward}c`}
+                            </button>
+                          ) : claimed ? (
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#34D399] text-[#065F46] text-[10px] font-extrabold">
+                              <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
+                              Claimed
+                            </span>
+                          ) : (
+                            <div className="text-[10px] font-extrabold text-[#7A5B44] tabular-nums">
+                              <div>+{tier.coinReward}c</div>
+                              <div className="text-[9px] opacity-80">
+                                {Math.min(statVal, tier.threshold).toLocaleString()}/{tier.threshold.toLocaleString()}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

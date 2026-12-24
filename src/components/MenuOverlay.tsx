@@ -1,16 +1,17 @@
 import {
+  Anchor,
   ArrowLeft,
   Backpack,
   CalendarCheck,
-  ChevronLeft,
   ChevronRight,
+  Flag,
   Flame,
   Gamepad2,
-  Gift,
-  HelpCircle,
   Heart,
   HeartHandshake,
+  HelpCircle,
   ImagePlus,
+  Infinity as InfinityIcon,
   Mail,
   Megaphone,
   Palette,
@@ -19,14 +20,13 @@ import {
   Puzzle,
   Ship,
   ShoppingBag,
-  Snowflake,
   Sparkles,
   Trophy,
   User,
   Users,
   X,
 } from 'lucide-react';
-import { type ChangeEvent, type ComponentType, useRef, useState } from 'react';
+import { type ChangeEvent, type ComponentType, useEffect, useRef, useState } from 'react';
 import previewDonut from '../assets/images/preview_dowee_donut_1797657211934.jpg';
 import previewHug from '../assets/images/preview_hug_game_1797657211517.jpg';
 import previewPizza from '../assets/images/preview_pasa_picha_1797657212342.jpg';
@@ -37,7 +37,10 @@ import {
   formatClearTime,
   formatDuration,
   getClaimableTiers,
+  getDifficultyDurationSec,
+  getDifficultyLabel,
 } from '../game/config';
+import type { BangkaSubMode } from '../game/bangkaCourse';
 import type { CustomCharacterConfig } from '../game/customCharacter';
 import type { LocalMiniGameConfig } from '../game/localMiniGameRunner';
 import type { LocalTagStartOptions } from '../game/localTagRunner';
@@ -47,6 +50,7 @@ import type { BestRecordsMap, CareerStats, DifficultyId, HugPlayerRole } from '.
 import { ARM_ROSTER, getArmOpponentLadder } from './ArmWrestlingGame';
 import { FlexedArmIcon } from './ArmWrestleIcon';
 import { buildPlayableCastList, CastAvatar } from './CastAvatar';
+import { CoinBadge } from './CoinBadge';
 import { GroupPhotoCanvas } from './GroupPhotoCanvas';
 import { SAGA_STAGES, type SagaStageId } from './HousemateSagaGame';
 import type { InfoModalSection } from './IntroScreens';
@@ -62,58 +66,21 @@ import { UpdateNoticeModal } from './UpdateNoticeModal';
 
 const UPDATE_NOTICE_SEEN_KEY = 'hh_seen_update_notice_dec2026';
 
-const TIKTOK_URL = 'https://www.tiktok.com/@urcreep';
-const DONATION_PHONE = '09632596261';
-
-type DonationChannelId = 'gcash' | 'maribank' | 'maya';
-
-interface DonationChannel {
-  id: DonationChannelId;
-  label: string;
-  qrSrc: string;
-  hint: string;
-  phone?: string;
-  activeTabClass: string;
-  badgeClass: string;
-  frameBorderClass: string;
-}
-
-const DONATION_CHANNELS: DonationChannel[] = [
-  {
-    id: 'gcash',
-    label: 'GCash',
-    qrSrc: '/assets/aistudio/image_a22217ac.png',
-    hint: 'Scan the GCash QR (InstaPay / QRPh) or copy the number below.',
-    phone: DONATION_PHONE,
-    activeTabClass: 'bg-[#007DFE] text-white border-[#0056B3] shadow-[0_2px_0_#004799]',
-    badgeClass: 'bg-[#007DFE] text-white border-white/60',
-    frameBorderClass: 'border-[#007DFE]',
-  },
-  {
-    id: 'maribank',
-    label: 'MariBank',
-    qrSrc: '/assets/aistudio/image_7cfdcbae.png',
-    hint: 'Scan the MariBank QR (works via InstaPay / QRPh from any bank or e-wallet).',
-    activeTabClass: 'bg-[#EA580C] text-white border-[#9A3412] shadow-[0_2px_0_#9A3412]',
-    badgeClass: 'bg-[#EA580C] text-white border-[#FDE68A]/70',
-    frameBorderClass: 'border-[#EA580C]',
-  },
-  {
-    id: 'maya',
-    label: 'Maya',
-    qrSrc: '/assets/aistudio/image_2c364632.png',
-    hint: 'Scan the Maya QR (InstaPay / QRPh) or copy the number below.',
-    phone: DONATION_PHONE,
-    activeTabClass: 'bg-[#059669] text-white border-[#065F46] shadow-[0_2px_0_#065F46]',
-    badgeClass: 'bg-[#059669] text-white border-[#A7F3D0]/70',
-    frameBorderClass: 'border-[#059669]',
-  },
-];
+const TIKTOK_URL = 'https://www.tiktok.com/@jeanaih';
+const X_URL = 'https://x.com/Jeanaih1';
 
 function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
       <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+    </svg>
+  );
+}
+
+function XSocialIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   );
 }
@@ -433,6 +400,523 @@ function ChristmasMenuTitle() {
   );
 }
 
+/** Generate a smooth scalloped medallion SVG path (for the 2027 New Year seal) */
+function buildScallopedSealPath(cx: number, cy: number, innerR: number, outerR: number, lobes: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < lobes; i++) {
+    const a0 = (i / lobes) * Math.PI * 2;
+    const aMid = ((i + 0.5) / lobes) * Math.PI * 2;
+    const a1 = ((i + 1) / lobes) * Math.PI * 2;
+    const x0 = cx + Math.cos(a0) * innerR;
+    const y0 = cy + Math.sin(a0) * innerR;
+    const xCtrl = cx + Math.cos(aMid) * outerR;
+    const yCtrl = cy + Math.sin(aMid) * outerR;
+    const x1 = cx + Math.cos(a1) * innerR;
+    const y1 = cy + Math.sin(a1) * innerR;
+    if (i === 0) pts.push(`M${x0.toFixed(2)} ${y0.toFixed(2)}`);
+    pts.push(`Q${xCtrl.toFixed(2)} ${yCtrl.toFixed(2)} ${x1.toFixed(2)} ${y1.toFixed(2)}`);
+  }
+  pts.push('Z');
+  return pts.join(' ');
+}
+
+const NY_SEAL_PATH = buildScallopedSealPath(0, 0, 31.5, 39, 16);
+
+const NY_BOKEH_DOTS = [
+  { left: '4%', top: '34%', size: 5.5, delay: '0s', duration: '4.1s', gold: false },
+  { left: '19%', top: '8%', size: 4.5, delay: '-1.3s', duration: '3.9s', gold: true },
+  { left: '34%', top: '14%', size: 4, delay: '-2.2s', duration: '4.4s', gold: false },
+  { left: '53%', top: '6%', size: 5, delay: '-0.8s', duration: '4.0s', gold: true },
+  { left: '68%', top: '18%', size: 5.5, delay: '-2.9s', duration: '4.5s', gold: false },
+  { left: '84%', top: '4%', size: 4.5, delay: '-1.7s', duration: '3.8s', gold: true },
+  { left: '95%', top: '38%', size: 5, delay: '-3.1s', duration: '4.2s', gold: false },
+];
+
+/**
+ * Checks whether the New Year animated title should be shown:
+ * - Active starting December 31 at 12:00 PM (Philippine Standard Time, UTC+8) through January 31.
+ * - Otherwise keeps ChristmasMenuTitle active.
+ * - Supports optional ?title=newyear or ?title=christmas URL preview param for testing.
+ */
+function getSeasonalTitleInfo(nowMs: number): { mode: 'christmas' | 'newyear'; year: number } {
+  if (typeof window !== 'undefined') {
+    const param = new URLSearchParams(window.location.search).get('title')?.toLowerCase();
+    if (param === 'newyear') return { mode: 'newyear', year: 2027 };
+    if (param === 'christmas') return { mode: 'christmas', year: 2026 };
+  }
+  // Shift to Philippine Standard Time (UTC+8)
+  const ph = new Date(nowMs + 8 * 60 * 60 * 1000);
+  const year = ph.getUTCFullYear();
+  const month = ph.getUTCMonth(); // 0 = Jan, 11 = Dec
+  const day = ph.getUTCDate();
+  const hour = ph.getUTCHours();
+
+  if (month === 11 && day === 31 && hour >= 12) {
+    return { mode: 'newyear', year: year + 1 };
+  }
+  if (month === 0) {
+    return { mode: 'newyear', year };
+  }
+  return { mode: 'christmas', year };
+}
+
+function NewYearMenuTitle({ year = 2027 }: { year?: number }) {
+  const mainBurstRays: Array<{ deg: number; len: number; color: string; curve: number }> = [
+    { deg: -90, len: 30, color: '#E14942', curve: 4 },
+    { deg: -62, len: 25, color: '#F2B732', curve: 3 },
+    { deg: -36, len: 28, color: '#2A65B3', curve: 4 },
+    { deg: -10, len: 26, color: '#E14942', curve: 3 },
+    { deg: 18, len: 24, color: '#F2B732', curve: -3 },
+    { deg: 46, len: 22, color: '#2A65B3', curve: -4 },
+    { deg: 78, len: 20, color: '#E14942', curve: -3 },
+    { deg: 120, len: 21, color: '#F2B732', curve: -3 },
+    { deg: 156, len: 23, color: '#2A65B3', curve: 3 },
+    { deg: -162, len: 25, color: '#F2B732', curve: 4 },
+    { deg: -128, len: 27, color: '#2A65B3', curve: 4 },
+  ];
+
+  const miniBurstRays: Array<{ deg: number; len: number; color: string }> = [
+    { deg: -90, len: 14, color: '#E14942' },
+    { deg: -45, len: 13, color: '#F2B732' },
+    { deg: 0, len: 14, color: '#2A65B3' },
+    { deg: 45, len: 12, color: '#E14942' },
+    { deg: 90, len: 13, color: '#F2B732' },
+    { deg: 135, len: 12, color: '#2A65B3' },
+    { deg: 180, len: 13, color: '#E14942' },
+    { deg: -135, len: 13, color: '#F2B732' },
+  ];
+
+  return (
+    <h1
+      aria-label={`THE HOUSEMATES ${year}`}
+      className="relative inline-flex items-center justify-center select-none px-3 sm:px-5 pt-1"
+    >
+      {/* Floating golden & pearl celebration bokeh particles */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-x-5 -inset-y-3 overflow-visible z-20"
+      >
+        {NY_BOKEH_DOTS.map((d, idx) => (
+          <span
+            key={idx}
+            className="ny-bokeh-float absolute rounded-full"
+            style={{
+              left: d.left,
+              top: d.top,
+              width: `${d.size}px`,
+              height: `${d.size}px`,
+              backgroundColor: d.gold ? '#F6D365' : '#FFFFFF',
+              boxShadow: d.gold
+                ? '0 0 7px rgba(246,211,101,0.95)'
+                : '0 0 6px rgba(255,255,255,0.95)',
+              animationDelay: d.delay,
+              animationDuration: d.duration,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Main New Year 2027 Wordmark with Scalloped 2027 Seal & Sticker Fireworks */}
+      <svg
+        viewBox="0 0 780 132"
+        className="relative z-10 w-[min(94vw,350px)] sm:w-[min(88vw,555px)] lg:w-[660px] h-auto overflow-visible"
+        role="img"
+        aria-hidden="true"
+      >
+        <defs>
+          {/* Metallic Liquid Gold Gradient for "THE" and "2027" */}
+          <linearGradient id="nyGoldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFF0A8" />
+            <stop offset="32%" stopColor="#F5CA4E" />
+            <stop offset="68%" stopColor="#DA9A24" />
+            <stop offset="100%" stopColor="#BA7714" />
+          </linearGradient>
+          <linearGradient id="nySealGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FCE786" />
+            <stop offset="50%" stopColor="#EBB434" />
+            <stop offset="100%" stopColor="#C88718" />
+          </linearGradient>
+          {/* Glossy Midnight Royal Navy Gradient for "HOUSEMATES" */}
+          <linearGradient id="nyNavyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#26599E" />
+            <stop offset="45%" stopColor="#173A72" />
+            <stop offset="100%" stopColor="#0E254D" />
+          </linearGradient>
+          <linearGradient id="nyNavyGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="nyGoldSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="50%" stopColor="#FFFBEB" stopOpacity="0.78" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <filter id="nyDropShadow" x="-8%" y="-10%" width="116%" height="135%">
+            <feDropShadow dx="0" dy="5" stdDeviation="3.5" floodColor="#422719" floodOpacity="0.22" />
+          </filter>
+          {/* Clip paths matching exact letter silhouettes for glossy sheen & gold shimmer */}
+          <clipPath id="nyAllLettersClip">
+            <text
+              x="390"
+              y="102"
+              textAnchor="middle"
+              fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+              fontWeight="700"
+              fontSize="68"
+              letterSpacing="1.2"
+            >
+              THE HOUSEMATES
+            </text>
+          </clipPath>
+        </defs>
+
+        {/* Ambient pastel-festive background mini fireworks */}
+        <g opacity="0.72">
+          {/* Top-left-center firework above THE / HO */}
+          <g transform="translate(210, 20)">
+            <g className="ny-ambient-burst" style={{ animationDelay: '-0.4s' }}>
+              {miniBurstRays.map((r, i) => {
+                const rad = (r.deg * Math.PI) / 180;
+                const x1 = Math.cos(rad) * 5;
+                const y1 = Math.sin(rad) * 5;
+                const x2 = Math.cos(rad) * (r.len + 7);
+                const y2 = Math.sin(rad) * (r.len + 7);
+                return (
+                  <g key={i}>
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={r.color}
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx={Math.cos(rad) * (r.len + 10.5)}
+                      cy={Math.sin(rad) * (r.len + 10.5)}
+                      r="1.4"
+                      fill={r.color}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          </g>
+
+          {/* Upper-right ambient mini firework */}
+          <g transform="translate(612, 18)">
+            <g className="ny-ambient-burst" style={{ animationDelay: '-2.0s' }}>
+              {miniBurstRays.map((r, i) => {
+                const rad = (r.deg * Math.PI) / 180;
+                return (
+                  <line
+                    key={i}
+                    x1={Math.cos(rad) * 3.5}
+                    y1={Math.sin(rad) * 3.5}
+                    x2={Math.cos(rad) * r.len}
+                    y2={Math.sin(rad) * r.len}
+                    stroke={r.color}
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+          </g>
+
+          {/* Lower-left ambient mini firework */}
+          <g transform="translate(30, 102)">
+            <g className="ny-ambient-burst" style={{ animationDelay: '-1.3s' }}>
+              {miniBurstRays.map((r, i) => {
+                const rad = (r.deg * Math.PI) / 180;
+                return (
+                  <line
+                    key={i}
+                    x1={Math.cos(rad) * 3}
+                    y1={Math.sin(rad) * 3}
+                    x2={Math.cos(rad) * (r.len - 2)}
+                    y2={Math.sin(rad) * (r.len - 2)}
+                    stroke={r.color}
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+          </g>
+        </g>
+
+        {/* Gold 4-point twinkling star sparkles flanking the wordmark */}
+        <g className="xmas-sparkle" style={{ transformOrigin: '146px 46px' }}>
+          <path
+            d="M146 34 L148.6 43.4 L158 46 L148.6 48.6 L146 58 L143.4 48.6 L134 46 L143.4 43.4 Z"
+            fill="#F3C14B"
+          />
+        </g>
+        <g className="xmas-sparkle" style={{ transformOrigin: '86px 104px', animationDelay: '-1.1s' }}>
+          <path
+            d="M86 95 L88.2 101.8 L95 104 L88.2 106.2 L86 113 L83.8 106.2 L77 104 L83.8 101.8 Z"
+            fill="#F5CE67"
+          />
+        </g>
+        <g className="xmas-sparkle" style={{ transformOrigin: '430px 18px', animationDelay: '-0.6s' }}>
+          <path
+            d="M430 10 L432 16 L438 18 L432 20 L430 26 L428 20 L422 18 L428 16 Z"
+            fill="#F3C14B"
+          />
+        </g>
+
+        {/* STICKER-OUTLINED MULTI-COLOR FIREWORKS CLUSTER behind/beside final "S" */}
+        <g transform="translate(706, 56)" filter="url(#nyDropShadow)">
+          {/* Soft white sticker halo silhouette behind the 3 bursts */}
+          <g fill="#FFFFFF" stroke="#FFFFFF" strokeLinejoin="round">
+            <circle cx="0" cy="-2" r="33" />
+            <circle cx="-36" cy="2" r="19" />
+            <circle cx="16" cy="34" r="16" />
+          </g>
+
+          {/* Main big celebratory burst (animated bloom) */}
+          <g className="ny-firework-pop" style={{ transformOrigin: '0px -2px' }}>
+            {mainBurstRays.map((r, i) => {
+              const rad = (r.deg * Math.PI) / 180;
+              const startX = Math.cos(rad) * 4;
+              const startY = -2 + Math.sin(rad) * 4;
+              const endX = Math.cos(rad) * r.len;
+              const endY = -2 + Math.sin(rad) * r.len;
+              const midX = (startX + endX) * 0.5 - Math.sin(rad) * r.curve;
+              const midY = (startY + endY) * 0.5 + Math.cos(rad) * r.curve;
+              const dotX = Math.cos(rad) * (r.len + 4.5);
+              const dotY = -2 + Math.sin(rad) * (r.len + 4.5);
+              return (
+                <g key={i}>
+                  <path
+                    d={`M${startX.toFixed(1)} ${startY.toFixed(1)} Q${midX.toFixed(1)} ${midY.toFixed(1)} ${endX.toFixed(1)} ${endY.toFixed(1)}`}
+                    fill="none"
+                    stroke={r.color}
+                    strokeWidth="3.1"
+                    strokeLinecap="round"
+                  />
+                  <circle cx={dotX} cy={dotY} r="2.1" fill={r.color} />
+                </g>
+              );
+            })}
+            <circle cx="0" cy="-2" r="3.4" fill="#F2B732" />
+          </g>
+
+          {/* Left secondary burst */}
+          <g transform="translate(-36, 2)">
+            <g className="ny-firework-pop" style={{ animationDelay: '-1.1s' }}>
+              {miniBurstRays.map((r, i) => {
+                const rad = (r.deg * Math.PI) / 180;
+                return (
+                  <g key={i}>
+                    <line
+                      x1={Math.cos(rad) * 3}
+                      y1={Math.sin(rad) * 3}
+                      x2={Math.cos(rad) * r.len}
+                      y2={Math.sin(rad) * r.len}
+                      stroke={r.color}
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx={Math.cos(rad) * (r.len + 3.2)}
+                      cy={Math.sin(rad) * (r.len + 3.2)}
+                      r="1.4"
+                      fill={r.color}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          </g>
+
+          {/* Lower-right secondary burst */}
+          <g transform="translate(16, 34)">
+            <g className="ny-firework-pop" style={{ animationDelay: '-2.1s' }}>
+              {miniBurstRays.map((r, i) => {
+                const rad = (r.deg * Math.PI) / 180;
+                return (
+                  <line
+                    key={i}
+                    x1={Math.cos(rad) * 2.5}
+                    y1={Math.sin(rad) * 2.5}
+                    x2={Math.cos(rad) * (r.len - 2)}
+                    y2={Math.sin(rad) * (r.len - 2)}
+                    stroke={r.color}
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+          </g>
+
+          {/* Golden accent sparkle inside cluster */}
+          <path
+            d="M-24 -26 L-22 -20 L-16 -18 L-22 -16 L-24 -10 L-26 -16 L-32 -18 L-26 -20 Z"
+            fill="#F3C14B"
+          />
+        </g>
+
+        {/* SCALLOPED GOLD & MIDNIGHT-NAVY "2027" MEDALLION SEAL perched top-left of "T" */}
+        <g transform="translate(86, 48)" filter="url(#nyDropShadow)">
+          <g className="ny-seal-float">
+            {/* Crisp thick white sticker outer contour */}
+            <path
+              d={NY_SEAL_PATH}
+              fill="#FFFFFF"
+              stroke="#FFFFFF"
+              strokeWidth="12"
+              strokeLinejoin="round"
+            />
+            {/* Scalloped golden medallion body */}
+            <path
+              d={NY_SEAL_PATH}
+              fill="url(#nySealGoldRim)"
+              stroke="#142C57"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            {/* Deep midnight-navy seal center */}
+            <circle cx="0" cy="0" r="28" fill="#153263" stroke="#0F244A" strokeWidth="2" />
+            {/* Thin inner concentric gold ring */}
+            <circle cx="0" cy="0" r="24" fill="none" stroke="#F0C24B" strokeWidth="1.5" opacity="0.9" />
+            {/* Metallic gold "2027" numerals */}
+            <text
+              x="0"
+              y="10"
+              textAnchor="middle"
+              fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+              fontWeight="700"
+              fontSize="26"
+              letterSpacing="0.5"
+              fill="#0E2245"
+              stroke="#0E2245"
+              strokeWidth="5.5"
+              strokeLinejoin="round"
+              paintOrder="stroke fill"
+            >
+              {year}
+            </text>
+            <text
+              x="0"
+              y="9"
+              textAnchor="middle"
+              fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+              fontWeight="700"
+              fontSize="26"
+              letterSpacing="0.5"
+              fill="url(#nyGoldGrad)"
+            >
+              {year}
+            </text>
+            {/* Tiny star sparkle on seal corner */}
+            <path
+              d="M28 -30 L30 -24 L36 -22 L30 -20 L28 -14 L26 -20 L20 -22 L26 -24 Z"
+              fill="#F6CF5B"
+            />
+            <path
+              d="M-30 22 L-28.5 26.5 L-24 28 L-28.5 29.5 L-30 34 L-31.5 29.5 L-36 28 L-31.5 26.5 Z"
+              fill="#F6CF5B"
+            />
+          </g>
+        </g>
+
+        {/* WORDMARK LAYERS: Brown 3D base -> White sticker outline -> Gold "THE" & Navy "HOUSEMATES" -> Gloss & Shimmer */}
+        <g filter="url(#nyDropShadow)">
+          {/* Warm espresso-brown 3D drop-shadow base */}
+          <text
+            x="390"
+            y="107"
+            textAnchor="middle"
+            fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+            fontWeight="700"
+            fontSize="68"
+            letterSpacing="1.2"
+            fill="#422719"
+            stroke="#422719"
+            strokeWidth="12.5"
+            strokeLinejoin="round"
+            paintOrder="stroke fill"
+          >
+            THE HOUSEMATES
+          </text>
+
+          {/* Crisp white sticker outline */}
+          <text
+            x="390"
+            y="102"
+            textAnchor="middle"
+            fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+            fontWeight="700"
+            fontSize="68"
+            letterSpacing="1.2"
+            fill="#FFFFFF"
+            stroke="#FFFFFF"
+            strokeWidth="12"
+            strokeLinejoin="round"
+            paintOrder="stroke fill"
+          >
+            THE HOUSEMATES
+          </text>
+
+          {/* Metallic Gold "THE" + Glossy Midnight Navy "HOUSEMATES" */}
+          <text
+            x="390"
+            y="102"
+            textAnchor="middle"
+            fontFamily="'Fredoka', ui-rounded, 'Hiragino Maru Gothic ProN', system-ui, sans-serif"
+            fontWeight="700"
+            fontSize="68"
+            letterSpacing="1.2"
+          >
+            <tspan fill="url(#nyGoldGrad)" stroke="#A8680F" strokeWidth="1.4" paintOrder="stroke fill">
+              THE
+            </tspan>
+            <tspan fill="url(#nyNavyGrad)"> HOUSEMATES</tspan>
+          </text>
+
+          {/* Subtle glossy upper-edge specular sheen + animated gold shimmer clipped inside the letters */}
+          <g clipPath="url(#nyAllLettersClip)">
+            <rect x="60" y="42" width="660" height="22" fill="url(#nyNavyGloss)" opacity="0.6" />
+            <rect
+              className="ny-gold-sweep"
+              x="90"
+              y="36"
+              width="76"
+              height="80"
+              fill="url(#nyGoldSweepGrad)"
+            />
+          </g>
+        </g>
+      </svg>
+    </h1>
+  );
+}
+
+/** Automatically displays Christmas title now, then switches to New Year 2027 on Dec 31 at 12:00 PM (PHT) */
+function SeasonalMenuTitle() {
+  const [titleInfo, setTitleInfo] = useState(() => getSeasonalTitleInfo(Date.now()));
+
+  useEffect(() => {
+    const sync = () => {
+      const next = getSeasonalTitleInfo(Date.now());
+      setTitleInfo((prev) =>
+        prev.mode === next.mode && prev.year === next.year ? prev : next,
+      );
+    };
+    const timer = window.setInterval(sync, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (titleInfo.mode === 'newyear') {
+    return <NewYearMenuTitle year={titleInfo.year} />;
+  }
+  return <ChristmasMenuTitle />;
+}
+
 export type MenuView = 'menu' | 'singleplayer';
 type SingleModeId =
   | 'hug'
@@ -441,7 +925,8 @@ type SingleModeId =
   | 'dowee_donut'
   | 'arm_wrestling'
   | 'housemate_saga'
-  | 'jigsaw_puzzle';
+  | 'jigsaw_puzzle'
+  | 'bangka_race';
 
 interface MenuOverlayProps {
   menuView: MenuView;
@@ -451,6 +936,7 @@ interface MenuOverlayProps {
   careerStats: CareerStats;
   rankState: RankState;
   rankWins?: number;
+  coins?: number;
   dailyQuestClaimableCount?: number;
   equippedSkins?: Record<string, string>;
   customCharacters?: CustomCharacterConfig[];
@@ -488,6 +974,7 @@ interface MenuOverlayProps {
     forceNewRandom?: boolean;
     customPhoto?: CustomJigsawUpload;
   }) => void;
+  onStartBangkaRace?: (subMode: BangkaSubMode, partnerId: string) => void;
   onOpenProfile: () => void;
   onOpenInfo: (section?: InfoModalSection, castId?: string) => void;
   onOpenShop: () => void;
@@ -506,8 +993,7 @@ export function MenuOverlay({
   difficulty,
   bestRecords,
   careerStats,
-  rankState: _rankState,
-  rankWins: _rankWins,
+  coins = 0,
   dailyQuestClaimableCount = 0,
   equippedSkins,
   customCharacters = [],
@@ -540,6 +1026,7 @@ export function MenuOverlay({
   onStartArmWrestling,
   onStartHousemateSaga,
   onStartJigsawPuzzle,
+  onStartBangkaRace,
   onOpenProfile,
   onOpenInfo,
   onOpenShop,
@@ -552,7 +1039,9 @@ export function MenuOverlay({
   onClickMultiplayer,
 }: MenuOverlayProps) {
   const [selectedMode, setSelectedMode] = useState<SingleModeId>('hug');
-  const [topDockOpen, setTopDockOpen] = useState<boolean>(false);
+  const [bangkaSubMode, setBangkaSubMode] = useState<BangkaSubMode>('race');
+  const [bangkaPartnerId, setBangkaPartnerId] = useState<string>('gehlee');
+  const [showDonationModal, setShowDonationModal] = useState<boolean>(false);
   const [uploadingJigsaw, setUploadingJigsaw] = useState<boolean>(false);
   const jigsawUploadInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -597,11 +1086,6 @@ export function MenuOverlay({
   // Housemate Saga stage setup state
   const [sagaStage, setSagaStage] = useState<SagaStageId>('moves');
 
-  const [showDonation, setShowDonation] = useState<boolean>(false);
-  const [donationChannel, setDonationChannel] = useState<DonationChannelId>('gcash');
-  const [donationCopied, setDonationCopied] = useState<boolean>(false);
-  const activeDonation =
-    DONATION_CHANNELS.find((c) => c.id === donationChannel) ?? DONATION_CHANNELS[0];
   const [showUpdateNotice, setShowUpdateNotice] = useState<boolean>(false);
   const [hasSeenUpdateNotice, setHasSeenUpdateNotice] = useState<boolean>(() => {
     try {
@@ -625,13 +1109,11 @@ export function MenuOverlay({
 
   const playableCast = buildPlayableCastList(customCharacters, housemateRoster);
   const claimableCount = getClaimableTiers(careerStats).length;
-  const dockAlertCount = dailyQuestClaimableCount + unreadMailCount;
-
   const safeAreaStyle =
     'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.6rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))]';
 
   // ---------------------------------------------------------------------------
-  // VIEW 1: MAIN MENU (Clean group photo, collapsible top-right utility dock + icon-only Profile)
+  // VIEW 1: MAIN MENU (Coins HUD top-left, always-visible utility icons + Profile top-right)
   // ---------------------------------------------------------------------------
   if (menuView === 'menu') {
     return (
@@ -639,143 +1121,107 @@ export function MenuOverlay({
         className={`fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-b from-[#FDF5E3]/92 via-[#F8EBD0]/90 to-[#ECD6AC]/92 backdrop-blur-[4px] overflow-y-auto overscroll-contain ${safeAreaStyle}`}
       >
         {/* Top Bar Spacer so title stays vertically balanced */}
-        <div className="h-9 shrink-0" aria-hidden="true" />
+        <div className="h-10 shrink-0" aria-hidden="true" />
 
-        {/* Top-Left Update Notice Trigger ("Read All") — hides once read */}
-        {!hasSeenUpdateNotice && (
-          <div className="fixed top-[max(0.45rem,env(safe-area-inset-top))] left-[max(0.45rem,env(safe-area-inset-left))] z-40">
+        {/* Top-Left Coins HUD + Unread Patch Notes Trigger */}
+        <div className="fixed top-[max(0.45rem,env(safe-area-inset-top))] left-[max(0.45rem,env(safe-area-inset-left))] z-40 flex items-center gap-1.5 max-w-[calc(100vw-11.5rem)]">
+          <button
+            type="button"
+            onClick={onOpenShop}
+            title="Open Shop"
+            aria-label={`Coins: ${coins.toLocaleString()} — Open Shop`}
+            className="ui-btn bg-transparent border-0 p-0 cursor-pointer shrink-0"
+          >
+            <CoinBadge coins={coins} compact />
+          </button>
+
+          {!hasSeenUpdateNotice && (
             <button
               type="button"
               onClick={handleOpenUpdateNotice}
               aria-label="Read all recent game updates"
-              title="View Major Update Summary"
-              className="relative ui-btn h-9 px-2.5 sm:px-3 rounded-xl bg-[#FFF9EE] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+              title="Patch Notes · Read All"
+              className="relative ui-btn h-9 px-2 sm:px-2.5 rounded-xl bg-[#FFF9EE] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
               <Megaphone className="w-4 h-4 text-[#D62828] shrink-0" />
-              <span className="hidden sm:inline text-xs font-bold text-[#5A3F2D] whitespace-nowrap">
-                Holiday Update
+              <span className="hidden md:inline font-display text-xs font-bold text-[#D62828] whitespace-nowrap">
+                Patch Notes
               </span>
-              <span className="sm:hidden text-[11px] font-bold text-[#5A3F2D] whitespace-nowrap">
-                Update
-              </span>
-              <span aria-hidden="true" className="text-[#8A6D57] text-xs font-bold">
-                ·
-              </span>
-              <span className="font-display text-xs font-bold text-[#D62828] underline decoration-2 underline-offset-2 whitespace-nowrap">
-                Read All
-              </span>
-              <span className="absolute -top-1.5 -right-1.5 px-1.5 h-[16px] rounded-full bg-[#D62828] text-white border-[1.5px] border-[#2B1B12] text-[8.5px] font-extrabold flex items-center justify-center leading-none">
+              <span className="absolute -top-1.5 -right-1.5 px-1 h-[15px] rounded-full bg-[#D62828] text-white border-[1.5px] border-[#2B1B12] text-[8px] font-extrabold flex items-center justify-center leading-none">
                 NEW
               </span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Top-Right Flush Dock: Collapsible Slide-Out Utility Icons (<) + Icon-Only Profile */}
+        {/* Top-Right Flush Utility Bar: Daily Quests · Leaderboard · Mail · Profile (Always Visible) */}
         <header className="fixed top-[max(0.45rem,env(safe-area-inset-top))] right-[max(0.4rem,env(safe-area-inset-right))] z-40 flex items-center justify-end gap-1.5">
-          <div className="flex items-center gap-1.5">
-            {/* Slide-out utility icons (Daily Quests, Leaderboard, Mail) */}
-            <div
-              className={`flex items-center gap-1.5 overflow-hidden transition-all duration-200 ease-out ${
-                topDockOpen
-                  ? 'max-w-[200px] opacity-100 translate-x-0 py-1 px-0.5'
-                  : 'max-w-0 opacity-0 translate-x-3 pointer-events-none'
-              }`}
-              aria-hidden={!topDockOpen}
-            >
-              {onOpenDailyQuests && (
-                <button
-                  type="button"
-                  onClick={onOpenDailyQuests}
-                  title="Daily Quests"
-                  aria-label="Open Daily Quests"
-                  tabIndex={topDockOpen ? 0 : -1}
-                  className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#ECFDF5] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#059669] cursor-pointer"
-                >
-                  <CalendarCheck className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                  {dailyQuestClaimableCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#059669] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                      {dailyQuestClaimableCount}
-                    </span>
-                  )}
-                </button>
-              )}
-
-              {onOpenLeaderboard && (
-                <button
-                  type="button"
-                  onClick={onOpenLeaderboard}
-                  title="Leaderboard"
-                  aria-label="Open Leaderboard"
-                  tabIndex={topDockOpen ? 0 : -1}
-                  className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#D97706] cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                </button>
-              )}
-
-              {onOpenMail && (
-                <button
-                  type="button"
-                  onClick={onOpenMail}
-                  title="Mail"
-                  aria-label="Open Mail"
-                  tabIndex={topDockOpen ? 0 : -1}
-                  className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#FFE4E6] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#D92654] cursor-pointer"
-                >
-                  <Mail className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                  {unreadMailCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D92654] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                      {unreadMailCount}
-                    </span>
-                  )}
-                </button>
-              )}
-            </div>
-
-            {/* Slide Toggle Button (< / >) */}
+          {onOpenDailyQuests && (
             <button
               type="button"
-              onClick={() => setTopDockOpen((v) => !v)}
-              aria-expanded={topDockOpen}
-              aria-label={topDockOpen ? 'Hide quick menu' : 'Show Daily Quests, Leaderboard & Mail'}
-              title={topDockOpen ? 'Close menu' : 'Daily Quests · Leaderboard · Mail'}
-              className="relative ui-icon-btn w-7 h-9 shrink-0 rounded-xl bg-[#F3E5CA] hover:bg-[#E7D0A5] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+              onClick={onOpenDailyQuests}
+              title="Daily Quests"
+              aria-label="Open Daily Quests"
+              className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#ECFDF5] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#059669] cursor-pointer"
             >
-              {topDockOpen ? (
-                <ChevronRight className="w-4 h-4 stroke-[2.8]" />
-              ) : (
-                <ChevronLeft className="w-4 h-4 stroke-[2.8]" />
-              )}
-              {!topDockOpen && dockAlertCount > 0 && (
-                <span className="absolute -top-1.5 -left-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D92654] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums animate-pulse">
-                  {dockAlertCount}
+              <CalendarCheck className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              {dailyQuestClaimableCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#059669] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums animate-pulse">
+                  {dailyQuestClaimableCount}
                 </span>
               )}
             </button>
+          )}
 
-            {/* Icon-Only Profile Button (No rank icon/label) */}
+          {onOpenLeaderboard && (
             <button
               type="button"
-              onClick={onOpenProfile}
-              title="Profile & Bag"
-              aria-label="Open Profile"
-              className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+              onClick={onOpenLeaderboard}
+              title="Global Leaderboard"
+              aria-label="Open Leaderboard"
+              className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#FEF3C7] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#D97706] cursor-pointer"
             >
-              <User className="w-[18px] h-[18px] stroke-[2.5]" />
-              {claimableCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#059669] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                  {claimableCount}
+              <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+            </button>
+          )}
+
+          {onOpenMail && (
+            <button
+              type="button"
+              onClick={onOpenMail}
+              title="House Mail"
+              aria-label="Open Mail"
+              className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#FFE4E6] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#D92654] cursor-pointer"
+            >
+              <Mail className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              {unreadMailCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D92654] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                  {unreadMailCount}
                 </span>
               )}
             </button>
-          </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            title="Profile, Rank & Badges"
+            aria-label="Open Profile, Rank and Badges"
+            className="relative ui-icon-btn w-9 h-9 shrink-0 rounded-xl bg-[#FFF9EE] hover:bg-[#F3E5CA] border-2 border-[#2B1B12] shadow-[0_2px_0_#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+          >
+            <User className="w-[18px] h-[18px] stroke-[2.5]" />
+            {claimableCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#059669] text-white border-[1.5px] border-[#2B1B12] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                {claimableCount}
+              </span>
+            )}
+          </button>
         </header>
 
         {/* Center: Title + Hi, Name + Full-Body 18-Cast Group Photo */}
         <section className="w-full max-w-5xl mx-auto flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-1 sm:gap-2 py-1">
           <div className="shrink-0">
-            <ChristmasMenuTitle />
+            <SeasonalMenuTitle />
             <p className="mt-0.5 sm:mt-1 font-display text-sm sm:text-lg font-bold text-[#5A3F2D]">
               Hi, <span className="text-[#2B1B12]">{playerName}</span>!
             </p>
@@ -874,8 +1320,17 @@ export function MenuOverlay({
 
         <footer className="h-1 shrink-0" />
 
-        {/* Bottom-right floating icons: Info + Support + TikTok (no bg) */}
-        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex items-center gap-2.5">
+        {/* Bottom-right floating icons: Integrated Support/Socials + Info (no bg) */}
+        <div className="absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-[max(0.5rem,env(safe-area-inset-right))] z-30 flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setShowDonationModal(true)}
+            aria-label="Support & Socials"
+            title="Support & Socials"
+            className="ui-btn w-9 h-9 flex items-center justify-center cursor-pointer bg-transparent border-none p-0 text-[#E83663] drop-shadow-[0_1px_2px_rgba(255,255,255,0.92)]"
+          >
+            <HeartHandshake className="w-7 h-7" />
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -884,183 +1339,85 @@ export function MenuOverlay({
             }}
             aria-label="Info"
             title="Info"
-            className="ui-btn cursor-pointer bg-transparent border-none p-0 text-[#244EC2] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
+            className="ui-btn w-9 h-9 flex items-center justify-center cursor-pointer bg-transparent border-none p-0 text-[#244EC2] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
           >
             <HelpCircle className={`w-7 h-7 ${showNewbieInfoTip ? 'animate-pulse' : ''}`} />
           </button>
-          <button
-            type="button"
-            onClick={() => setShowDonation(true)}
-            aria-label="Support the dev"
-            title="Support the dev"
-            className="ui-btn cursor-pointer bg-transparent border-none p-0 text-[#059669] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
-          >
-            <HeartHandshake className="w-6 h-6" />
-          </button>
-          <a
-            href={TIKTOK_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="TikTok"
-            title="TikTok"
-            className="ui-btn cursor-pointer text-[#2B1B12] drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
-          >
-            <TikTokIcon className="w-6 h-6" />
-          </a>
         </div>
 
-        {/* Donation / QR Modal (GCash · MariBank · Maya) — Full Screen Mobile & Left-QR Landscape UI */}
-        {showDonation && (
+        {/* Integrated Support & Socials Modal */}
+        {showDonationModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2218]/80 backdrop-blur-[3px] p-0 [@media(min-width:768px)_and_(min-height:540px)]:p-4 animate-backdrop-in"
-            onClick={() => setShowDonation(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#18110C]/70 backdrop-blur-[3px] p-4 animate-backdrop-in"
+            onClick={() => setShowDonationModal(false)}
           >
             <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="support-dev-title"
-              className="relative w-full h-dvh [@media(min-width:768px)_and_(min-height:540px)]:h-auto [@media(min-width:768px)_and_(min-height:540px)]:max-h-[90dvh] [@media(min-width:768px)_and_(min-height:540px)]:max-w-2xl rounded-none [@media(min-width:768px)_and_(min-height:540px)]:rounded-3xl border-0 [@media(min-width:768px)_and_(min-height:540px)]:border-[3.5px] border-[#14532D] bg-[#FFFDF7] shadow-[0_8px_0_#0D3A1F,0_24px_48px_rgba(0,0,0,0.55)] overflow-hidden animate-pop-in flex flex-col [@media(orientation:landscape)]:grid [@media(orientation:landscape)]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] [@media(orientation:landscape)]:grid-rows-[minmax(0,1fr)]"
+              className="relative w-full max-w-xs sm:max-w-sm rounded-3xl bg-[#FFF9EE] border-[3.5px] border-[#2B1B12] shadow-[0_8px_0_#2B1B12,0_24px_48px_rgba(0,0,0,0.45)] p-4 sm:p-5 text-center animate-pop-in max-h-[90dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Portrait Top Ribbon Header (hidden in landscape where header sits cleanly in right column) */}
-              <div className="[@media(orientation:landscape)]:hidden relative shrink-0 bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#B91C1C] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b-[3px] border-[#14532D] flex items-center justify-between overflow-hidden">
-                <Snowflake className="pointer-events-none w-5 h-5 text-white/30 absolute -left-1 top-1 rotate-12" />
-                <Snowflake className="pointer-events-none w-4 h-4 text-[#FDE68A]/45 absolute right-14 top-1" />
-                <div className="relative flex items-center gap-2 text-[#FFF9EE]">
-                  <Gift className="w-4 h-4 text-[#FDE047]" />
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${activeDonation.badgeClass}`}
-                  >
-                    <Sparkles className="w-2.5 h-2.5" />
-                    <span>{activeDonation.label} · QRPh</span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowDonation(false)}
-                  aria-label="Close support modal"
-                  className="relative p-1 bg-transparent border-0 text-[#FFF9EE]/90 hover:text-white cursor-pointer"
-                >
-                  <X className="w-5 h-5 stroke-[2.75]" />
-                </button>
+              <button
+                type="button"
+                onClick={() => setShowDonationModal(false)}
+                aria-label="Close Support Modal"
+                className="absolute top-3 right-3 w-8 h-8 rounded-xl bg-[#F3E5CA] hover:bg-[#EAD4AE] border-2 border-[#2B1B12] flex items-center justify-center text-[#2B1B12] cursor-pointer"
+              >
+                <X className="w-4 h-4 stroke-[2.8]" />
+              </button>
+
+              <div className="mx-auto w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F43F5E] to-[#E83663] border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12] flex items-center justify-center text-white">
+                <HeartHandshake className="w-5 h-5" />
               </div>
 
-              {/* LEFT PANEL (Landscape) / CENTER TOP (Portrait): Active QR Code */}
-              <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#ECFDF5] via-[#FFFDF7] to-[#FEF2F2] p-4 pl-[max(1rem,env(safe-area-inset-left))] [@media(orientation:landscape)]:p-3 [@media(orientation:landscape)]:pl-[max(0.85rem,env(safe-area-inset-left))] sm:p-5 border-b-[3px] [@media(orientation:landscape)]:border-b-0 [@media(orientation:landscape)]:border-r-[3px] border-[#14532D]/20 overflow-hidden">
-                <Snowflake className="pointer-events-none w-7 h-7 text-[#14532D]/10 absolute top-3 left-3 rotate-12" />
-                <Snowflake className="pointer-events-none w-6 h-6 text-[#DC2626]/10 absolute bottom-3 right-3 -rotate-12" />
-                <div
-                  className={`relative h-full max-h-[290px] [@media(orientation:landscape)]:max-h-full aspect-square max-w-full rounded-2xl bg-white p-2 sm:p-2.5 border-2 border-dashed shadow-inner flex items-center justify-center transition-colors ${activeDonation.frameBorderClass}`}
-                >
+              <h3 className="mt-2.5 font-display text-xl font-black text-[#2B1B12]">
+                Support &amp; Socials
+              </h3>
+
+              {/* Merry Christmas · Secret Santa GCash QR Card */}
+              <div className="mt-3 rounded-2xl bg-[#F6E8CC] border-2 border-[#DEC498] p-3 flex flex-col items-center">
+                <div className="font-display text-sm sm:text-base font-black text-[#D92654] leading-tight">
+                  Merry Christmas
+                </div>
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#2B1B12] mt-0.5">
+                  Secret Santa · GCash
+                </div>
+                <div className="mt-2.5 p-2 rounded-2xl bg-white border-2 border-[#2B1B12] shadow-[0_3px_0_#2B1B12]">
                   <img
-                    key={activeDonation.id}
-                    src={activeDonation.qrSrc}
-                    alt={`${activeDonation.label} InstaPay QR Code`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain rounded-xl select-none"
+                    src="/assets/aistudio/image_a22217ac.png"
+                    alt="GCash Secret Santa QR Code"
+                    className="w-40 h-40 sm:w-44 sm:h-44 object-contain rounded-lg"
+                    draggable={false}
                   />
                 </div>
+                <img
+                  src="/assets/aistudio/Gemini_Generated_Image_177ecb806b1c870b_22fab84b.png"
+                  alt="CappyDev Studio"
+                  className="mt-2 h-9 w-auto object-contain"
+                  draggable={false}
+                />
               </div>
 
-              {/* RIGHT PANEL (Landscape) / BOTTOM (Portrait): Header + Filter Tabs + Message + Actions */}
-              <div className="shrink-0 [@media(orientation:landscape)]:flex-1 [@media(orientation:landscape)]:min-h-0 [@media(orientation:landscape)]:flex [@media(orientation:landscape)]:flex-col bg-[#FFFDF7] overflow-y-auto overscroll-contain">
-                {/* Landscape Right-Side Festive Header */}
-                <div className="hidden [@media(orientation:landscape)]:flex relative shrink-0 bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#B91C1C] px-4 py-2.5 pr-[max(1rem,env(safe-area-inset-right))] border-b-[3px] border-[#14532D] items-center justify-between overflow-hidden">
-                  <Snowflake className="pointer-events-none w-5 h-5 text-white/30 absolute -left-1 top-1 rotate-12" />
-                  <Snowflake className="pointer-events-none w-4 h-4 text-[#FDE68A]/45 absolute right-14 top-1" />
-                  <div className="relative flex items-center gap-2 text-[#FFF9EE]">
-                    <Gift className="w-4 h-4 text-[#FDE047]" />
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${activeDonation.badgeClass}`}
-                    >
-                      <Sparkles className="w-2.5 h-2.5" />
-                      <span>{activeDonation.label} · QRPh</span>
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowDonation(false)}
-                    aria-label="Close support modal"
-                    className="relative p-1 bg-transparent border-0 text-[#FFF9EE]/90 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-5 h-5 stroke-[2.75]" />
-                  </button>
-                </div>
-
-                {/* Warm Christmas Copy + Payment Channel Filter + Actions */}
-                <div className="flex-1 flex flex-col justify-center px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(orientation:landscape)]:py-3 [@media(orientation:landscape)]:pr-[max(1rem,env(safe-area-inset-right))] sm:p-5 text-center">
-                  <h2
-                    id="support-dev-title"
-                    className="font-display text-lg sm:text-xl [@media(max-height:420px)]:text-base font-black text-[#14532D] leading-tight"
-                  >
-                    Merry Christmas! Support the Dev
-                  </h2>
-
-                  {/* Channel Filter Tabs: GCash · MariBank · Maya */}
-                  <div
-                    role="tablist"
-                    aria-label="Select payment channel"
-                    className="mt-2.5 grid grid-cols-3 gap-1.5"
-                  >
-                    {DONATION_CHANNELS.map((ch) => {
-                      const active = ch.id === activeDonation.id;
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => {
-                            setDonationChannel(ch.id);
-                            setDonationCopied(false);
-                          }}
-                          className={`py-1.5 px-2 rounded-xl font-display text-xs sm:text-[13px] font-bold border-2 transition-all cursor-pointer whitespace-nowrap ${
-                            active
-                              ? ch.activeTabClass
-                              : 'bg-[#FFF9EE] text-[#5A3F2D] border-[#2B1B12]/20 hover:border-[#2B1B12]/50 hover:text-[#2B1B12]'
-                          }`}
-                        >
-                          {ch.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <p className="mt-2 text-xs sm:text-[13px] [@media(max-height:420px)]:text-[11px] font-bold text-[#5A3F2D] leading-relaxed">
-                    {activeDonation.hint} Salamat sa suporta ngayong Pasko!
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    {activeDonation.phone && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(activeDonation.phone!)
-                            .then(() => {
-                              setDonationCopied(true);
-                              window.setTimeout(() => setDonationCopied(false), 1600);
-                            })
-                            .catch(() => { });
-                        }}
-                        className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-b from-[#15803D] to-[#14532D] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#0D3A1F] shadow-[0_3px_0_#0D3A1F] cursor-pointer active:translate-y-0.5 whitespace-nowrap"
-                      >
-                        <span className="tabular-nums">{activeDonation.phone}</span>
-                        <span className="shrink-0 text-[10px] font-extrabold text-[#FDE68A]">
-                          {donationCopied ? '✓ Copied!' : 'Copy'}
-                        </span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setShowDonation(false)}
-                      className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-b from-[#DC2626] to-[#B91C1C] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold border-2 border-[#7F1D1D] shadow-[0_3px_0_#7F1D1D] cursor-pointer active:translate-y-0.5 whitespace-nowrap"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
+              {/* Icon-only TikTok & X Buttons */}
+              <div className="mt-3.5 flex items-center justify-center gap-3">
+                <a
+                  href={TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok"
+                  title="TikTok"
+                  className="ui-btn w-11 h-11 rounded-xl bg-[#2B1B12] hover:bg-[#3F291C] text-[#FFF9EE] border-2 border-[#2B1B12] shadow-[0_3px_0_#00000044] inline-flex items-center justify-center"
+                >
+                  <TikTokIcon className="w-5 h-5" />
+                </a>
+                <a
+                  href={X_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="X"
+                  title="X"
+                  className="ui-btn w-11 h-11 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white border-2 border-[#2B1B12] shadow-[0_3px_0_#00000044] inline-flex items-center justify-center"
+                >
+                  <XSocialIcon className="w-5 h-5" />
+                </a>
               </div>
             </div>
           </div>
@@ -1132,6 +1489,7 @@ export function MenuOverlay({
   // ---------------------------------------------------------------------------
   // VIEW 2: SINGLE PLAYER — COLUMN CHOOSE GAME MODE + INDIVIDUAL PREVIEWS & SETUPS
   // ---------------------------------------------------------------------------
+  const savedJigsawAny = loadSavedJigsaw();
   const modeCards: Array<{
     id: SingleModeId;
     title: string;
@@ -1139,16 +1497,65 @@ export function MenuOverlay({
     accent: string;
     icon: ComponentType<{ className?: string }>;
   }> = [
-      { id: 'hug', title: 'Hug a Housemate', tag: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
-      { id: 'tag', title: 'Tag / Habulan', tag: 'All 18 Cast · AI Bots', accent: '#2563EB', icon: Flame },
-      { id: 'pasa_picha', title: "Domino's Pasa-Picha", tag: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
-      { id: 'dowee_donut', title: 'Dowee Donut Dama', tag: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
-      { id: 'arm_wrestling', title: 'Arm Wrestling', tag: 'Choose Hero · Boss Ladder', accent: '#B45309', icon: FlexedArmIcon },
-      { id: 'housemate_saga', title: 'Housemate Saga', tag: 'Match-3 · Rare Boosters', accent: '#7C3AED', icon: Sparkles },
-      { id: 'jigsaw_puzzle', title: 'Jigsaw Puzzle', tag: 'Random Photo · Auto-Save', accent: '#0D9488', icon: Puzzle },
+      {
+        id: 'hug',
+        title: 'Hug a Housemate',
+        tag: hugRole === 'jeo' ? 'Jeo Guards Gehlee' : 'Ronnie vs Housemates',
+        accent: '#D92654',
+        icon: Heart,
+      },
+      {
+        id: 'tag',
+        title: 'Tag / Habulan',
+        tag: 'All 18 Cast · AI Bots',
+        accent: '#2563EB',
+        icon: Flame,
+      },
+      {
+        id: 'pasa_picha',
+        title: 'Housemates Pasa-Picha',
+        tag: '2×3 Pizza Patintero',
+        accent: '#EA580C',
+        icon: Pizza,
+      },
+      {
+        id: 'dowee_donut',
+        title: 'Housemates Donut Dama',
+        tag: '8×8 Choco Dama',
+        accent: '#DB2777',
+        icon: Gamepad2,
+      },
+      {
+        id: 'arm_wrestling',
+        title: 'Arm Wrestling',
+        tag: 'Choose Hero · Boss Ladder',
+        accent: '#B45309',
+        icon: FlexedArmIcon,
+      },
+      {
+        id: 'housemate_saga',
+        title: 'Housemate Saga',
+        tag: 'Match-3 · Rare Boosters',
+        accent: '#7C3AED',
+        icon: Sparkles,
+      },
+      {
+        id: 'jigsaw_puzzle',
+        title: 'Jigsaw Puzzle',
+        tag: '21 Photos · Auto-Save',
+        accent: '#0D9488',
+        icon: Puzzle,
+      },
+      {
+        id: 'bangka_race',
+        title: 'Trip to Palawan',
+        tag: 'Palawan Boat · Jeo + Partner',
+        accent: '#D92654',
+        icon: Anchor,
+      },
     ];
 
-  const savedJigsaw = selectedMode === 'jigsaw_puzzle' ? loadSavedJigsaw() : null;
+  const savedJigsaw = selectedMode === 'jigsaw_puzzle' ? savedJigsawAny : null;
 
   const modePreviewSrc: Partial<Record<SingleModeId, string>> = {
     hug: previewHug,
@@ -1193,7 +1600,9 @@ export function MenuOverlay({
                         ? 'housemate_saga'
                         : selectedMode === 'jigsaw_puzzle'
                           ? 'jigsaw_puzzle'
-                          : selectedMode,
+                          : selectedMode === 'bangka_race'
+                            ? 'hug'
+                            : selectedMode,
               )
             }
             aria-label="Mode info"
@@ -1205,45 +1614,58 @@ export function MenuOverlay({
       </header>
 
       {/* Responsive Split: Horizontal Mode Tabs on narrow screens, Independent Dual-Scroll Columns on sm+ */}
-      <div className="w-full max-w-5xl mx-auto flex-1 min-h-0 pt-2.5 pb-2 flex flex-col sm:grid sm:grid-cols-[215px_1fr] sm:grid-rows-[minmax(0,1fr)] gap-2.5 sm:gap-4 overflow-hidden">
+      <div className="w-full max-w-5xl mx-auto flex-1 min-h-0 pt-2.5 pb-2 flex flex-col sm:grid sm:grid-cols-[225px_1fr] sm:grid-rows-[minmax(0,1fr)] gap-2.5 sm:gap-4 overflow-hidden">
         {/* Left Column (or Top Scrollable Strip on Mobile Portrait): Choose Game Mode */}
-        <nav
-          className="flex flex-row sm:flex-col gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto overscroll-contain shrink-0 sm:h-full sm:min-h-0 pb-1 sm:pb-3 sm:pr-1"
-          aria-label="Single player game modes"
-        >
-          {modeCards.map(({ id, title, tag, accent, icon: Icon }) => {
-            const active = selectedMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSelectedMode(id)}
-                className={`shrink-0 sm:w-full rounded-2xl border-2 px-2.5 py-2 sm:py-2.5 text-left flex items-center gap-2 transition-all cursor-pointer ${active
-                  ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
-                  : 'bg-[#FFF9EE] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#C9AF82]'
-                  }`}
-              >
-                <span
-                  className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0"
-                  style={{ backgroundColor: accent }}
+        <div className="relative shrink-0 sm:h-full sm:min-h-0 flex flex-col">
+          <div className="flex sm:hidden items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#8C6A4A] px-0.5 mb-1">
+            <span>8 Modes Available</span>
+            <span className="inline-flex items-center gap-0.5 text-[#D92654]">
+              <span>Swipe for more</span>
+              <ChevronRight className="w-3 h-3" />
+            </span>
+          </div>
+          <nav
+            className="flex flex-row sm:flex-col gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto overscroll-contain sm:h-full sm:min-h-0 pb-1 sm:pb-3 pr-5 sm:pr-1"
+            aria-label="Single player game modes"
+          >
+            {modeCards.map(({ id, title, tag, accent, icon: Icon }) => {
+              const active = selectedMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSelectedMode(id)}
+                  className={`shrink-0 sm:w-full rounded-2xl border-2 px-2.5 py-2 sm:py-2.5 text-left flex items-center gap-2 transition-all cursor-pointer ${active
+                    ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
+                    : 'bg-[#FFF9EE] hover:bg-[#F3E5CA] text-[#2B1B12] border-[#C9AF82]'
+                    }`}
                 >
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </span>
-                <div className="min-w-0">
-                  <div className="font-display text-xs sm:text-sm font-bold leading-tight whitespace-nowrap sm:truncate">
-                    {title}
-                  </div>
-                  <div
-                    className={`text-[9.5px] font-bold truncate hidden sm:block ${active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
-                      }`}
+                  <span
+                    className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl border-2 border-[#2B1B12] flex items-center justify-center text-white shrink-0"
+                    style={{ backgroundColor: accent }}
                   >
-                    {tag}
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-display text-xs sm:text-sm font-bold leading-tight whitespace-nowrap sm:truncate">
+                      {title}
+                    </div>
+                    <div
+                      className={`text-[9.5px] font-bold truncate hidden sm:block ${active ? 'text-[#E7D5BA]' : 'text-[#6E513E]'
+                        }`}
+                    >
+                      {tag}
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
-        </nav>
+                </button>
+              );
+            })}
+          </nav>
+          <div
+            aria-hidden="true"
+            className="sm:hidden pointer-events-none absolute right-0 top-5 bottom-1 w-7 bg-gradient-to-l from-[#F7E9CE] to-transparent"
+          />
+        </div>
 
         {/* Right Column: Selected Mode Preview Image + Direct Individual Setup (Always Scrollable) */}
         <div className="flex-1 min-h-0 sm:h-full overflow-y-auto overscroll-contain px-0.5 pb-4 flex flex-col gap-3">
@@ -1269,6 +1691,29 @@ export function MenuOverlay({
                   equippedSkins={equippedSkins}
                   className="w-14 h-14 sm:w-18 sm:h-18 drop-shadow-[0_4px_0_#2B1B12]"
                 />
+              </div>
+            ) : selectedMode === 'bangka_race' ? (
+              <div className="w-full h-full bg-gradient-to-r from-[#075985] via-[#0284C7] to-[#0D9488] flex items-center justify-center gap-4 sm:gap-7 px-4">
+                <div className="flex flex-col items-center">
+                  <CastAvatar
+                    characterId={bangkaPartnerId}
+                    equippedSkins={equippedSkins}
+                    customCharacters={customCharacters}
+                    className="w-13 h-13 sm:w-16 sm:h-16 drop-shadow-[0_4px_0_#2B1B12]"
+                  />
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="px-2.5 py-0.5 rounded-xl bg-[#2B1B12] text-[#FDE047] font-display text-xs sm:text-sm font-bold border-2 border-[#FFF9EE]/70 whitespace-nowrap">
+                    TRIP TO PALAWAN
+                  </span>
+                </div>
+                <div className="flex flex-col items-center">
+                  <CastAvatar
+                    characterId="jeo"
+                    equippedSkins={equippedSkins}
+                    className="w-13 h-13 sm:w-16 sm:h-16 drop-shadow-[0_4px_0_#2B1B12]"
+                  />
+                </div>
               </div>
             ) : (
               <div className="w-full h-full bg-gradient-to-r from-[#DB2777] via-[#7C3AED] to-[#2563EB] flex items-center justify-center gap-1.5 sm:gap-2.5 px-3">
@@ -1299,9 +1744,10 @@ export function MenuOverlay({
             <div className="flex flex-col gap-2.5">
               <div className="grid grid-cols-3 gap-2">
                 {DIFFICULTY_ORDER.map((id) => {
-                  const cfg = DIFFICULTIES[id];
                   const active = difficulty === id;
                   const rec = bestRecords[id];
+                  const modeLabel = getDifficultyLabel(id, hugRole);
+                  const modeDuration = getDifficultyDurationSec(id, hugRole);
                   return (
                     <button
                       key={id}
@@ -1313,25 +1759,32 @@ export function MenuOverlay({
                         }`}
                     >
                       <span className="font-display text-sm sm:text-base font-bold leading-none">
-                        {cfg.label}
+                        {modeLabel}
                       </span>
                       <span
                         className={`text-xs font-extrabold tabular-nums ${active ? 'text-[#FDE68A]' : 'text-[#9A4B16]'
                           }`}
                       >
-                        {formatDuration(cfg.durationSec)}
+                        {formatDuration(modeDuration)}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold tabular-nums ${rec.bestElapsedSec !== null
-                          ? active
-                            ? 'text-[#6EE7B7]'
-                            : 'text-[#059669]'
-                          : active
-                            ? 'text-[#D6C3A5]'
-                            : 'text-[#7A5B44]'
+                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold tabular-nums ${
+                          hugRole === 'jeo'
+                            ? active
+                              ? 'text-[#FDE68A]'
+                              : 'text-[#B91C1C]'
+                            : rec.bestElapsedSec !== null
+                              ? active
+                                ? 'text-[#6EE7B7]'
+                                : 'text-[#059669]'
+                              : active
+                                ? 'text-[#D6C3A5]'
+                                : 'text-[#7A5B44]'
                           }`}
                       >
-                        {rec.bestElapsedSec !== null ? (
+                        {hugRole === 'jeo' ? (
+                          <span>Protect Gehlee</span>
+                        ) : rec.bestElapsedSec !== null ? (
                           <>
                             <Trophy className="w-3 h-3 shrink-0" />
                             <span>{formatClearTime(rec.bestElapsedSec)}</span>
@@ -1392,7 +1845,7 @@ export function MenuOverlay({
                       <div className="min-w-0 text-left">
                         <div className="font-display text-sm font-bold leading-tight truncate">Jeo</div>
                         <div className={`text-[10px] font-bold leading-tight ${hugRole === 'jeo' ? 'text-white/90' : 'text-[#7A5B44]'}`}>
-                          Protect &amp; Bonk
+                          Guard Gehlee!
                         </div>
                       </div>
                     </button>
@@ -1628,7 +2081,7 @@ export function MenuOverlay({
                 >
                   <div className="text-xs font-extrabold leading-tight">Rescue Mode</div>
                   <div className={`text-[9.5px] font-bold leading-tight mt-0.5 ${tagMode === 'rescue' ? 'text-white/90' : 'text-[#6E513E]'}`}>
-                    3 Heroes · 3 Clicks Crack
+                    All Housemates Hero · 3 Clicks Crack
                   </div>
                 </button>
                 <button
@@ -2074,54 +2527,64 @@ export function MenuOverlay({
           )}
 
           {/* MODE 6: HOUSEMATE SAGA MATCH-3 (2 Distinct Modes: Moves Only vs Timed + Moves) */}
-          {selectedMode === 'housemate_saga' && (
-            <div className="flex flex-col gap-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                {SAGA_STAGES.map((st) => {
-                  const active = sagaStage === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setSagaStage(st.id)}
-                      className={`rounded-2xl border-2 px-3 py-3 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
-                        active
-                          ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#7C3AED]'
-                          : 'bg-[#FFFDF8] hover:bg-[#F6E8CC] text-[#2B1B12] border-[#DEC498]'
-                      }`}
-                    >
-                      <span className="font-display text-sm sm:text-base font-bold leading-tight">
-                        {st.label}
-                      </span>
-                      <span
-                        className={`text-[11px] font-extrabold leading-tight ${
-                          active ? 'text-[#FDE68A]' : st.hasTimer ? 'text-[#D92654]' : 'text-[#7C3AED]'
+          {selectedMode === 'housemate_saga' && (() => {
+            const movesLv = Math.max(1, careerStats.sagaMovesLevel ?? 1);
+            const timedLv = Math.max(1, careerStats.sagaTimedLevel ?? 1);
+            const activeLv = sagaStage === 'timed' ? timedLv : movesLv;
+            return (
+              <div className="flex flex-col gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {SAGA_STAGES.map((st) => {
+                    const active = sagaStage === st.id;
+                    const savedLv = st.id === 'timed' ? timedLv : movesLv;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSagaStage(st.id)}
+                        className={`rounded-2xl border-2 px-3 py-3 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                          active
+                            ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#7C3AED]'
+                            : 'bg-[#FFFDF8] hover:bg-[#F6E8CC] text-[#2B1B12] border-[#DEC498]'
                         }`}
                       >
-                        {st.hasTimer ? 'Timer + Moves' : 'Moves Only · No Timer'}
-                      </span>
-                      <span
-                        className={`text-[10px] font-extrabold tabular-nums ${
-                          active ? 'text-[#6EE7B7]' : 'text-[#059669]'
-                        }`}
-                      >
-                        Varies / Level · +{st.baseCoinReward}c+
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span className="font-display text-sm sm:text-base font-bold leading-tight">
+                          {st.label}
+                        </span>
+                        <span
+                          className={`text-[11px] font-extrabold leading-tight ${
+                            active ? 'text-[#FDE68A]' : st.hasTimer ? 'text-[#D92654]' : 'text-[#7C3AED]'
+                          }`}
+                        >
+                          {st.hasTimer ? 'Timer + Moves' : 'Moves Only · No Timer'}
+                        </span>
+                        <span
+                          className={`text-[10.5px] font-extrabold tabular-nums ${
+                            active ? 'text-[#6EE7B7]' : 'text-[#059669]'
+                          }`}
+                        >
+                          Saved: LV.{savedLv} · +{st.baseCoinReward}c+
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <button
-                type="button"
-                onClick={() => onStartHousemateSaga?.(sagaStage)}
-                className="ui-btn w-full h-11 sm:h-12 rounded-2xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-display text-base sm:text-lg font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer shrink-0"
-              >
-                <Sparkles className="w-5 h-5" />
-                <span>Play Housemate Saga</span>
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={() => onStartHousemateSaga?.(sagaStage)}
+                  className="ui-btn w-full h-11 sm:h-12 rounded-2xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-display text-base sm:text-lg font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  <span>
+                    {activeLv > 1
+                      ? `Continue Housemate Saga · LV.${activeLv}`
+                      : 'Play Housemate Saga · LV.1'}
+                  </span>
+                </button>
+              </div>
+            );
+          })()}
 
           {/* MODE 7: JIGSAW PUZZLE (Random Full-Size Photo · Custom Upload · Auto-Save) */}
           {selectedMode === 'jigsaw_puzzle' && (
@@ -2194,6 +2657,143 @@ export function MenuOverlay({
               )}
             </div>
           )}
+
+          {/* MODE 8: BANGKA SEA RACE (Palawan 2.5D · Jeo Main Right Seat + Choose Partner Left Seat) */}
+          {selectedMode === 'bangka_race' &&
+            (() => {
+              const partnerOptions = playableCast.filter((c) => c.id !== 'jeo');
+              const activePartner =
+                partnerOptions.find((c) => c.id === bangkaPartnerId) ??
+                partnerOptions[0] ?? { id: 'gehlee', name: 'Gehlee', tag: 'Gold' };
+
+              return (
+                <div className="flex flex-col gap-2.5">
+                  {/* Course Mode Selector: Finish Line vs Infinite Sea */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBangkaSubMode('race')}
+                      className={`p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${bangkaSubMode === 'race'
+                        ? 'bg-[#D92654] text-white border-[#2B1B12] shadow-[0_3px_0_#2B1B12]'
+                        : 'bg-[#FFFDF8] hover:bg-[#F7E8CC] text-[#2B1B12] border-[#DEC498]'
+                        }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-display text-sm font-bold">
+                        <Flag className="w-4 h-4 shrink-0" />
+                        <span>Finish Line Race</span>
+                      </div>
+                      <p
+                        className={`text-[10.5px] font-bold mt-0.5 leading-snug ${bangkaSubMode === 'race' ? 'text-[#FFE4EC]' : 'text-[#6E513E]'
+                          }`}
+                      >
+                        Weave 1,040m Palawan karsts &amp; beat your best time!
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBangkaSubMode('infinite')}
+                      className={`p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${bangkaSubMode === 'infinite'
+                        ? 'bg-[#2B1B12] text-[#FFF9EE] border-[#2B1B12] shadow-[0_3px_0_#D92654]'
+                        : 'bg-[#FFFDF8] hover:bg-[#F7E8CC] text-[#2B1B12] border-[#DEC498]'
+                        }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-display text-sm font-bold">
+                        <InfinityIcon className="w-4 h-4 shrink-0" />
+                        <span>Infinite Sea</span>
+                      </div>
+                      <p
+                        className={`text-[10.5px] font-bold mt-0.5 leading-snug ${bangkaSubMode === 'infinite' ? 'text-[#FDE68A]' : 'text-[#6E513E]'
+                          }`}
+                      >
+                        Endless escalating sea! Reach 1,000m+ with 3 Lives.
+                      </p>
+                    </button>
+                  </div>
+
+                  {/* Boat Seat Crew Summary: Partner (Left) + Jeo (Right Main) */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#C9AF82] p-2.5 flex items-center gap-2.5">
+                      <CastAvatar
+                        characterId={activePartner.id}
+                        equippedSkins={equippedSkins}
+                        customAvatar={activePartner.customConfig}
+                        customCharacters={customCharacters}
+                        className="w-11 h-11 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#9A4B16]">
+                          Left Seat · Partner
+                        </div>
+                        <div className="font-display text-sm font-bold text-[#2B1B12] truncate">
+                          {activePartner.name}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#D92654] p-2.5 flex items-center gap-2.5">
+                      <CastAvatar
+                        characterId="jeo"
+                        equippedSkins={equippedSkins}
+                        className="w-11 h-11 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#D92654]">
+                          Right Seat · Main
+                        </div>
+                        <div className="font-display text-sm font-bold text-[#2B1B12] truncate">
+                          Jeo
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Choose Partner Housemate Grid (Excludes Jeo) */}
+                  <div className="rounded-2xl bg-[#FFFDF8] border-2 border-[#DEC498] p-2.5">
+                    <div className="flex items-center justify-between text-[11px] font-extrabold text-[#5A3F2D] mb-2 px-0.5">
+                      <span className="uppercase tracking-wider">Choose Jeo&apos;s Boat Partner</span>
+                      <span className="text-[#D92654]">{activePartner.name}</span>
+                    </div>
+                    <div className="grid grid-cols-6 sm:grid-cols-9 gap-2 place-items-center py-0.5">
+                      {partnerOptions.map((c) => {
+                        const selected = activePartner.id === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setBangkaPartnerId(c.id)}
+                            title={c.name}
+                            className={`w-10 h-10 sm:w-11 sm:h-11 aspect-square shrink-0 rounded-full flex items-center justify-center transition-transform cursor-pointer bg-transparent p-0 focus:outline-none ${selected
+                              ? 'scale-110 ring-[3px] ring-[#D92654] ring-offset-2 ring-offset-[#FFFDF8]'
+                              : 'hover:scale-105 opacity-90 hover:opacity-100'
+                              }`}
+                          >
+                            <CastAvatar
+                              characterId={c.id}
+                              equippedSkins={equippedSkins}
+                              customAvatar={c.customConfig}
+                              customCharacters={customCharacters}
+                              className="w-full h-full"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onStartBangkaRace?.(bangkaSubMode, activePartner.id)}
+                    className="ui-btn w-full h-11 sm:h-12 rounded-2xl bg-[#D92654] hover:bg-[#BE123C] text-white font-display text-base sm:text-lg font-bold border-[3px] border-[#2B1B12] shadow-[0_4px_0_#2B1B12] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Play className="w-5 h-5 fill-white" />
+                    <span>
+                      Play Now! ({bangkaSubMode === 'race' ? 'Finish Line' : 'Infinite Sea'})
+                    </span>
+                  </button>
+                </div>
+              );
+            })()}
         </div>
       </div>
     </div>

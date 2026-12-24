@@ -38,8 +38,8 @@ export const SAGA_BOOSTER_SHOP_ITEMS: SagaBoosterShopItem[] = [
   },
   {
     id: 'donut',
-    name: 'Dowee Donut',
-    shortName: 'Dowee',
+    name: 'Housemates Donut',
+    shortName: 'Donut',
     effectLabel: 'Cross Zap',
     description: 'Tap any Housemate head in Saga to unleash a full Row + Column Cross Lightning blast (0 moves).',
     price: 800,
@@ -48,8 +48,8 @@ export const SAGA_BOOSTER_SHOP_ITEMS: SagaBoosterShopItem[] = [
   },
   {
     id: 'domino',
-    name: 'Domino',
-    shortName: 'Domino',
+    name: 'Housemates Zap',
+    shortName: 'Chain Zap',
     effectLabel: 'Chain Zap',
     description: 'Tap any Housemate head in Saga to forge a Prismatic Chain Zap that wipes an entire cast (0 moves).',
     price: 1000,

@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyEquippedSkinToProfile,
   HOUSEMATE_PROFILES,
+  isSecretSkinVisible,
   NPC_PROFILES,
   SHOP_SKINS,
   SKIN_RARITY_META,
@@ -76,6 +77,7 @@ interface CustomizationModalProps {
   inventory: CustomCharacterInventory;
   skinInventory: SkinInventory;
   housemateRoster?: HousemateRosterState;
+  summonSheaCount?: number;
   onClose: () => void;
   onBuySlot: () => boolean;
   onSaveCharacter: (cfg: CustomCharacterConfig) => void;
@@ -83,6 +85,7 @@ interface CustomizationModalProps {
   onEquipSkin: (housemateId: string, skinId: string | null) => void;
   onEquipShopHousemate?: (shopHousemateId: string, replaceDefaultId: string) => void;
   onUnequipShopHousemate?: (shopHousemateId: string) => void;
+  onOpenBadges?: () => void;
   onOpenShop: (tab?: ShopCharacterTab) => void;
 }
 
@@ -225,6 +228,8 @@ const SKIN_TAB_IDS = new Set<string>([
   'daniela',
   'ethan',
   'calix',
+  'shea',
+  'raheel',
 ]);
 
 interface WardrobeHousemate {
@@ -252,7 +257,11 @@ function ensureReadableRoleAccent(hex: string | undefined, roleLabel: string): s
   return luminance > 165 ? fallback : full;
 }
 
-function buildWardrobeHousemates(ownedShopIds: Set<string>): WardrobeHousemate[] {
+function buildWardrobeHousemates(
+  ownedShopIds: Set<string>,
+  ownedSkinIds: Set<string>,
+  summonSheaCount: number,
+): WardrobeHousemate[] {
   const baseAll = [...HOUSEMATE_PROFILES, ...NPC_PROFILES];
   const entries: WardrobeHousemate[] = [
     { id: 'ronnie', name: 'Ronnie', roleLabel: 'BOY HMS', accent: '#D92654' },
@@ -278,13 +287,21 @@ function buildWardrobeHousemates(ownedShopIds: Set<string>): WardrobeHousemate[]
       };
     }),
   ];
-  // Unlocked housemates FIRST (those with skins at the very top); ALL locked shop housemates at the BOTTOM
+  // Unlocked housemates FIRST (those with visible skins at the very top); ALL locked shop housemates at the BOTTOM
   return entries.sort((a, b) => {
     const aLocked = a.isShopHousemate && !ownedShopIds.has(a.id) ? 1 : 0;
     const bLocked = b.isShopHousemate && !ownedShopIds.has(b.id) ? 1 : 0;
     if (aLocked !== bLocked) return aLocked - bLocked;
-    const aHas = SHOP_SKINS.some((s) => s.housemateId === a.id) ? 0 : 1;
-    const bHas = SHOP_SKINS.some((s) => s.housemateId === b.id) ? 0 : 1;
+    const aHas = SHOP_SKINS.some(
+      (s) => s.housemateId === a.id && isSecretSkinVisible(s, ownedSkinIds, summonSheaCount),
+    )
+      ? 0
+      : 1;
+    const bHas = SHOP_SKINS.some(
+      (s) => s.housemateId === b.id && isSecretSkinVisible(s, ownedSkinIds, summonSheaCount),
+    )
+      ? 0
+      : 1;
     return aHas - bHas;
   });
 }
@@ -392,6 +409,7 @@ export function CustomizationModal({
   inventory,
   skinInventory,
   housemateRoster,
+  summonSheaCount = 0,
   onClose,
   onBuySlot,
   onSaveCharacter,
@@ -399,6 +417,7 @@ export function CustomizationModal({
   onEquipSkin,
   onEquipShopHousemate,
   onUnequipShopHousemate,
+  onOpenBadges,
   onOpenShop,
 }: CustomizationModalProps) {
   const [viewMode, setViewMode] = useState<'wardrobe' | 'editor'>('wardrobe');
@@ -422,9 +441,15 @@ export function CustomizationModal({
   const prevCharCountRef = useRef<number>(inventory.characters.length);
   const roster = housemateRoster ?? emptyHousemateRoster();
   const ownedShopKey = roster.ownedIds.join(',');
+  const ownedSkinKey = skinInventory.ownedSkinIds.join(',');
   const wardrobeHousemates = useMemo(
-    () => buildWardrobeHousemates(new Set(roster.ownedIds)),
-    [ownedShopKey], // eslint-disable-line react-hooks/exhaustive-deps
+    () =>
+      buildWardrobeHousemates(
+        new Set(roster.ownedIds),
+        new Set(skinInventory.ownedSkinIds),
+        summonSheaCount,
+      ),
+    [ownedShopKey, ownedSkinKey, summonSheaCount], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   useEffect(() => {
@@ -760,7 +785,11 @@ export function CustomizationModal({
                   const replacedDefaultId = isOwnedShopHm ? getReplacedDefaultId(roster, hm.id) : null;
                   const replacedByShopId = !isShopHm ? roster.replacements[hm.id] : undefined;
 
-                  const hmSkins = SHOP_SKINS.filter((s) => s.housemateId === hm.id);
+                  const hmSkins = SHOP_SKINS.filter(
+                    (s) =>
+                      s.housemateId === hm.id &&
+                      isSecretSkinVisible(s, ownedSkinSet, summonSheaCount),
+                  );
                   const equippedId = skinInventory.equippedByHousemate[hm.id] ?? null;
                   const equippedSkinObj = equippedId
                     ? hmSkins.find((s) => s.id === equippedId) ?? null
@@ -882,7 +911,11 @@ export function CustomizationModal({
                   ? SHOP_HOUSEMATES.find((h) => h.id === replacedByShopId)
                   : null;
 
-                const hmSkins = SHOP_SKINS.filter((s) => s.housemateId === hm.id);
+                const hmSkins = SHOP_SKINS.filter(
+                  (s) =>
+                    s.housemateId === hm.id &&
+                    isSecretSkinVisible(s, ownedSkinSet, summonSheaCount),
+                );
                 const equippedId = skinInventory.equippedByHousemate[hm.id] ?? null;
                 const previewSkinObj = modalPreviewSkinId
                   ? hmSkins.find((s) => s.id === modalPreviewSkinId) ?? null
@@ -892,8 +925,14 @@ export function CustomizationModal({
                   : null;
                 const previewIsOwned = previewSkinObj ? ownedSkinSet.has(previewSkinObj.id) : !isLockedShopHm;
                 const previewIsEquipped = !isLockedShopHm && equippedId === modalPreviewSkinId;
+                const previewIsAchLocked = Boolean(previewSkinObj?.achievementTrackId);
+                const previewAchTarget = previewSkinObj?.achievementThreshold ?? 100;
+                const previewAchProgress = Math.min(summonSheaCount, previewAchTarget);
+                const previewAchReady = summonSheaCount >= previewAchTarget;
                 const previewIsLimitedEvent =
-                  previewSkinObj?.rarity === 'limited' && !previewSkinObj.spinOnly;
+                  previewSkinObj?.rarity === 'limited' &&
+                  !previewSkinObj.spinOnly &&
+                  !previewIsAchLocked;
 
                 const shopTab: ShopCharacterTab = SKIN_TAB_IDS.has(hm.id)
                   ? (hm.id as ShopCharacterTab)
@@ -951,7 +990,8 @@ export function CustomizationModal({
                               color: previewRarityMeta ? previewRarityMeta.labelColor : hm.accent,
                             }}
                           >
-                            {previewSkinObj?.rarity === 'limited' && <Crown size={12} />}
+                            {(previewSkinObj?.rarity === 'limited' ||
+                              previewSkinObj?.rarity === 'legend') && <Crown size={12} />}
                             <span>
                               {previewSkinObj ? previewSkinObj.subtitle : `${hm.name.toUpperCase()} · ${hm.roleLabel}`}
                             </span>
@@ -1041,6 +1081,27 @@ export function CustomizationModal({
                               <Dices className="w-4 h-4" />
                               <span>Win in Roleta Spin</span>
                             </button>
+                          ) : previewIsAchLocked ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setActiveWardrobeHmId(null);
+                                onOpenBadges?.();
+                              }}
+                              className={`w-full h-11 rounded-2xl text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer tabular-nums ${
+                                previewAchReady
+                                  ? 'bg-gradient-to-b from-[#38BDF8] to-[#0284C7] text-white shadow-[0_3px_0_#075985]'
+                                  : 'bg-[#E0F2FE] border-2 border-[#0284C7] text-[#0369A1] shadow-[0_3px_0_#0284C744]'
+                              }`}
+                            >
+                              {previewAchReady ? <Sparkles className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                              <span>
+                                {previewAchReady
+                                  ? 'Claim in Badges!'
+                                  : `Locked · Summon Shea ${previewAchProgress}/${previewAchTarget}`}
+                              </span>
+                            </button>
                           ) : previewIsLimitedEvent ? (
                             <div className="w-full h-11 rounded-2xl bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-2 border-[#D97706] text-[#92400E] text-sm font-black inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#B4530966] tracking-wider">
                               <Crown className="w-4 h-4" />
@@ -1124,7 +1185,12 @@ export function CustomizationModal({
                               const owned = ownedSkinSet.has(skin.id);
                               const isEq = equippedId === skin.id;
                               const isSelected = modalPreviewSkinId === skin.id;
-                              const isLimitedEvent = skin.rarity === 'limited' && !skin.spinOnly;
+                              const isAchLocked = Boolean(skin.achievementTrackId);
+                              const achTarget = skin.achievementThreshold ?? 100;
+                              const achProgress = Math.min(summonSheaCount, achTarget);
+                              const achReady = summonSheaCount >= achTarget;
+                              const isLimitedEvent =
+                                skin.rarity === 'limited' && !skin.spinOnly && !isAchLocked;
                               return (
                                 <button
                                   key={skin.id}
@@ -1174,9 +1240,13 @@ export function CustomizationModal({
                                         ? 'bg-[#059669] text-white'
                                         : owned
                                           ? 'text-white'
-                                          : skin.spinOnly || isLimitedEvent
-                                            ? 'bg-[#FEF3C7] text-[#92400E]'
-                                            : 'bg-[#E7D8B9] text-[#5A3F2D]'
+                                          : isAchLocked
+                                            ? achReady
+                                              ? 'bg-[#0284C7] text-white'
+                                              : 'bg-[#E0F2FE] text-[#0369A1]'
+                                            : skin.spinOnly || isLimitedEvent
+                                              ? 'bg-[#FEF3C7] text-[#92400E]'
+                                              : 'bg-[#E7D8B9] text-[#5A3F2D]'
                                     }`}
                                     style={
                                       owned && !isEq
@@ -1188,11 +1258,15 @@ export function CustomizationModal({
                                       ? 'Equipped'
                                       : owned
                                         ? 'Equip'
-                                        : skin.spinOnly
-                                          ? 'Spin Only'
-                                          : isLimitedEvent
-                                            ? 'EVENT'
-                                            : `${skin.price.toLocaleString()}`}
+                                        : isAchLocked
+                                          ? achReady
+                                            ? 'Claim!'
+                                            : `${achProgress}/${achTarget}`
+                                          : skin.spinOnly
+                                            ? 'Spin Only'
+                                            : isLimitedEvent
+                                              ? 'EVENT'
+                                              : `${skin.price.toLocaleString()}`}
                                   </span>
                                 </button>
                               );

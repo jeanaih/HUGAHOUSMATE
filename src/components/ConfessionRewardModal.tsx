@@ -1,11 +1,13 @@
-import { ArrowRight, Coins, Sparkles } from 'lucide-react';
+import { ArrowRight, Coins, Crown, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SHOP_SKINS, SKIN_RARITY_META } from '../game/config';
 import type { CustomCharacterConfig } from '../game/customCharacter';
 import { HouseRenderer } from '../game/renderer';
 import { sound } from '../game/sound';
 import type { AchievementTier } from '../game/types';
 import { BadgeCrest } from './BadgeCrest';
 import { ALL_PLAYABLE_CAST } from './CastAvatar';
+import { CharacterPovCanvas } from './CharacterPreviewModal';
 
 interface ConfessionRewardModalProps {
   rewards: AchievementTier[];
@@ -86,7 +88,7 @@ function ConfessionHousemateCanvas({
     const startMs = performance.now();
 
     const renderFrame = (now: number) => {
-      const t = (now - startMs) / 1000;
+      const t = Math.max(0, (now - startMs) / 1000);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
@@ -201,6 +203,10 @@ export function ConfessionRewardModal({
   if (rewards.length === 0) return null;
 
   const activeTier = rewards[Math.min(activeIndex, rewards.length - 1)];
+  const activeRewardSkin = activeTier.skinRewardId
+    ? SHOP_SKINS.find((s) => s.id === activeTier.skinRewardId) ?? null
+    : null;
+  const activeSkinMeta = activeRewardSkin ? SKIN_RARITY_META[activeRewardSkin.rarity] : null;
   const isLast = activeIndex >= rewards.length - 1;
   const totalBatchCoins = rewards.reduce((sum, t) => sum + t.coinReward, 0);
 
@@ -632,6 +638,62 @@ export function ConfessionRewardModal({
               )}
             </div>
           </div>
+
+          {/* Pop-up Animated Skin Reward Showcase (for achievement skins like Shea Ako Ang Bagyo) */}
+          {activeRewardSkin && activeSkinMeta && (
+            <div className="absolute inset-x-3 top-20 bottom-20 sm:top-24 sm:bottom-24 z-30 flex items-center justify-center pointer-events-none">
+              <div
+                key={`skin-pop-${activeRewardSkin.id}`}
+                className="pointer-events-auto relative w-full max-w-[290px] sm:max-w-[320px] rounded-[26px] border-[3px] px-4 py-3 sm:py-4 flex flex-col items-center text-center shadow-2xl animate-pop-in"
+                style={{
+                  borderColor: activeSkinMeta.borderColor,
+                  background: activeSkinMeta.accentBg,
+                  boxShadow: `0 20px 48px rgba(0,0,0,0.52), 0 6px 0 ${activeSkinMeta.borderColor}88`,
+                }}
+              >
+                <div
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/90 border text-[10px] font-black uppercase tracking-[0.12em]"
+                  style={{ borderColor: activeSkinMeta.borderColor, color: activeSkinMeta.labelColor }}
+                >
+                  <Crown className="w-3 h-3 shrink-0" />
+                  <span>New {activeSkinMeta.shortLabel} Skin Unlocked!</span>
+                </div>
+
+                <div className="relative my-1.5 w-full flex items-center justify-center">
+                  <div
+                    className="absolute w-36 h-36 sm:w-40 sm:h-40 rounded-full pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0) 68%)',
+                    }}
+                  />
+                  <CharacterPovCanvas
+                    characterId={activeRewardSkin.housemateId}
+                    skinId={activeRewardSkin.id}
+                    direction="front"
+                    width={176}
+                    height={176}
+                    maxScale={1.7}
+                    animate
+                    className="relative z-10"
+                  />
+                </div>
+
+                <p
+                  className="text-[9.5px] font-black uppercase tracking-[0.12em]"
+                  style={{ color: activeSkinMeta.labelColor }}
+                >
+                  {activeRewardSkin.subtitle}
+                </p>
+                <h3 className="font-display text-xl sm:text-2xl font-black text-[#2B1B12] leading-tight">
+                  {activeRewardSkin.name}
+                </h3>
+                <p className="text-[10.5px] font-bold text-[#4B3627] mt-0.5 leading-snug">
+                  Added to your Wardrobe!
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Minimal Horizontal Bottom Achievement Claim Bar */}
           <div className="absolute bottom-2.5 inset-x-3 sm:bottom-4 sm:inset-x-6 z-30 flex justify-center animate-pop-in">

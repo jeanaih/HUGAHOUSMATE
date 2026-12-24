@@ -1,3 +1,4 @@
+import type { BangkaSubMode } from './bangkaCourse';
 import type { CustomCharacterConfig } from './customCharacter';
 import type { Direction, DoorEntity, EmoteKind, HouseActivityKind, SpeechBubble } from './types';
 
@@ -7,7 +8,8 @@ export type MultiplayerMode =
   | 'tag'
   | 'pasa_picha'
   | 'dowee_donut'
-  | 'arm_wrestling';
+  | 'arm_wrestling'
+  | 'bangka_race';
 export type SpecialAbilityKind = 'jeo_clean' | 'gehlee_voice';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
@@ -26,7 +28,9 @@ export type MultiplayerRole =
   | 'donut_choco'
   | 'donut_strawberry'
   | 'arm_left'
-  | 'arm_right';
+  | 'arm_right'
+  | 'bangka_left'
+  | 'bangka_right';
 
 export type DonutTeam = 'choco' | 'strawberry';
 
@@ -165,6 +169,56 @@ export interface ArmWrestlingOnlineState {
   lastImpactAt: number;
 }
 
+export interface BangkaRaceOnlineRower {
+  uid: string;
+  displayName: string;
+  characterId: string;
+  equippedSkins?: Record<string, string>;
+  customAvatar?: CustomCharacterConfig;
+  isAi: boolean;
+  strokes: number;
+  lastRowAt: number;
+}
+
+export interface BangkaRaceOnlineState {
+  phase: 'countdown' | 'playing' | 'ended';
+  countdownSec: number;
+  subMode: BangkaSubMode;
+  seed: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  angVel: number;
+  leftOarAnim: number;
+  rightOarAnim: number;
+  hitFlash: number;
+  invulnTimer: number;
+  lives: number;
+  maxLives: number;
+  stamina: number;
+  boostTimer: number;
+  score: number;
+  coins: number;
+  syncCount: number;
+  elapsedTime: number;
+  distanceMeters: number;
+  collectedIds: string[];
+  smashedIds: string[];
+  left: BangkaRaceOnlineRower;
+  right: BangkaRaceOnlineRower;
+  outcome: 'won' | 'lost' | null;
+  lastEvent: {
+    seq: number;
+    type: string;
+    x: number;
+    y: number;
+    text?: string;
+    color?: string;
+  } | null;
+}
+
 export interface PublicRoomSummary {
   code: string;
   name: string;
@@ -294,6 +348,8 @@ export interface MultiplayerMatchResult {
     | 'strawberry'
     | 'arm_left'
     | 'arm_right'
+    | 'bangka_coop'
+    | 'bangka_sunk'
     | 'draw';
   headline: string;
   summary: string;
@@ -315,6 +371,7 @@ export interface MultiplayerSnapshot {
   tagTargetPlayers?: number;
   tagChaserCount?: number;
   tagMode?: 'rescue' | 'no_save';
+  bangkaSubMode?: BangkaSubMode;
   activityEventUnlocked: boolean;
   announcement: string | null;
   players: MultiplayerPlayerState[];
@@ -341,6 +398,7 @@ export interface MultiplayerSnapshot {
   pasaPicha?: PasaPichaState;
   doweeDonut?: DoweeDonutState;
   armWrestling?: ArmWrestlingOnlineState;
+  bangkaRace?: BangkaRaceOnlineState;
   teamAssignments?: Record<string, 'a' | 'b'>;
   tagRolePreferences?: Record<string, 'auto' | 'hero' | 'taya'>;
 }
@@ -349,6 +407,7 @@ export interface MultiplayerDeltaPacket {
   code: string;
   timeLeft: number;
   tagMode?: 'rescue' | 'no_save';
+  bangkaSubMode?: BangkaSubMode;
   announcement?: string | null;
   activityEventUnlocked?: boolean;
   players?: Array<
@@ -372,6 +431,7 @@ export interface MultiplayerDeltaPacket {
   pasaPicha?: PasaPichaState;
   doweeDonut?: DoweeDonutState;
   armWrestling?: ArmWrestlingOnlineState;
+  bangkaRace?: BangkaRaceOnlineState;
 }
 
 export interface PlayerInputPacket {

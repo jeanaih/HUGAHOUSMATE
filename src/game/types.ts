@@ -74,7 +74,12 @@ export type OutfitStyle =
   | 'eugene-salmon'
   | 'nathan-lapu-lapu'
   | 'lans-uchiha-hyuga'
-  | 'andrei-godzilla';
+  | 'andrei-godzilla'
+  | 'shea-ako-ang-bagyo'
+  | 'raheel-hee-heel'
+  | 'mikee-mermaid'
+  | 'mikee-lira'
+  | 'lans-divine-savior';
 
 export type HairStyle =
   | 'wavy-long'
@@ -125,7 +130,12 @@ export type HairStyle =
   | 'eugene-salmon-hood'
   | 'nathan-lapu-lapu-hair'
   | 'lans-uchiha-hyuga-hair'
-  | 'andrei-godzilla-hood';
+  | 'andrei-godzilla-hood'
+  | 'shea-ako-ang-bagyo-halo'
+  | 'raheel-hee-heel-hair'
+  | 'mikee-mermaid-hair'
+  | 'mikee-lira-hair'
+  | 'lans-divine-savior-hair';
 
 export type HouseActivityKind =
   | 'sauna'
@@ -549,7 +559,9 @@ export type AchievementStatKey =
   | 'shipVotesCast'
   | 'mpMatchesPlayed'
   | 'mpWins'
-  | 'totalStarsEarned';
+  | 'totalStarsEarned'
+  | 'summonSheaCount'
+  | 'dailyQuestsCompleted';
 
 export interface AchievementTier {
   id: string;
@@ -561,6 +573,7 @@ export interface AchievementTier {
   description: string;
   accent: string;
   kuyaLine: string;
+  skinRewardId?: string;
 }
 
 export interface AchievementTrack {
@@ -570,6 +583,7 @@ export interface AchievementTrack {
   statKey: AchievementStatKey;
   accent: string;
   category?: 'hug' | 'tag' | 'pizza' | 'donut' | 'arm' | 'saga' | 'arcade' | 'rank';
+  secret?: boolean;
   tiers: AchievementTier[];
 }
 
@@ -605,6 +619,9 @@ export interface CareerStats {
   donutKings: number;
   jeoDefenderPlayed: number;
   jeoDefenderWins: number;
+  jeoEasyWins: number;
+  jeoMediumWins: number;
+  jeoHardWins: number;
   jeoDefenderBonks: number;
   jeoDefenderSaved: number;
   armWrestlingPlayed: number;
@@ -615,12 +632,20 @@ export interface CareerStats {
   sagaWins: number;
   sagaBestScore: number;
   sagaStarsEarned: number;
+  sagaMovesLevel?: number;
+  sagaTimedLevel?: number;
+  bangkaPlayed?: number;
+  bangkaWins?: number;
+  bangkaBestScore?: number;
+  bangkaBestDist?: number;
   roletaSpins: number;
   roletaGrandPrizes: number;
   shipVotesCast: number;
   mpMatchesPlayed: number;
   mpWins: number;
   totalStarsEarned: number;
+  summonSheaCount: number;
+  dailyQuestsCompleted: number;
   claimedBadgeIds: string[];
 }
 
@@ -678,7 +703,7 @@ export interface PlayerProfile {
   coins: number;
 }
 
-export type SkinRarity = 'limited' | 'epic' | 'special' | 'rare';
+export type SkinRarity = 'legend' | 'limited' | 'epic' | 'special' | 'rare';
 
 export interface HousemateSkin {
   id: string;
@@ -697,6 +722,10 @@ export interface HousemateSkin {
   outfitAccent: string;
   hairStyle: HairStyle;
   outfitStyle: OutfitStyle;
+  achievementTrackId?: string;
+  achievementThreshold?: number;
+  achievementLabel?: string;
+  secret?: boolean;
 }
 
 export interface SkinInventory {

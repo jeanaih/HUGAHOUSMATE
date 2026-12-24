@@ -260,7 +260,7 @@ export class LocalMiniGameRunner {
         units,
         bursts: [],
         lastEventText: isDef
-          ? 'Switch L1 / CTR / L2 to guard the Domino court!'
+          ? 'Switch L1 / CTR / L2 to guard the Pasa-Picha court!'
           : 'Hold & release Shift / Space to Charge Dash past defenders!',
         isSwitchableDefender: isDef,
       };
@@ -548,7 +548,7 @@ export class LocalMiniGameRunner {
     };
     return {
       code: 'VS AI',
-      name: mode === 'pasa_picha' ? "Pasa-Picha (vs AI)" : 'Dowee Donut (vs AI)',
+      name: mode === 'pasa_picha' ? 'Housemates Pasa-Picha (vs AI)' : 'Housemates Donut Dama (vs AI)',
       mode,
       isPrivate: true,
       status: this.status,

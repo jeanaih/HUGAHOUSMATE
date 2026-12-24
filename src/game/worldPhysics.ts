@@ -219,7 +219,7 @@ export function resolveWorldAndObstacles(
 }
 
 export function createMultiplayerDoors(
-  mode: 'tambay' | 'classic' | 'tag' | 'pasa_picha' | 'dowee_donut' | 'arm_wrestling',
+  mode: 'tambay' | 'classic' | 'tag' | 'pasa_picha' | 'dowee_donut' | 'arm_wrestling' | 'bangka_race',
   activityEventUnlocked: boolean,
 ): DoorEntity[] {
   return INITIAL_DOORS.map((door) => {

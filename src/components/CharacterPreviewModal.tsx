@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Crown,
   Dices,
+  Lock,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -68,11 +69,11 @@ export function CharacterPovCanvas({
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
 
-    // Safe bounding box for every cast member including tall crowns, hats, horns & hair buns
+    // Safe bounding box for every cast member including tall crowns, hats, horns, wings & hair buns
     const LOGICAL_TOP = 84;
     const LOGICAL_BOTTOM = 18;
     const LOGICAL_H = LOGICAL_TOP + LOGICAL_BOTTOM; // 102
-    const LOGICAL_W = 80;
+    const LOGICAL_W = skinId === 'lans-divine-savior' ? 106 : 80;
     const fitScale = Math.min(
       maxScale,
       (height * 0.9) / LOGICAL_H,
@@ -85,7 +86,7 @@ export function CharacterPovCanvas({
     const start = performance.now();
 
     const draw = (now: number) => {
-      const t = animate ? (now - start) / 1000 : 0.2;
+      const t = animate ? Math.max(0, (now - start) / 1000) : 0.2;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -213,6 +214,7 @@ export function InteractivePovStage({
         height={height}
         maxScale={maxScale}
         animate
+        className="relative z-10"
       />
 
       <button
@@ -290,6 +292,8 @@ export function ItemPreviewModal({
   onBuySkin,
   onEquipSkin,
   onGoToRoleta,
+  onOpenBadges,
+  summonSheaCount = 0,
   onBuyHousemate,
   onBuyBagItem,
 }: {
@@ -298,6 +302,8 @@ export function ItemPreviewModal({
   onBuySkin?: (skin: HousemateSkin) => void;
   onEquipSkin?: (skin: HousemateSkin) => void;
   onGoToRoleta?: () => void;
+  onOpenBadges?: () => void;
+  summonSheaCount?: number;
   onBuyHousemate?: (hm: ShopHousemateDef) => void;
   onBuyBagItem?: (itemId: BagItemId) => void;
 }) {
@@ -409,7 +415,8 @@ export function ItemPreviewModal({
             className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.12em]"
             style={{ color: labelColor }}
           >
-            {payload.kind === 'skin' && payload.skin.rarity === 'limited' && (
+            {payload.kind === 'skin' &&
+              (payload.skin.rarity === 'limited' || payload.skin.rarity === 'legend') && (
               <Crown size={13} className="shrink-0" />
             )}
             <span>{headerLabel}</span>
@@ -556,6 +563,33 @@ export function ItemPreviewModal({
                 <Dices size={16} strokeWidth={2.5} />
                 Win in Roleta Spin
               </button>
+            ) : payload.skin.achievementTrackId ? (
+              (() => {
+                const target = payload.skin.achievementThreshold ?? 100;
+                const progress = Math.min(summonSheaCount, target);
+                const ready = summonSheaCount >= target;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenBadges?.();
+                    }}
+                    className={`w-full h-11 rounded-2xl text-sm font-black flex items-center justify-center gap-2 cursor-pointer active:translate-y-[1px] transition-all tabular-nums ${
+                      ready
+                        ? 'text-white bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] shadow-[0_4px_0_#075985]'
+                        : 'text-[#075985] bg-[#E0F2FE] border-2 border-[#0284C7] shadow-[0_3px_0_#0284C744]'
+                    }`}
+                  >
+                    {ready ? <Sparkles size={16} /> : <Lock size={15} />}
+                    <span>
+                      {ready
+                        ? 'Claim in Badges!'
+                        : `Locked · Summon Shea ${progress}/${target}`}
+                    </span>
+                  </button>
+                );
+              })()
             ) : isLimitedEvent ? (
               <div className="w-full h-11 rounded-2xl bg-[#FEF3C7] border-2 border-[#D97706] text-[#92400E] text-sm font-black uppercase tracking-wider flex items-center justify-center gap-1.5">
                 <Crown size={15} />

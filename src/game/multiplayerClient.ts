@@ -407,6 +407,9 @@ export class MultiplayerClient {
       pasaPicha: delta.pasaPicha !== undefined ? delta.pasaPicha : current.pasaPicha,
       doweeDonut: delta.doweeDonut !== undefined ? delta.doweeDonut : current.doweeDonut,
       armWrestling: delta.armWrestling !== undefined ? delta.armWrestling : current.armWrestling,
+      bangkaRace: delta.bangkaRace !== undefined ? delta.bangkaRace : current.bangkaRace,
+      bangkaSubMode:
+        delta.bangkaSubMode !== undefined ? delta.bangkaSubMode : current.bangkaSubMode,
       tagMode: delta.tagMode !== undefined ? delta.tagMode : current.tagMode,
     };
 
@@ -459,6 +462,7 @@ export class MultiplayerClient {
     tagTargetPlayers?: number;
     tagChaserCount?: number;
     tagMode?: 'rescue' | 'no_save';
+    bangkaSubMode?: 'race' | 'infinite';
     characterId: string;
     customAvatar?: CustomCharacterConfig;
     displayName: string;
@@ -513,6 +517,7 @@ export class MultiplayerClient {
     tagTargetPlayers?: number;
     tagChaserCount?: number;
     tagMode?: 'rescue' | 'no_save';
+    bangkaSubMode?: 'race' | 'infinite';
   }): void {
     this.socket?.emit('room:updateConfig', patch);
   }
@@ -653,6 +658,14 @@ export class MultiplayerClient {
 
   public emitArmStrike(accuracy: 'perfect' | 'good' | 'miss'): void {
     this.socket?.emit('arm:strike', { accuracy });
+  }
+
+  public emitBangkaRow(): void {
+    this.socket?.emit('bangka:row');
+  }
+
+  public emitBangkaBoost(): void {
+    this.socket?.emit('bangka:boost');
   }
 
   public emitUseSpeedSoda(): void {

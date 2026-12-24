@@ -39,6 +39,14 @@ service cloud.firestore {
         && val.replacements.size() <= 30;
     }
 
+    function isValidPinnedBadgeIds(val) {
+      return val is list
+        && val.size() <= 3
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= 40))
+        && (val.size() < 2 || (val[1] is string && val[1].size() <= 40))
+        && (val.size() < 3 || (val[2] is string && val[2].size() <= 40));
+    }
+
     function isValidUserPrivate(data) {
       return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
@@ -57,6 +65,7 @@ service cloud.firestore {
           'sagaBoosters',
           'bagItems',
           'housemateRoster',
+          'pinnedBadgeIds',
           'createdAt',
           'updatedAt'
         ])
@@ -75,6 +84,7 @@ service cloud.firestore {
         && (!('sagaBoosters' in data) || (data.sagaBoosters is map && data.sagaBoosters.size() <= 10))
         && (!('bagItems' in data) || (data.bagItems is map && data.bagItems.size() <= 15))
         && (!('housemateRoster' in data) || isValidHousemateRoster(data.housemateRoster))
+        && (!('pinnedBadgeIds' in data) || isValidPinnedBadgeIds(data.pinnedBadgeIds))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -115,7 +125,8 @@ service cloud.firestore {
           'pizzaDeliveries',
           'donutCaptures',
           'donutKings',
-          'playerCode'
+          'playerCode',
+          'pinnedBadgeIds'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24
@@ -134,6 +145,7 @@ service cloud.firestore {
         && (!('donutCaptures' in data) || isNonNegInt(data.donutCaptures))
         && (!('donutKings' in data) || isNonNegInt(data.donutKings))
         && (!('playerCode' in data) || (data.playerCode is string && data.playerCode.size() <= 16))
+        && (!('pinnedBadgeIds' in data) || isValidPinnedBadgeIds(data.pinnedBadgeIds))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -167,6 +179,7 @@ service cloud.firestore {
           'sagaBoosters',
           'bagItems',
           'housemateRoster',
+          'pinnedBadgeIds',
           'updatedAt'
         ]);
       allow delete: if isAdmin();
@@ -177,12 +190,12 @@ service cloud.firestore {
       allow get: if isAuthenticated() && isValidId(uid);
       allow list: if isAuthenticated() && request.query.limit <= 50;
       allow create: if (isVerifiedOwner(uid) || isAdmin())
-        && request.resource.data.keys().hasAll(['uid', 'displayName', 'favoriteCharacter', 'equippedSkinsJson', 'coins', 'totalHugs', 'gehleeHugs', 'wins', 'matchesPlayed', 'bonksLanded', 'tagsMade', 'totalStarsEarned', 'createdAt', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'favoriteCharacter', 'equippedSkinsJson', 'coins', 'totalHugs', 'gehleeHugs', 'wins', 'matchesPlayed', 'bonksLanded', 'tagsMade', 'totalStarsEarned', 'createdAt', 'updatedAt', 'customCharactersJson', 'pizzaDeliveries', 'donutCaptures', 'donutKings', 'playerCode'])
+        && isValidPlayerProfile(request.resource.data)
         && request.resource.data.uid == uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
       allow update: if (isVerifiedOwner(uid) || isAdmin())
+        && isValidPlayerProfile(request.resource.data)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
@@ -203,6 +216,7 @@ service cloud.firestore {
           'donutCaptures',
           'donutKings',
           'playerCode',
+          'pinnedBadgeIds',
           'updatedAt'
         ]);
       allow delete: if isAdmin();
@@ -407,7 +421,7 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // Community Ship Voting — strictly 1 live vote per Google-signed-in player
+    // Community Ship Voting — strictly 1 vote per day (resets 12:00 AM PHT / UTC+8) per Google-signed-in player
     function isGoogleVoter(uid) {
       return isAuthenticated()
         && isValidId(uid)
@@ -416,40 +430,108 @@ service cloud.firestore {
             || request.auth.token.email_verified == true);
     }
 
+    function validShipIds() {
+      return [
+        'jeo_gehlee',
+        'jeo_winwyn',
+        'primo_victoria',
+        'lorelaine_race',
+        'nathan_winwyn',
+        'ronnie_lexi',
+        'nathan_gehlee',
+        'jeo_mikee',
+        'allen_bela',
+        'eugene_daniela',
+        'raheel_shea',
+        'bela_race',
+        'allen_lorelaine',
+        'raheel_daniela',
+        'jeo_shea',
+        'primo_bela',
+        'primo_shea',
+        'anthony_bela'
+      ];
+    }
+
+    function isNewPhtVoteDay(prevTs) {
+      return prevTs is timestamp
+        && (request.time + duration.value(8, 'h')).date() > (prevTs + duration.value(8, 'h')).date();
+    }
+
     function isValidShipVote(data, uid) {
-      return data.keys().hasAll(['uid', 'shipId', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'shipId', 'updatedAt'])
+      return data.keys().hasAll(['uid', 'shipId', 'lastVoteDate', 'votesByShip', 'totalVotes', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'shipId', 'lastVoteDate', 'votesByShip', 'totalVotes', 'updatedAt'])
         && data.uid == uid
-        && data.shipId in [
-          'jeo_gehlee',
-          'jeo_winwyn',
-          'primo_victoria',
-          'lorelaine_race',
-          'nathan_winwyn',
-          'ronnie_lexi',
-          'nathan_gehlee',
-          'jeo_mikee',
-          'allen_bela',
-          'eugene_daniela',
-          'raheel_shea',
-          'bela_race',
-          'allen_lorelaine',
-          'raheel_daniela',
-          'jeo_shea',
-          'primo_bela',
-          'primo_shea',
-          'anthony_bela'
-        ]
+        && data.shipId in validShipIds()
+        && data.lastVoteDate is string
+        && data.lastVoteDate.size() == 10
+        && data.lastVoteDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.votesByShip is map
+        && data.votesByShip.size() >= 1
+        && data.votesByShip.size() <= 18
+        && data.votesByShip.keys().hasOnly(validShipIds())
+        && data.shipId in data.votesByShip
+        && data.votesByShip[data.shipId] is int
+        && data.votesByShip[data.shipId] >= 1
+        && data.votesByShip[data.shipId] <= 10000
+        && data.totalVotes is int
+        && data.totalVotes >= 1
+        && data.totalVotes <= 10000
         && data.updatedAt == request.time;
+    }
+
+    function isValidShipVoteIncrement(nextData, prevData) {
+      return (
+        ('votesByShip' in prevData && prevData.votesByShip is map)
+          ? (
+              nextData.votesByShip.diff(prevData.votesByShip).affectedKeys().hasOnly([nextData.shipId])
+              && nextData.votesByShip[nextData.shipId] == (
+                nextData.shipId in prevData.votesByShip
+                  ? prevData.votesByShip[nextData.shipId] + 1
+                  : 1
+              )
+              && nextData.totalVotes == (
+                ('totalVotes' in prevData && prevData.totalVotes is int)
+                  ? prevData.totalVotes + 1
+                  : nextData.votesByShip[nextData.shipId]
+              )
+            )
+          : (
+              nextData.totalVotes == 2
+              && (
+                (nextData.shipId == prevData.shipId
+                  && nextData.votesByShip.size() == 1
+                  && nextData.votesByShip[nextData.shipId] == 2)
+                || (nextData.shipId != prevData.shipId
+                  && prevData.shipId in validShipIds()
+                  && nextData.votesByShip.size() == 2
+                  && nextData.votesByShip[nextData.shipId] == 1
+                  && nextData.votesByShip[prevData.shipId] == 1)
+              )
+            )
+      );
     }
 
     match /shipVotes/{uid} {
       allow get: if isAuthenticated() && isValidId(uid);
       allow list: if isAuthenticated() && request.query.limit <= 1000;
       allow create: if (isGoogleVoter(uid) || isAdmin())
-        && isValidShipVote(request.resource.data, uid);
+        && isValidShipVote(request.resource.data, uid)
+        && request.resource.data.totalVotes == 1
+        && request.resource.data.votesByShip.size() == 1
+        && request.resource.data.votesByShip[request.resource.data.shipId] == 1;
       allow update: if (isGoogleVoter(uid) || isAdmin())
-        && isValidShipVote(request.resource.data, uid);
+        && isValidShipVote(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'shipId',
+          'lastVoteDate',
+          'votesByShip',
+          'totalVotes',
+          'updatedAt'
+        ])
+        && (isAdmin() || isNewPhtVoteDay(resource.data.updatedAt))
+        && isValidShipVoteIncrement(request.resource.data, resource.data);
       allow delete: if isAdmin();
     }
 

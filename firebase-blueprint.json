@@ -67,6 +67,10 @@
           "type": "object",
           "description": "Owned shop housemate IDs (ownedIds) and active gender-matched roster replacements (replacements)."
         },
+        "pinnedBadgeIds": {
+          "type": "array",
+          "description": "Up to 3 pinned achievement badge track IDs showcased on Profile and Leaderboard Inspect cards."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -160,6 +164,10 @@
           "maxLength": 16,
           "description": "Optional short friend code (HH-XXXX-XXXX) derived from uid."
         },
+        "pinnedBadgeIds": {
+          "type": "array",
+          "description": "Optional list of up to 3 pinned achievement badge track IDs showcased on the public player card."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -188,7 +196,7 @@
     },
     "ShipVote": {
       "title": "ShipVote",
-      "description": "Google-authenticated user's single active community vote for their favorite PBB Collab 3.0 ship (1 vote per player).",
+      "description": "Google-authenticated user's cumulative Ship Voting record enforcing 1 vote per day (resets at 12:00 AM PHT).",
       "type": "object",
       "properties": {
         "uid": {
@@ -219,6 +227,21 @@
             "anthony_bela"
           ]
         },
+        "lastVoteDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "YYYY-MM-DD date key in Philippine Time (UTC+8) when the user last cast a vote."
+        },
+        "votesByShip": {
+          "type": "object",
+          "description": "Cumulative vote counts keyed by valid ShipVoteId (1..18 entries)."
+        },
+        "totalVotes": {
+          "type": "integer",
+          "description": "Total cumulative votes cast by this user (increments by +1 per PHT day)."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -227,6 +250,9 @@
       "required": [
         "uid",
         "shipId",
+        "lastVoteDate",
+        "votesByShip",
+        "totalVotes",
         "updatedAt"
       ]
     },

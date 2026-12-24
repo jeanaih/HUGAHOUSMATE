@@ -6,6 +6,7 @@ import {
   Coffee,
   Crown,
   Dices,
+  FastForward,
   Gamepad2,
   HelpCircle,
   Heart,
@@ -32,6 +33,7 @@ import {
   COIN_GEHLEE_HUG,
   COIN_PER_HUG,
   HOUSEMATE_PROFILES,
+  isSecretSkinVisible,
   JEO_HITS_PER_COIN_PENALTY,
   NPC_PROFILES,
   SHOP_SKINS,
@@ -248,8 +250,8 @@ export function MobileFullscreenGate({ isPortrait, onUnlocked }: MobileFullscree
           {ios
             ? isPortrait
               ? standalone
-                ? 'Rotate your iPhone/iPad to Landscape, then tap below to start audio & play.'
-                : 'Rotate to Landscape for the best view. For true fullscreen on iOS, use Share → Add to Home Screen.'
+                ? 'Turn off Portrait Lock in iOS Control Center, rotate your iPhone/iPad sideways, then tap below.'
+                : 'Open in Safari, turn off Portrait Orientation Lock, and rotate sideways. (iOS blocks auto-landscape.)'
               : 'Tap below to enable game audio and enter the PBB House!'
             : isPortrait
               ? 'Rotate your phone to Landscape and tap below to play in fullscreen.'
@@ -257,7 +259,9 @@ export function MobileFullscreenGate({ isPortrait, onUnlocked }: MobileFullscree
         </p>
 
         <p className="mt-2 text-[10px] sm:text-xs font-bold text-[#6E513E] px-2">
-          💡 Open in Chrome browser for better experience (not third-party browser)
+          {ios
+            ? '💡 Tip: Avoid in-app browsers (TikTok/Messenger) — open in Safari to rotate sideways'
+            : '💡 Open in Chrome browser for better experience (not third-party browser)'}
         </p>
 
         <button
@@ -740,7 +744,7 @@ export function HowToPlayModal({
       { id: 'hug', label: 'Hug Game', sub: 'Ronnie vs Housemates', accent: '#D92654', icon: Heart },
       { id: 'tag', label: 'Tag / Habulan', sub: 'Taya vs Runners', accent: '#2563EB', icon: ShieldAlert },
       { id: 'pizza', label: 'Pasa-Picha', sub: '2×3 Pizza Patintero', accent: '#EA580C', icon: Pizza },
-      { id: 'donut', label: 'Dowee Donut', sub: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
+      { id: 'donut', label: 'Donut Dama', sub: '8×8 Choco Dama', accent: '#DB2777', icon: Gamepad2 },
       { id: 'arm_wrestling', label: 'Arm Wrestling', sub: 'Solo Boss & Online 1v1', accent: '#B45309', icon: FlexedArmIcon },
       { id: 'housemate_saga', label: 'Housemate Saga', sub: 'Match-3 · Snack Boosters', accent: '#7C3AED', icon: Sparkles },
       { id: 'jigsaw_puzzle', label: 'Jigsaw Puzzle', sub: 'Activity Area · Photo Mode', accent: '#0D9488', icon: Puzzle },
@@ -895,10 +899,10 @@ export function HowToPlayModal({
             {section === 'pizza' && (
               <div className="rounded-2xl bg-[#FFF7ED] border-2 border-[#EA580C] p-3.5 space-y-2.5">
                 <h3 className="font-display text-lg font-bold text-[#9A3412]">
-                  Domino&apos;s Pasa-Picha (2×3 Patintero)
+                  Housemates Pasa-Picha (2×3 Patintero)
                 </h3>
                 <p className="text-xs font-bold text-[#7C2D12] leading-relaxed">
-                  A PBB-style indoor Patintero pizza delivery challenge! Play solo vs AI or up to 3v3 online.
+                  An indoor Patintero pizza delivery challenge! Play solo vs AI or up to 3v3 online.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-bold text-[#2B1B12]">
                   <div className="rounded-xl bg-white border border-[#FDBA74] p-2.5">
@@ -919,7 +923,7 @@ export function HowToPlayModal({
             {section === 'donut' && (
               <div className="rounded-2xl bg-[#FDF2F8] border-2 border-[#DB2777] p-3.5 space-y-2.5">
                 <h3 className="font-display text-lg font-bold text-[#9D174D]">
-                  Dowee Donut Dama (8×8 Board Game)
+                  Housemates Donut Dama (8×8 Board Game)
                 </h3>
                 <p className="text-xs font-bold text-[#831843] leading-relaxed">
                   Classic Filipino <strong>Dama</strong> starring Team <strong>Choco</strong> vs Team <strong>Strawberry</strong> donuts! Supports solo vs AI and 1v1–3v3 rotating team turns online.
@@ -1064,8 +1068,8 @@ export function HowToPlayModal({
                     <li>• <strong>2 Game Modes:</strong> Play <strong>Moves Mode</strong> (no timer, pure strategy moves varying per level) or <strong>Timed Mode</strong> (both countdown timer &amp; moves per level with bigger coin rewards!).</li>
                     <li>• <strong>Level Objectives &amp; Ice Blocks:</strong> Each level features unique goals — break <strong>1- and 2-layer Frost/Glacier Ice blocks</strong> by matching heads on top of them, collect target <strong>Housemate heads</strong>, and hit target scores to advance to the <strong>Next Level</strong>!</li>
                     <li>• <strong>Controls:</strong> Tap or swipe two adjacent Housemate heads (Gehlee, Jeo, Nathan, Ronnie, Victoria, Primo &amp; Mikee) to match 3 or more.</li>
-                    <li>• <strong>Skill Forging (Match 4 / L-T / Match 5):</strong> Match 4 for a <strong>Fudgee Barr Line Zap</strong>, L/T-shape for a <strong>Pizza 3×3 Bomb</strong>, or Match 5 for a <strong>Domino Chain Zap</strong>!</li>
-                    <li>• <strong>Shop Power-Ups (500–1,000 Coins):</strong> Buy <strong>Fudgee Barr (500c)</strong>, <strong>Pizza Bomb (650c)</strong>, <strong>Dowee Donut Cross Zap (800c)</strong>, and <strong>Domino Chain Zap (1,000c)</strong> inside <strong>Shop → Power-Ups</strong>. Tap an owned power-up, then tap ANY head to upgrade it (0 moves!).</li>
+                    <li>• <strong>Skill Forging (Match 4 / L-T / Match 5):</strong> Match 4 for a <strong>Fudgee Barr Line Zap</strong>, L/T-shape for a <strong>Pizza 3×3 Bomb</strong>, or Match 5 for a <strong>Housemates Chain Zap</strong>!</li>
+                    <li>• <strong>Shop Power-Ups (500–1,000 Coins):</strong> Buy <strong>Fudgee Barr (500c)</strong>, <strong>Pizza Bomb (650c)</strong>, <strong>Housemates Donut Cross Zap (800c)</strong>, and <strong>Housemates Chain Zap (1,000c)</strong> inside <strong>Shop → Power-Ups</strong>. Tap an owned power-up, then tap ANY head to upgrade it (0 moves!).</li>
                     <li>• <strong>Smart 5s Idle Hint:</strong> Stuck for 5 seconds? The nearest valid swap automatically pulses gold!</li>
                   </ul>
                 </div>
@@ -1084,7 +1088,7 @@ export function HowToPlayModal({
                         Activity Area · Jigsaw Puzzle
                       </h3>
                       <p className="text-[11px] font-bold text-[#0F766E]">
-                        Snap PBB House snapshots or upload your own photo!
+                        Snap Housemates snapshots or upload your own photo!
                       </p>
                     </div>
                   </div>
@@ -1104,7 +1108,7 @@ export function HowToPlayModal({
                     Unified House Rank Ladder (SP + MP)
                   </h3>
                   <p className="text-[11px] font-bold text-[#4A3222]">
-                    Earn wins &amp; coins across <strong>all 7 game modes</strong> (Hug, Tag/Habulan, Pasa-Picha, Dowee Donut Dama, Arm Wrestling Solo &amp; 1v1, Housemate Saga &amp; Jigsaw Puzzle)! Stock up on <strong>House Mop</strong>, <strong>Shield Charm</strong> &amp; <strong>Speed Soda</strong> in the Shop + Bag, spin <strong>Roleta</strong>, vote live in <strong>Ship Vote</strong> (1 vote per Google account), and sign in with <strong>Google</strong> to sync across devices!
+                    Earn wins &amp; coins across <strong>all 7 game modes</strong> (Hug, Tag/Habulan, Pasa-Picha, Housemates Donut Dama, Arm Wrestling Solo &amp; 1v1, Housemate Saga &amp; Jigsaw Puzzle)! Watch out: losing a round deducts <strong>-1 ★</strong> from your rank! Stock up on <strong>House Mop</strong>, <strong>Shield Charm</strong> &amp; <strong>Speed Soda</strong> in the Shop + Bag, spin <strong>Roleta</strong>, vote live in <strong>Ship Vote</strong> (1 vote per Google account), and sign in with <strong>Google</strong> to sync across devices!
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {RANK_TIERS.map((tier) => (
@@ -1141,14 +1145,27 @@ export function HowToPlayModal({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <a
-                      href="https://www.tiktok.com/@urcreep"
+                      href="https://www.tiktok.com/@jeanaih"
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="Follow on TikTok (@urcreep)"
-                      className="w-9 h-9 rounded-xl bg-[#2B1B12] text-[#FFF9EE] border-2 border-[#2B1B12] flex items-center justify-center"
+                      aria-label="Follow on TikTok (@jeanaih)"
+                      title="TikTok (@jeanaih)"
+                      className="w-9 h-9 rounded-xl bg-[#2B1B12] hover:bg-[#3F291C] text-[#FFF9EE] border-2 border-[#2B1B12] flex items-center justify-center"
                     >
                       <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2 6.34 6.34 0 0 0 9.49 21.5a6.34 6.34 0 0 0 6.34-6.34V8.85a8.22 8.22 0 0 0 4.76 1.52V6.93a4.83 4.83 0 0 1-1-.24Z" />
+                      </svg>
+                    </a>
+                    <a
+                      href="https://x.com/Jeanaih1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Follow on X (@Jeanaih1)"
+                      title="X (@Jeanaih1)"
+                      className="w-9 h-9 rounded-xl bg-[#2B1B12] hover:bg-[#3F291C] text-[#FFF9EE] border-2 border-[#2B1B12] flex items-center justify-center"
+                    >
+                      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                       </svg>
                     </a>
                   </div>
@@ -1337,7 +1354,9 @@ export type ShopCharacterTab =
   | 'anthony'
   | 'daniela'
   | 'ethan'
-  | 'calix';
+  | 'calix'
+  | 'shea'
+  | 'raheel';
 
 export interface CrateRewardOutcome {
   tier: 'common' | 'rare' | 'epic' | 'jackpot';
@@ -1380,18 +1399,23 @@ interface RouletteSegment {
 
 const ROLETA_SPIN_COST = 1000;
 // Daily 8:00 AM Philippine Time (UTC+8 = 00:00 UTC) Grand Prize rotation:
-// Day 0: Anthony Ending Fairy -> Day 1: Gehlee Ball Night -> Day 2: Gehlee Unicorn -> Day 3: Gehlee Princess
-const ROLETA_GRAND_ROTATION = [
+// Anthony Ending Fairy -> Gehlee Ball Night -> Gehlee Unicorn -> Gehlee Princess -> Mikee Mermaid -> Eugene Salmon -> Jeo Batman -> Ronnie HTTPS -> Lans Divine Savior
+export const ROLETA_GRAND_ROTATION = [
   'anthony-ending-fairy',
   'gehlee-ball-night',
   'gehlee-unicorn',
   'gehlee-princess',
+  'mikee-mermaid',
+  'eugene-salmon',
+  'jeo-batman',
+  'ronnie-https',
+  'lans-divine-savior',
 ] as const;
 // Anchor: Dec 22, 2026 08:00 AM PHT (= Dec 22, 2026 00:00:00 UTC)
 const ROLETA_ROTATION_ANCHOR_UTC_MS = Date.UTC(2026, 11, 22, 0, 0, 0);
 const ROLETA_DAY_MS = 24 * 60 * 60 * 1000;
 
-function getRoletaGrandRotation(nowMs: number) {
+export function getRoletaGrandRotation(nowMs: number) {
   const len = ROLETA_GRAND_ROTATION.length;
   const elapsedDays = Math.floor((nowMs - ROLETA_ROTATION_ANCHOR_UTC_MS) / ROLETA_DAY_MS);
   const index = ((elapsedDays % len) + len) % len;
@@ -1405,7 +1429,7 @@ function getRoletaGrandRotation(nowMs: number) {
   };
 }
 
-function formatRoletaCountdown(ms: number): string {
+export function formatRoletaCountdown(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const hrs = Math.floor(totalSec / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
@@ -1518,7 +1542,7 @@ const ROLETA_OUTCOME_TIER_STYLE: Record<
   { label: string; color: string; border: string; bg: string }
 > = {
   jackpot: {
-    label: 'LIMITED · GRAND PRIZE',
+    label: 'LEGEND LIMITED · GRAND PRIZE',
     color: '#92400E',
     border: '#D97706',
     bg: 'linear-gradient(165deg, #FEF08A 0%, #FDE68A 48%, #FFFBEB 100%)',
@@ -1633,6 +1657,16 @@ export const CLASSIC_SKIN_META: Record<
     subtitle: 'Calix · Classic Fit',
     description: 'Parted hair, brown pageant suit & green sash.',
   },
+  shea: {
+    name: 'Classic Shea',
+    subtitle: 'Shea · Classic Fit',
+    description: 'Sleek straight dark hair, silver corset & denim skirt.',
+  },
+  raheel: {
+    name: 'Classic Raheel',
+    subtitle: 'Raheel · Classic Fit',
+    description: 'Tousled dark hair, black boxing tank & red boxing gloves.',
+  },
 };
 
 interface ShopModalProps {
@@ -1642,12 +1676,15 @@ interface ShopModalProps {
   sagaBoosters?: SagaBoosterInventory;
   bagItems?: BagInventory;
   housemateRoster?: HousemateRosterState;
+  summonSheaCount?: number;
   initialTab?: ShopCharacterTab;
   onBuySkin: (skin: HousemateSkin) => void;
   onBuySagaBooster?: (item: SagaBoosterShopItem) => void;
   onBuyBagItem?: (item: HouseShopItem) => void;
   onBuyHousemate?: (hm: ShopHousemateDef) => void;
+  onOpenBadges?: () => void;
   onOpenCustomize?: () => void;
+  onSpendRoletaCoins?: (cost: number) => boolean;
   onOpenCrate?: (cost: number, outcome: CrateRewardOutcome) => void;
   onOpenCrates?: (cost: number, outcomes: CrateRewardOutcome[]) => void;
   onClose: () => void;
@@ -1660,12 +1697,15 @@ export function ShopModal({
   sagaBoosters,
   bagItems,
   housemateRoster,
+  summonSheaCount = 0,
   initialTab = 'all',
   onBuySkin,
   onBuySagaBooster,
   onBuyBagItem,
   onBuyHousemate,
+  onOpenBadges,
   onOpenCustomize,
+  onSpendRoletaCoins,
   onOpenCrate,
   onOpenCrates,
   onClose,
@@ -1674,7 +1714,10 @@ export function ShopModal({
   const ownedBagItems = bagItems ?? emptyBagInventory();
   const ownedHousemateSet = new Set((housemateRoster ?? emptyHousemateRoster()).ownedIds);
   const [isSpinning, setIsSpinning] = useState(false);
-  const [wheelRotation, setWheelRotation] = useState(0);
+  const [lastSpinCost, setLastSpinCost] = useState(0);
+  const [spinStepInfo, setSpinStepInfo] = useState<{ current: number; total: number } | null>(null);
+  const [landedBatchOutcomes, setLandedBatchOutcomes] = useState<CrateRewardOutcome[]>([]);
+  const [latestStepOutcome, setLatestStepOutcome] = useState<CrateRewardOutcome | null>(null);
   const [crateReveals, setCrateReveals] = useState<CrateRewardOutcome[] | null>(null);
   const [previewPayload, setPreviewPayload] = useState<PreviewModalPayload | null>(null);
   const [buyLockKey, setBuyLockKey] = useState<string | null>(null);
@@ -1682,9 +1725,35 @@ export function ShopModal({
   const [roletaNowMs, setRoletaNowMs] = useState(() => Date.now());
   const buyLockTimerRef = useRef<number | null>(null);
   const spinTimersRef = useRef<number[]>([]);
+  const wheelElRef = useRef<HTMLDivElement | null>(null);
+  const wheelAngleRef = useRef<number>(0);
+  const isSpinningRef = useRef<boolean>(false);
+  const activeBatchRef = useRef<{
+    rolled: Array<{ segIdx: number; outcome: CrateRewardOutcome }>;
+    showcase: { segIdx: number; outcome: CrateRewardOutcome };
+  } | null>(null);
+  const pendingSpinGrantRef = useRef<{
+    costToDeduct: number;
+    outcomes: CrateRewardOutcome[];
+  } | null>(null);
+  const onOpenCratesRef = useRef(onOpenCrates);
+  const onOpenCrateRef = useRef(onOpenCrate);
+  onOpenCratesRef.current = onOpenCrates;
+  onOpenCrateRef.current = onOpenCrate;
   const roletaSectionRef = useRef<HTMLElement | null>(null);
   const powerupsSectionRef = useRef<HTMLElement | null>(null);
   const skinsSectionRef = useRef<HTMLElement | null>(null);
+
+  const flushPendingSpinGrant = () => {
+    const pending = pendingSpinGrantRef.current;
+    if (!pending) return;
+    pendingSpinGrantRef.current = null;
+    if (onOpenCratesRef.current) {
+      onOpenCratesRef.current(pending.costToDeduct, pending.outcomes);
+    } else if (onOpenCrateRef.current && pending.outcomes[0]) {
+      onOpenCrateRef.current(pending.costToDeduct, pending.outcomes[0]);
+    }
+  };
 
   const triggerGuardedBuy = (key: string, action: () => void) => {
     if (buyLockKey !== null) return;
@@ -1716,16 +1785,50 @@ export function ShopModal({
     return () => window.clearInterval(id);
   }, [open]);
 
+  // Continuous smooth slow idle spin whenever the Roleta wheel is resting
+  useEffect(() => {
+    if (!open || isSpinning || crateReveals) return;
+    const el = wheelElRef.current;
+    if (el) {
+      el.style.transition = 'none';
+      el.style.transform = `rotate(${wheelAngleRef.current}deg)`;
+    }
+    let rafId = 0;
+    let lastTime = performance.now();
+    const IDLE_DEG_PER_SEC = 12;
+    const tick = (now: number) => {
+      if (isSpinningRef.current) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      wheelAngleRef.current = (wheelAngleRef.current + dt * IDLE_DEG_PER_SEC) % 360;
+      const wheelEl = wheelElRef.current;
+      if (wheelEl) {
+        wheelEl.style.transition = 'none';
+        wheelEl.style.transform = `rotate(${wheelAngleRef.current}deg)`;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, isSpinning, crateReveals]);
+
   useEffect(() => {
     if (open) {
+      isSpinningRef.current = false;
+      activeBatchRef.current = null;
       setIsSpinning(false);
+      setSpinStepInfo(null);
+      setLandedBatchOutcomes([]);
+      setLatestStepOutcome(null);
       setCrateReveals(null);
       setPreviewPayload(null);
       setBuyLockKey(null);
       window.setTimeout(() => {
-        if (initialTab === 'powerups') {
+        if (initialTab === 'crates') {
+          roletaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (initialTab === 'powerups') {
           powerupsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (initialTab !== 'all' && initialTab !== 'crates') {
+        } else if (initialTab !== 'all') {
           skinsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }, 60);
@@ -1733,6 +1836,9 @@ export function ShopModal({
     return () => {
       spinTimersRef.current.forEach((t) => window.clearTimeout(t));
       spinTimersRef.current = [];
+      activeBatchRef.current = null;
+      // If player already paid upfront and closed Shop mid-spin, never lose their rewards
+      flushPendingSpinGrant();
       if (buyLockTimerRef.current !== null) {
         window.clearTimeout(buyLockTimerRef.current);
         buyLockTimerRef.current = null;
@@ -1818,11 +1924,71 @@ export function ShopModal({
     return { segIdx: targetIdx, outcome };
   };
 
+  const finishRoletaBatch = (snapToShowcase: boolean) => {
+    spinTimersRef.current.forEach((t) => window.clearTimeout(t));
+    spinTimersRef.current = [];
+
+    const batch = activeBatchRef.current;
+    activeBatchRef.current = null;
+
+    let finalAngle = ((wheelAngleRef.current % 360) + 360) % 360;
+    if (snapToShowcase && batch) {
+      const segAngle = 360 / ROLETA_SEGMENTS.length;
+      const targetCenter = batch.showcase.segIdx * segAngle + segAngle / 2;
+      finalAngle = (360 - (targetCenter % 360) + 360) % 360;
+    }
+    wheelAngleRef.current = finalAngle;
+    const wheelEl = wheelElRef.current;
+    if (wheelEl) {
+      wheelEl.style.transition = 'none';
+      wheelEl.style.transform = `rotate(${finalAngle}deg)`;
+    }
+
+    flushPendingSpinGrant();
+    isSpinningRef.current = false;
+    setIsSpinning(false);
+    setSpinStepInfo(null);
+    setLatestStepOutcome(null);
+
+    if (batch) {
+      const outcomes = batch.rolled.map((r) => r.outcome);
+      setLandedBatchOutcomes(outcomes);
+      setCrateReveals(outcomes);
+      if (batch.showcase.outcome.tier === 'jackpot') {
+        sound.playVictory();
+      } else if (batch.showcase.outcome.tier === 'epic' || batch.showcase.outcome.tier === 'rare') {
+        sound.playHug(4, true);
+      } else {
+        sound.playPickup();
+      }
+    }
+  };
+
+  const handleSkipRoletaSpin = () => {
+    if (!isSpinningRef.current) return;
+    sound.playClick();
+    finishRoletaBatch(true);
+  };
+
   const handleSpinRoleta = (count: 1 | 5 = 1) => {
     const totalCost = ROLETA_SPIN_COST * count;
     if (coins < totalCost || isSpinning) return;
+
+    // Deduct the full spin cost immediately on click so 1x (1,000c) / 5x (5,000c) is crystal clear
+    let costToDeductOnFinish = totalCost;
+    if (onSpendRoletaCoins) {
+      const paid = onSpendRoletaCoins(totalCost);
+      if (!paid) return;
+      costToDeductOnFinish = 0;
+    }
+
+    setLastSpinCost(totalCost);
+    isSpinningRef.current = true;
     setIsSpinning(true);
     setCrateReveals(null);
+    setLandedBatchOutcomes([]);
+    setLatestStepOutcome(null);
+    setSpinStepInfo({ current: 1, total: count });
     sound.playClick();
 
     // Pre-roll outcomes (if today's Grand Prize is pulled mid-batch, later pulls convert to 5k jackpot)
@@ -1836,7 +2002,6 @@ export function ShopModal({
       rolled.push(res);
     }
 
-    // Align wheel animation to the rarest outcome in the batch (Grand > Epic > Rare > Common)
     const rankOrder: Record<CrateRewardOutcome['tier'], number> = {
       jackpot: 0,
       epic: 1,
@@ -1846,48 +2011,102 @@ export function ShopModal({
     const showcase = rolled.reduce((best, cur) =>
       rankOrder[cur.outcome.tier] < rankOrder[best.outcome.tier] ? cur : best,
     );
-    const targetIdx = showcase.segIdx;
-
-    const segAngle = 360 / ROLETA_SEGMENTS.length; // 45 deg
-    const jitter = (Math.random() - 0.5) * 18;
-    const targetCenter = targetIdx * segAngle + segAngle / 2 + jitter;
-    const desiredMod = (360 - (targetCenter % 360) + 360) % 360;
-    const currentMod = ((wheelRotation % 360) + 360) % 360;
-    const deltaToAlign = (desiredMod - currentMod + 360) % 360;
-    const nextRotation = wheelRotation + 6 * 360 + deltaToAlign;
-    setWheelRotation(nextRotation);
-
-    spinTimersRef.current.forEach((t) => window.clearTimeout(t));
-    spinTimersRef.current = [];
-
-    const tickDelays = [120, 260, 420, 600, 810, 1050, 1340, 1680, 2080, 2550, 3100, 3680];
-    for (const ms of tickDelays) {
-      spinTimersRef.current.push(
-        window.setTimeout(() => {
-          sound.playClick();
-        }, ms),
-      );
-    }
 
     const outcomes = rolled.map((r) => r.outcome);
-    spinTimersRef.current.push(
-      window.setTimeout(() => {
-        setIsSpinning(false);
-        setCrateReveals(outcomes);
-        if (showcase.outcome.tier === 'jackpot') {
-          sound.playVictory();
-        } else if (showcase.outcome.tier === 'epic' || showcase.outcome.tier === 'rare') {
-          sound.playHug(4, true);
-        } else {
-          sound.playPickup();
-        }
-        if (onOpenCrates) {
-          onOpenCrates(totalCost, outcomes);
-        } else if (onOpenCrate && outcomes[0]) {
-          onOpenCrate(ROLETA_SPIN_COST, outcomes[0]);
-        }
-      }, 4250),
-    );
+    pendingSpinGrantRef.current = { costToDeduct: costToDeductOnFinish, outcomes };
+    activeBatchRef.current = { rolled, showcase };
+
+    const segAngle = 360 / ROLETA_SEGMENTS.length; // 45 deg
+    const isMulti = count > 1;
+
+    const runPullStep = (stepIdx: number) => {
+      if (!isSpinningRef.current || !activeBatchRef.current) return;
+      const step = rolled[stepIdx];
+      if (!step) {
+        finishRoletaBatch(false);
+        return;
+      }
+
+      setSpinStepInfo({ current: stepIdx + 1, total: count });
+      setLatestStepOutcome(null);
+
+      const fullTurns = isMulti ? 3 : 6;
+      const durationMs = isMulti ? 1550 : 4200;
+      const jitter = (Math.random() - 0.5) * 16;
+      const targetCenter = step.segIdx * segAngle + segAngle / 2 + jitter;
+      const desiredMod = (360 - (targetCenter % 360) + 360) % 360;
+      const startAngle = wheelAngleRef.current;
+      const currentMod = ((startAngle % 360) + 360) % 360;
+      const deltaToAlign = (desiredMod - currentMod + 360) % 360;
+      const nextRotation = startAngle + fullTurns * 360 + deltaToAlign;
+      wheelAngleRef.current = nextRotation;
+
+      const el = wheelElRef.current;
+      if (el) {
+        el.style.transition = 'none';
+        el.style.transform = `rotate(${startAngle}deg)`;
+        void el.offsetWidth;
+        el.style.transition = `transform ${durationMs}ms cubic-bezier(0.12, 0.85, 0.16, 1)`;
+        el.style.transform = `rotate(${nextRotation}deg)`;
+      }
+
+      spinTimersRef.current.forEach((t) => window.clearTimeout(t));
+      spinTimersRef.current = [];
+
+      const tickDelays = isMulti
+        ? [90, 210, 360, 540, 760, 1020, 1300]
+        : [120, 260, 420, 600, 810, 1050, 1340, 1680, 2080, 2550, 3100, 3680];
+      for (const ms of tickDelays) {
+        spinTimersRef.current.push(
+          window.setTimeout(() => {
+            sound.playClick();
+          }, ms),
+        );
+      }
+
+      spinTimersRef.current.push(
+        window.setTimeout(() => {
+          if (!isSpinningRef.current || !activeBatchRef.current) return;
+          const normalized = ((nextRotation % 360) + 360) % 360;
+          wheelAngleRef.current = normalized;
+          const wheelEl = wheelElRef.current;
+          if (wheelEl) {
+            wheelEl.style.transition = 'none';
+            wheelEl.style.transform = `rotate(${normalized}deg)`;
+          }
+
+          if (!isMulti) {
+            finishRoletaBatch(false);
+            return;
+          }
+
+          // Multi-spin (5x): reveal this individual pull briefly before starting the next spin
+          if (step.outcome.tier === 'jackpot') {
+            sound.playVictory();
+          } else if (step.outcome.tier === 'epic' || step.outcome.tier === 'rare') {
+            sound.playHug(4, true);
+          } else {
+            sound.playPickup();
+          }
+          setLatestStepOutcome(step.outcome);
+          setLandedBatchOutcomes((prev) => [...prev, step.outcome]);
+
+          const pauseMs = step.outcome.tier === 'jackpot' ? 920 : 620;
+          spinTimersRef.current.push(
+            window.setTimeout(() => {
+              if (!isSpinningRef.current || !activeBatchRef.current) return;
+              if (stepIdx + 1 < rolled.length) {
+                runPullStep(stepIdx + 1);
+              } else {
+                finishRoletaBatch(false);
+              }
+            }, pauseMs),
+          );
+        }, durationMs + 45),
+      );
+    };
+
+    runPullStep(0);
   };
 
   const renderSkinPreview = (housemateId: string, skinId: string | null, sizeClass = 'w-16 h-20 sm:w-20 sm:h-24 lg:w-24 lg:h-28') => {
@@ -1910,8 +2129,11 @@ export function ShopModal({
     roletaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const availableSkins = SHOP_SKINS.filter((skin) => !ownedSet.has(skin.id));
-  const purchasedSkins = SHOP_SKINS.filter((skin) => ownedSet.has(skin.id));
+  const visibleShopSkins = SHOP_SKINS.filter((skin) =>
+    isSecretSkinVisible(skin, ownedSet, summonSheaCount),
+  );
+  const availableSkins = visibleShopSkins.filter((skin) => !ownedSet.has(skin.id));
+  const purchasedSkins = visibleShopSkins.filter((skin) => ownedSet.has(skin.id));
 
   // Profile for Ending Fairy head inside the Roleta wheel & Grand rarity box
   const grandBaseProfile = grandSkin
@@ -2068,8 +2290,14 @@ export function ShopModal({
 
   const renderSkinCard = (skin: HousemateSkin, isPurchased: boolean) => {
     const meta = SKIN_RARITY_META[skin.rarity];
-    const isLimitedEvent = skin.rarity === 'limited' && !skin.spinOnly;
-    const canAfford = coins >= skin.price && !skin.spinOnly && !isLimitedEvent;
+    const isAchievementLocked = Boolean(skin.achievementTrackId);
+    const achTarget = skin.achievementThreshold ?? 100;
+    const achProgress = Math.min(summonSheaCount, achTarget);
+    const achReady = summonSheaCount >= achTarget;
+    const isLimitedEvent =
+      skin.rarity === 'limited' && !skin.spinOnly && !isAchievementLocked;
+    const canAfford =
+      coins >= skin.price && !skin.spinOnly && !isLimitedEvent && !isAchievementLocked;
     const roletaDaysWait = getDaysUntilSkinInRoleta(skin.id);
     const isTodayRoleta = roletaDaysWait === 0;
     const roletaOddsText = skin.spinOnly
@@ -2128,7 +2356,9 @@ export function ShopModal({
             className="inline-flex items-center justify-center gap-1 text-[9px] lg:text-[9.5px] font-black uppercase tracking-[0.07em] max-w-full truncate"
             style={{ color: meta.labelColor }}
           >
-            {skin.rarity === 'limited' && <Crown className="w-3 h-3 shrink-0" />}
+            {(skin.rarity === 'limited' || skin.rarity === 'legend') && (
+              <Crown className="w-3 h-3 shrink-0" />
+            )}
             <span className="truncate">{skin.subtitle}</span>
           </span>
 
@@ -2137,6 +2367,12 @@ export function ShopModal({
             {skin.spinOnly && !isPurchased && (
               <span className="absolute top-0.5 right-0 px-1.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#D97706] text-[8px] font-black uppercase tracking-wider text-[#92400E] z-20">
                 {isTodayRoleta ? 'Today' : 'Roleta'}
+              </span>
+            )}
+            {isAchievementLocked && !isPurchased && (
+              <span className="absolute top-0.5 right-0 px-1.5 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0284C7] text-[8px] font-black uppercase tracking-wider text-[#0369A1] inline-flex items-center gap-0.5 z-20">
+                <Lock className="w-2.5 h-2.5" />
+                <span>{achReady ? 'Ready!' : `${achProgress}/${achTarget}`}</span>
               </span>
             )}
             {renderSkinPreview(skin.housemateId, skin.id, 'w-16 h-20 sm:w-20 sm:h-24')}
@@ -2179,6 +2415,32 @@ export function ShopModal({
                 <span className="truncate">
                   {roletaDaysWait === 1 ? 'Tomorrow 8 AM' : `In ${roletaDaysWait}d · 8 AM`}
                 </span>
+              </>
+            )}
+          </button>
+        ) : isAchievementLocked ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              sound.playClick();
+              onOpenBadges?.();
+            }}
+            className={`mt-2 w-full h-8 rounded-xl text-[10px] font-black border-2 inline-flex items-center justify-center gap-1 cursor-pointer tabular-nums ${
+              achReady
+                ? 'border-[#075985] bg-gradient-to-b from-[#38BDF8] to-[#0284C7] text-white shadow-[0_2px_0_#075985]'
+                : 'border-[#0284C7] bg-[#E0F2FE] text-[#0369A1] shadow-[0_2px_0_#0284C744]'
+            }`}
+          >
+            {achReady ? (
+              <>
+                <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Claim in Badges</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Summon {achProgress}/{achTarget}</span>
               </>
             )}
           </button>
@@ -2282,13 +2544,8 @@ export function ShopModal({
 
                   <div className="relative w-[178px] h-[178px] sm:w-[202px] sm:h-[202px] rounded-full p-1.5 bg-[#2B1B12] shadow-[0_6px_0_#1A100A,0_12px_20px_rgba(43,27,18,0.24)]">
                     <div
-                      className="relative w-full h-full rounded-full overflow-hidden"
-                      style={{
-                        transform: `rotate(${wheelRotation}deg)`,
-                        transition: isSpinning
-                          ? 'transform 4.2s cubic-bezier(0.12, 0.85, 0.16, 1)'
-                          : 'none',
-                      }}
+                      ref={wheelElRef}
+                      className="relative w-full h-full rounded-full overflow-hidden will-change-transform"
                     >
                       <svg viewBox="0 0 260 260" className="w-full h-full block">
                         <circle cx="130" cy="130" r="127" fill="#D97706" stroke="#2B1B12" strokeWidth="4" />
@@ -2449,43 +2706,116 @@ export function ShopModal({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={coins < ROLETA_SPIN_COST || isSpinning}
-                      onClick={() => handleSpinRoleta(1)}
-                      className={`ui-btn h-11 rounded-2xl font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] inline-flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
-                        coins >= ROLETA_SPIN_COST && !isSpinning
-                          ? 'bg-gradient-to-b from-[#F59E0B] to-[#D97706] hover:brightness-105 text-white shadow-[0_3px_0_#2B1B12] cursor-pointer'
-                          : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
-                      }`}
-                    >
-                      {isSpinning ? (
-                        <RotateCw className="w-4 h-4 shrink-0 animate-spin" />
-                      ) : (
-                        <GameCoinIcon size="xs" />
-                      )}
-                      <span>{isSpinning ? 'Spinning...' : 'Spin 1× · 1,000'}</span>
-                    </button>
+                  {isSpinning ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0 h-11 rounded-2xl border-2 border-[#2B1B12] bg-[#FFFDF8] px-3 flex items-center justify-between gap-2 shadow-[0_2px_0_rgba(43,27,18,0.2)]">
+                          <div className="inline-flex items-center gap-1.5 min-w-0">
+                            <RotateCw className="w-4 h-4 shrink-0 animate-spin text-[#D97706]" />
+                            <span className="font-display text-xs sm:text-sm font-black text-[#2B1B12] truncate tabular-nums">
+                              {spinStepInfo && spinStepInfo.total > 1
+                                ? `Spin ${spinStepInfo.current} / ${spinStepInfo.total}`
+                                : 'Spinning...'}
+                            </span>
+                          </div>
+                          {latestStepOutcome && (
+                            <span
+                              className="text-[10.5px] sm:text-xs font-black truncate max-w-[130px] sm:max-w-[170px] animate-pop-in"
+                              style={{
+                                color: ROLETA_OUTCOME_TIER_STYLE[latestStepOutcome.tier].color,
+                              }}
+                            >
+                              {latestStepOutcome.label}
+                            </span>
+                          )}
+                        </div>
 
-                    <button
-                      type="button"
-                      disabled={coins < ROLETA_SPIN_COST * 5 || isSpinning}
-                      onClick={() => handleSpinRoleta(5)}
-                      className={`ui-btn h-11 rounded-2xl font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] inline-flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
-                        coins >= ROLETA_SPIN_COST * 5 && !isSpinning
-                          ? 'bg-gradient-to-r from-[#E83663] to-[#9333EA] hover:brightness-105 text-white shadow-[0_3px_0_#2B1B12] cursor-pointer'
-                          : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
-                      }`}
-                    >
-                      {isSpinning ? (
-                        <Sparkles className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <GameCoinIcon size="xs" />
+                        <button
+                          type="button"
+                          onClick={handleSkipRoletaSpin}
+                          aria-label="Skip spin animation"
+                          className="ui-btn h-11 px-3.5 sm:px-4 shrink-0 rounded-2xl bg-[#2B1B12] hover:bg-[#3F291C] text-[#FEF08A] font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] shadow-[0_3px_0_#B45309] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        >
+                          <FastForward className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Skip</span>
+                        </button>
+                      </div>
+
+                      {spinStepInfo && spinStepInfo.total > 1 && (
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {Array.from({ length: spinStepInfo.total }, (_, idx) => {
+                            const landed = landedBatchOutcomes[idx];
+                            const isActive = idx + 1 === spinStepInfo.current && !landed;
+                            const st = landed ? ROLETA_OUTCOME_TIER_STYLE[landed.tier] : null;
+                            const compactText = landed
+                              ? landed.skinUnlocked
+                                ? 'GRAND'
+                                : landed.duplicateRefund
+                                  ? '5,000c'
+                                  : landed.bagItemWon
+                                    ? landed.label.split(' ')[0]
+                                    : landed.sagaBoosterWon
+                                      ? landed.label.split(' ')[0]
+                                      : `${landed.coinsWon}c`
+                              : `#${idx + 1}`;
+                            return (
+                              <div
+                                key={idx}
+                                className={`h-6 rounded-lg border-[1.5px] px-1 flex items-center justify-center text-[9.5px] font-black tabular-nums truncate transition-all ${
+                                  landed
+                                    ? 'animate-pop-in'
+                                    : isActive
+                                      ? 'border-[#D97706] bg-[#FEF3C7] text-[#B45309]'
+                                      : 'border-[#E2CDA7] bg-[#FBF4E4] text-[#9A7F63]'
+                                }`}
+                                style={
+                                  st
+                                    ? {
+                                        borderColor: st.border,
+                                        background: st.bg,
+                                        color: st.color,
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {compactText}
+                              </div>
+                            );
+                          })}
+                        </div>
                       )}
-                      <span>{isSpinning ? 'Spinning...' : 'Spin 5× · 5,000'}</span>
-                    </button>
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={coins < ROLETA_SPIN_COST}
+                        onClick={() => handleSpinRoleta(1)}
+                        className={`ui-btn h-11 rounded-2xl font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] inline-flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
+                          coins >= ROLETA_SPIN_COST
+                            ? 'bg-gradient-to-b from-[#F59E0B] to-[#D97706] hover:brightness-105 text-white shadow-[0_3px_0_#2B1B12] cursor-pointer'
+                            : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
+                        }`}
+                      >
+                        <GameCoinIcon size="xs" />
+                        <span>Spin 1× · 1,000</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={coins < ROLETA_SPIN_COST * 5}
+                        onClick={() => handleSpinRoleta(5)}
+                        className={`ui-btn h-11 rounded-2xl font-display text-xs sm:text-sm font-bold border-2 border-[#2B1B12] inline-flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
+                          coins >= ROLETA_SPIN_COST * 5
+                            ? 'bg-gradient-to-r from-[#E83663] to-[#9333EA] hover:brightness-105 text-white shadow-[0_3px_0_#2B1B12] cursor-pointer'
+                            : 'bg-[#EDE1C8] text-[#8D6E53] border-[#C9AF82] cursor-not-allowed'
+                        }`}
+                      >
+                        <GameCoinIcon size="xs" />
+                        <span>Spin 5× · 5,000</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -2686,7 +3016,7 @@ export function ShopModal({
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h3 className="font-display text-base sm:text-lg font-bold text-[#2B1B12] inline-flex items-center gap-1.5">
                 <ShoppingBag className="w-4 h-4 text-[#D92654] shrink-0" aria-hidden="true" />
-                <span>Skins ({SHOP_SKINS.length})</span>
+                <span>Skins ({visibleShopSkins.length})</span>
               </h3>
               <span className="text-[10.5px] font-bold text-[#6E513E]">
                 Tap any card to rotate POV
@@ -2961,6 +3291,15 @@ export function ShopModal({
                             ? 'GRAND PRIZE!'
                             : 'You Won!'}
                         </h4>
+                        {lastSpinCost > 0 && (() => {
+                          const totalWon = crateReveals.reduce((sum, r) => sum + Math.max(0, r.coinsWon), 0);
+                          return (
+                            <p className="mt-1 text-[11px] font-bold text-[#6E4F39] tabular-nums">
+                              Spent {lastSpinCost.toLocaleString()}c
+                              {totalWon > 0 ? ` · Won +${totalWon.toLocaleString()}c back` : ''}
+                            </p>
+                          );
+                        })()}
                       </div>
 
                       {/* Frameless floating prize grid directly on rarity modal */}
@@ -3068,6 +3407,8 @@ export function ShopModal({
           onClose={() => setPreviewPayload(null)}
           onBuySkin={(skin) => triggerGuardedBuy(`skin:${skin.id}`, () => onBuySkin(skin))}
           onGoToRoleta={scrollToRoleta}
+          onOpenBadges={onOpenBadges}
+          summonSheaCount={summonSheaCount}
           onBuyHousemate={(hm) => triggerGuardedBuy(`hm:${hm.id}`, () => onBuyHousemate?.(hm))}
           onBuyBagItem={(itemId) => {
             const def = HOUSE_SHOP_ITEMS.find((i) => i.id === itemId);

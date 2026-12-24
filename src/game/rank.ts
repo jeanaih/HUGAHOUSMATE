@@ -174,12 +174,49 @@ export function computeRankProgress(rawStars: number): RankProgress {
 // Unified single rank shared across Single Player & Multiplayer (saves DB reads/writes)
 export interface RankState {
   stars: number;
+  winStreak: number;
+  bestWinStreak: number;
+  rankShields: number;
+  claimedTierRewards: RankTierId[];
+}
+
+export const MAX_RANK_SHIELDS = 2;
+
+export const TIER_PROMOTION_REWARDS: Partial<Record<RankTierId, number>> = {
+  silver: 100,
+  gold: 200,
+  platinum: 350,
+  diamond: 500,
+  grandmaster: 1000,
+};
+
+export interface RankedOutcomeSummary {
+  nextState: RankState;
+  effectiveStarDelta: number;
+  shieldSaved: boolean;
+  streakBonus: boolean;
+  promotedTier: RankTierDefinition | null;
+  promotionRewardCoins: number;
 }
 
 export const RANK_STORAGE_KEY = 'pbb-house-ranks-v1';
+const VALID_TIER_IDS = new Set<RankTierId>([
+  'bronze',
+  'silver',
+  'gold',
+  'platinum',
+  'diamond',
+  'grandmaster',
+]);
 
 export function createDefaultRankState(): RankState {
-  return { stars: 0 };
+  return {
+    stars: 0,
+    winStreak: 0,
+    bestWinStreak: 0,
+    rankShields: 1,
+    claimedTierRewards: [],
+  };
 }
 
 export function loadRankState(): RankState {
@@ -189,13 +226,39 @@ export function loadRankState(): RankState {
     const parsed = JSON.parse(raw) as Partial<
       RankState & { singlePlayerStars?: number; multiplayerStars?: number }
     >;
-    if (typeof parsed.stars === 'number' && Number.isFinite(parsed.stars)) {
-      return { stars: Math.max(0, Math.floor(parsed.stars)) };
-    }
-    // Migrate legacy separate SP + MP stars into one unified Rank total
-    const legacyTotal =
-      (Number(parsed.singlePlayerStars) || 0) + (Number(parsed.multiplayerStars) || 0);
-    return { stars: Math.max(0, Math.floor(legacyTotal)) };
+    const stars =
+      typeof parsed.stars === 'number' && Number.isFinite(parsed.stars)
+        ? Math.max(0, Math.floor(parsed.stars))
+        : Math.max(
+            0,
+            Math.floor(
+              (Number(parsed.singlePlayerStars) || 0) + (Number(parsed.multiplayerStars) || 0),
+            ),
+          );
+    const winStreak =
+      typeof parsed.winStreak === 'number' && Number.isFinite(parsed.winStreak)
+        ? Math.max(0, Math.floor(parsed.winStreak))
+        : 0;
+    const bestWinStreak = Math.max(
+      winStreak,
+      typeof parsed.bestWinStreak === 'number' && Number.isFinite(parsed.bestWinStreak)
+        ? Math.max(0, Math.floor(parsed.bestWinStreak))
+        : 0,
+    );
+    const rankShields =
+      typeof parsed.rankShields === 'number' && Number.isFinite(parsed.rankShields)
+        ? Math.max(0, Math.min(MAX_RANK_SHIELDS, Math.floor(parsed.rankShields)))
+        : 1;
+    const claimedTierRewards = Array.isArray(parsed.claimedTierRewards)
+      ? Array.from(
+          new Set(
+            parsed.claimedTierRewards.filter(
+              (id): id is RankTierId => typeof id === 'string' && VALID_TIER_IDS.has(id as RankTierId),
+            ),
+          ),
+        )
+      : [];
+    return { stars, winStreak, bestWinStreak, rankShields, claimedTierRewards };
   } catch {
     return createDefaultRankState();
   }
@@ -203,14 +266,115 @@ export function loadRankState(): RankState {
 
 export function saveRankState(state: RankState): void {
   try {
-    localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify({ stars: Math.max(0, Math.floor(state.stars)) }));
+    localStorage.setItem(
+      RANK_STORAGE_KEY,
+      JSON.stringify({
+        stars: Math.max(0, Math.floor(state.stars)),
+        winStreak: Math.max(0, Math.floor(state.winStreak)),
+        bestWinStreak: Math.max(0, Math.floor(state.bestWinStreak)),
+        rankShields: Math.max(0, Math.min(MAX_RANK_SHIELDS, Math.floor(state.rankShields))),
+        claimedTierRewards: state.claimedTierRewards,
+      }),
+    );
   } catch {
     // ignore storage quota errors
   }
 }
 
+export function applyRankedMatchOutcome(
+  prev: RankState,
+  rawDelta: number,
+): RankedOutcomeSummary {
+  if (rawDelta === 0) {
+    return {
+      nextState: prev,
+      effectiveStarDelta: 0,
+      shieldSaved: false,
+      streakBonus: false,
+      promotedTier: null,
+      promotionRewardCoins: 0,
+    };
+  }
+
+  const prevProgress = computeRankProgress(prev.stars);
+
+  // Loss path: Rank Protection Shield absorbs -1 ★ if available and stars > 0
+  if (rawDelta < 0) {
+    if (prev.stars > 0 && prev.rankShields > 0) {
+      const nextState: RankState = {
+        ...prev,
+        winStreak: 0,
+        rankShields: Math.max(0, prev.rankShields - 1),
+      };
+      return {
+        nextState,
+        effectiveStarDelta: 0,
+        shieldSaved: true,
+        streakBonus: false,
+        promotedTier: null,
+        promotionRewardCoins: 0,
+      };
+    }
+
+    const nextStars = Math.max(0, prev.stars + rawDelta);
+    const nextState: RankState = {
+      ...prev,
+      stars: nextStars,
+      winStreak: 0,
+    };
+    return {
+      nextState,
+      effectiveStarDelta: nextStars - prev.stars,
+      shieldSaved: false,
+      streakBonus: false,
+      promotedTier: null,
+      promotionRewardCoins: 0,
+    };
+  }
+
+  // Win path: increment win streak, award +1 ★ extra every 3 consecutive wins
+  const nextStreak = prev.winStreak + 1;
+  const nextBestStreak = Math.max(prev.bestWinStreak, nextStreak);
+  const streakBonus = nextStreak > 0 && nextStreak % 3 === 0;
+  const totalGain = rawDelta + (streakBonus ? 1 : 0);
+  const nextStars = Math.max(0, prev.stars + totalGain);
+  const nextProgress = computeRankProgress(nextStars);
+
+  let promotedTier: RankTierDefinition | null = null;
+  let promotionRewardCoins = 0;
+  let nextShields = prev.rankShields;
+  const nextClaimed = [...prev.claimedTierRewards];
+
+  if (nextProgress.tierIndex > prevProgress.tierIndex) {
+    promotedTier = nextProgress.tier;
+    nextShields = Math.min(MAX_RANK_SHIELDS, prev.rankShields + 1);
+    const reward = TIER_PROMOTION_REWARDS[nextProgress.tier.id] ?? 0;
+    if (reward > 0 && !nextClaimed.includes(nextProgress.tier.id)) {
+      promotionRewardCoins = reward;
+      nextClaimed.push(nextProgress.tier.id);
+    }
+  }
+
+  const nextState: RankState = {
+    stars: nextStars,
+    winStreak: nextStreak,
+    bestWinStreak: nextBestStreak,
+    rankShields: nextShields,
+    claimedTierRewards: nextClaimed,
+  };
+
+  return {
+    nextState,
+    effectiveStarDelta: totalGain,
+    shieldSaved: false,
+    streakBonus,
+    promotedTier,
+    promotionRewardCoins,
+  };
+}
+
 export function getStarsForHugRound(won: boolean, roundStars: number): number {
-  if (!won) return 0;
+  if (!won) return -1;
   return roundStars >= 3 ? 2 : 1;
 }
 
@@ -219,7 +383,7 @@ export function getStarsForActivityResult(opts: {
   isDraw?: boolean;
   performanceBonus?: boolean;
 }): number {
-  if (opts.isDraw) return 1;
-  if (!opts.won) return 0;
+  if (opts.isDraw) return 0;
+  if (!opts.won) return -1;
   return opts.performanceBonus ? 2 : 1;
 }

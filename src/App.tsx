@@ -18,8 +18,10 @@ import {
   type ShopCharacterTab,
   type TouchControlsMode,
 } from './components/IntroScreens';
+import { BangkaRaceGame, type BangkaCompleteMeta } from './components/BangkaRaceGame';
 import { type SagaStageId } from './components/HousemateSagaGame';
 import { HOUSE_ANNOUNCEMENT_MAILS, MailModal, type HouseMailItem } from './components/MailModal';
+import { FanDisclaimerModal, RoletaPromoModal } from './components/LaunchPopups';
 import { MenuOverlay, type MenuView } from './components/MenuOverlay';
 import { MiniGameOverlay } from './components/MiniGameOverlay';
 import { MultiplayerGameOverlay } from './components/MultiplayerGameOverlay';
@@ -27,37 +29,56 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PauseOverlay, ResultOverlay } from './components/ResultOverlay';
 import { TouchControls } from './components/TouchControls';
 
-const AchievementsModal = lazy(() =>
+/** Retry a dynamic import once before surfacing an error (prevents transient chunk/dev-restart fetch glitches). */
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await factory();
+    } catch (firstErr) {
+      await new Promise((r) => window.setTimeout(r, 350));
+      try {
+        return await factory();
+      } catch {
+        throw firstErr;
+      }
+    }
+  });
+}
+
+const AchievementsModal = lazyWithRetry(() =>
   import('./components/AchievementsModal').then((m) => ({ default: m.AchievementsModal })),
 );
-const ConfessionRewardModal = lazy(() =>
+const ConfessionRewardModal = lazyWithRetry(() =>
   import('./components/ConfessionRewardModal').then((m) => ({ default: m.ConfessionRewardModal })),
 );
-const CustomizationModal = lazy(() =>
+const CustomizationModal = lazyWithRetry(() =>
   import('./components/CustomizationModal').then((m) => ({ default: m.CustomizationModal })),
 );
-const MultiplayerHubModal = lazy(() =>
+const MultiplayerHubModal = lazyWithRetry(() =>
   import('./components/MultiplayerHubModal').then((m) => ({ default: m.MultiplayerHubModal })),
 );
-const LeaderboardModal = lazy(() =>
+const LeaderboardModal = lazyWithRetry(() =>
   import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
 );
-const SingleMiniGameModal = lazy(() =>
+const SingleMiniGameModal = lazyWithRetry(() =>
   import('./components/SingleMiniGameModal').then((m) => ({ default: m.SingleMiniGameModal })),
 );
-const ArmWrestlingGame = lazy(() =>
+const ArmWrestlingGame = lazyWithRetry(() =>
   import('./components/ArmWrestlingGame').then((m) => ({ default: m.ArmWrestlingGame })),
 );
-const HousemateSagaGame = lazy(() =>
+const HousemateSagaGame = lazyWithRetry(() =>
   import('./components/HousemateSagaGame').then((m) => ({ default: m.HousemateSagaGame })),
 );
-const JigsawPuzzleGame = lazy(() =>
+const JigsawPuzzleGame = lazyWithRetry(() =>
   import('./components/JigsawPuzzleGame').then((m) => ({ default: m.JigsawPuzzleGame })),
 );
-const ShipVotingModal = lazy(() =>
+const ShipVotingModal = lazyWithRetry(() =>
   import('./components/ShipVotingModal').then((m) => ({ default: m.ShipVotingModal })),
 );
 import type { CustomJigsawUpload, JigsawPuzzleResult } from './components/JigsawPuzzleGame';
+import type { BangkaSubMode } from './game/bangkaCourse';
 import {
   ACHIEVEMENT_TRACKS,
   DIFFICULTIES,
@@ -157,11 +178,21 @@ import type {
   RoomChatMessage,
 } from './game/multiplayerTypes';
 import {
+  appendMatchHistory,
+  loadMatchHistory,
+  MATCH_HISTORY_STORAGE_KEY,
+  type MatchHistoryEntry,
+  type MatchHistoryMode,
+} from './game/matchHistory';
+import {
+  applyRankedMatchOutcome,
+  createDefaultRankState,
   getStarsForActivityResult,
   getStarsForHugRound,
   loadRankState,
   RANK_STORAGE_KEY,
   saveRankState,
+  type RankedOutcomeSummary,
   type RankState,
 } from './game/rank';
 import { sound, type BgmTrack } from './game/sound';
@@ -232,6 +263,9 @@ function emptyStats(): CareerStats {
     donutKings: 0,
     jeoDefenderPlayed: 0,
     jeoDefenderWins: 0,
+    jeoEasyWins: 0,
+    jeoMediumWins: 0,
+    jeoHardWins: 0,
     jeoDefenderBonks: 0,
     jeoDefenderSaved: 0,
     armWrestlingPlayed: 0,
@@ -242,12 +276,20 @@ function emptyStats(): CareerStats {
     sagaWins: 0,
     sagaBestScore: 0,
     sagaStarsEarned: 0,
+    sagaMovesLevel: 1,
+    sagaTimedLevel: 1,
+    bangkaPlayed: 0,
+    bangkaWins: 0,
+    bangkaBestScore: 0,
+    bangkaBestDist: 0,
     roletaSpins: 0,
     roletaGrandPrizes: 0,
     shipVotesCast: 0,
     mpMatchesPlayed: 0,
     mpWins: 0,
     totalStarsEarned: 0,
+    summonSheaCount: 0,
+    dailyQuestsCompleted: 0,
     claimedBadgeIds: [],
   };
 }
@@ -285,6 +327,9 @@ function loadCareerStats(): CareerStats {
       donutKings: nonNegInt(parsed.donutKings),
       jeoDefenderPlayed: nonNegInt(parsed.jeoDefenderPlayed),
       jeoDefenderWins: nonNegInt(parsed.jeoDefenderWins),
+      jeoEasyWins: nonNegInt(parsed.jeoEasyWins),
+      jeoMediumWins: nonNegInt(parsed.jeoMediumWins),
+      jeoHardWins: nonNegInt(parsed.jeoHardWins),
       jeoDefenderBonks: nonNegInt(parsed.jeoDefenderBonks),
       jeoDefenderSaved: nonNegInt(parsed.jeoDefenderSaved),
       armWrestlingPlayed: nonNegInt(parsed.armWrestlingPlayed),
@@ -295,12 +340,20 @@ function loadCareerStats(): CareerStats {
       sagaWins: nonNegInt(parsed.sagaWins),
       sagaBestScore: nonNegInt(parsed.sagaBestScore),
       sagaStarsEarned: nonNegInt(parsed.sagaStarsEarned),
+      sagaMovesLevel: Math.max(1, nonNegInt(parsed.sagaMovesLevel)),
+      sagaTimedLevel: Math.max(1, nonNegInt(parsed.sagaTimedLevel)),
+      bangkaPlayed: nonNegInt(parsed.bangkaPlayed),
+      bangkaWins: nonNegInt(parsed.bangkaWins),
+      bangkaBestScore: nonNegInt(parsed.bangkaBestScore),
+      bangkaBestDist: nonNegInt(parsed.bangkaBestDist),
       roletaSpins: nonNegInt(parsed.roletaSpins),
       roletaGrandPrizes: nonNegInt(parsed.roletaGrandPrizes),
       shipVotesCast: nonNegInt(parsed.shipVotesCast),
       mpMatchesPlayed: nonNegInt(parsed.mpMatchesPlayed),
       mpWins: nonNegInt(parsed.mpWins),
       totalStarsEarned: nonNegInt(parsed.totalStarsEarned),
+      summonSheaCount: nonNegInt(parsed.summonSheaCount),
+      dailyQuestsCompleted: nonNegInt(parsed.dailyQuestsCompleted),
       claimedBadgeIds: Array.isArray(parsed.claimedBadgeIds)
         ? parsed.claimedBadgeIds.filter((id): id is string => typeof id === 'string')
         : [],
@@ -524,6 +577,30 @@ function saveSessionMode(mode: SessionMode) {
   }
 }
 
+const PINNED_BADGES_STORAGE_KEY = 'pbb-pinned-badges-v1';
+
+function loadPinnedBadgeIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(PINNED_BADGES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(parsed.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+    ).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+function savePinnedBadgeIds(ids: string[]) {
+  try {
+    window.localStorage.setItem(PINNED_BADGES_STORAGE_KEY, JSON.stringify(ids.slice(0, 3)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function clearAllPlayerLocalStorage() {
   const keys = [
     PROFILE_STORAGE_KEY,
@@ -542,6 +619,8 @@ function clearAllPlayerLocalStorage() {
     EQUIP_SHIELD_STORAGE_KEY,
     EQUIP_SPEED_SODA_STORAGE_KEY,
     HOUSEMATE_ROSTER_STORAGE_KEY,
+    MATCH_HISTORY_STORAGE_KEY,
+    PINNED_BADGES_STORAGE_KEY,
     SESSION_MODE_STORAGE_KEY,
   ];
   try {
@@ -587,6 +666,9 @@ function mergeCareerStats(base: CareerStats, incoming?: Partial<CareerStats> | n
     donutKings: Math.max(base.donutKings, nonNegInt(incoming.donutKings)),
     jeoDefenderPlayed: Math.max(base.jeoDefenderPlayed, nonNegInt(incoming.jeoDefenderPlayed)),
     jeoDefenderWins: Math.max(base.jeoDefenderWins, nonNegInt(incoming.jeoDefenderWins)),
+    jeoEasyWins: Math.max(base.jeoEasyWins, nonNegInt(incoming.jeoEasyWins)),
+    jeoMediumWins: Math.max(base.jeoMediumWins, nonNegInt(incoming.jeoMediumWins)),
+    jeoHardWins: Math.max(base.jeoHardWins, nonNegInt(incoming.jeoHardWins)),
     jeoDefenderBonks: Math.max(base.jeoDefenderBonks, nonNegInt(incoming.jeoDefenderBonks)),
     jeoDefenderSaved: Math.max(base.jeoDefenderSaved, nonNegInt(incoming.jeoDefenderSaved)),
     armWrestlingPlayed: Math.max(base.armWrestlingPlayed, nonNegInt(incoming.armWrestlingPlayed)),
@@ -597,12 +679,23 @@ function mergeCareerStats(base: CareerStats, incoming?: Partial<CareerStats> | n
     sagaWins: Math.max(base.sagaWins, nonNegInt(incoming.sagaWins)),
     sagaBestScore: Math.max(base.sagaBestScore, nonNegInt(incoming.sagaBestScore)),
     sagaStarsEarned: Math.max(base.sagaStarsEarned, nonNegInt(incoming.sagaStarsEarned)),
+    sagaMovesLevel: Math.max(1, base.sagaMovesLevel ?? 1, nonNegInt(incoming.sagaMovesLevel)),
+    sagaTimedLevel: Math.max(1, base.sagaTimedLevel ?? 1, nonNegInt(incoming.sagaTimedLevel)),
+    bangkaPlayed: Math.max(base.bangkaPlayed ?? 0, nonNegInt(incoming.bangkaPlayed)),
+    bangkaWins: Math.max(base.bangkaWins ?? 0, nonNegInt(incoming.bangkaWins)),
+    bangkaBestScore: Math.max(base.bangkaBestScore ?? 0, nonNegInt(incoming.bangkaBestScore)),
+    bangkaBestDist: Math.max(base.bangkaBestDist ?? 0, nonNegInt(incoming.bangkaBestDist)),
     roletaSpins: Math.max(base.roletaSpins, nonNegInt(incoming.roletaSpins)),
     roletaGrandPrizes: Math.max(base.roletaGrandPrizes, nonNegInt(incoming.roletaGrandPrizes)),
     shipVotesCast: Math.max(base.shipVotesCast, nonNegInt(incoming.shipVotesCast)),
     mpMatchesPlayed: Math.max(base.mpMatchesPlayed, nonNegInt(incoming.mpMatchesPlayed)),
     mpWins: Math.max(base.mpWins, nonNegInt(incoming.mpWins)),
     totalStarsEarned: Math.max(base.totalStarsEarned, nonNegInt(incoming.totalStarsEarned)),
+    summonSheaCount: Math.max(base.summonSheaCount, nonNegInt(incoming.summonSheaCount)),
+    dailyQuestsCompleted: Math.max(
+      base.dailyQuestsCompleted ?? 0,
+      nonNegInt(incoming.dailyQuestsCompleted),
+    ),
     claimedBadgeIds: mergedBadges,
   };
 }
@@ -704,6 +797,16 @@ export function App() {
   const careerStatsRef = useRef<CareerStats>(careerStats);
   const [rankState, setRankState] = useState<RankState>(() => loadRankState());
   const rankStateRef = useRef<RankState>(rankState);
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryEntry[]>(() => loadMatchHistory());
+  const [pinnedBadgeIds, setPinnedBadgeIds] = useState<string[]>(() => loadPinnedBadgeIds());
+  const pinnedBadgeIdsRef = useRef<string[]>(pinnedBadgeIds);
+  const [rankEventToast, setRankEventToast] = useState<{
+    id: number;
+    title: string;
+    subtitle: string;
+    tone: 'shield' | 'streak' | 'promo';
+  } | null>(null);
+  const rankToastTimerRef = useRef<number | null>(null);
 
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
   const playerProfileRef = useRef<PlayerProfile>(playerProfile);
@@ -747,6 +850,7 @@ export function App() {
   const [showShop, setShowShop] = useState<boolean>(false);
   const [showBagModal, setShowBagModal] = useState<boolean>(false);
   const [shopInitialTab, setShopInitialTab] = useState<ShopCharacterTab>('all');
+  const [launchPopupStep, setLaunchPopupStep] = useState<'disclaimer' | 'promo' | 'done'>('disclaimer');
   const [showMail, setShowMail] = useState<boolean>(false);
   const [showDailyQuests, setShowDailyQuests] = useState<boolean>(false);
   const [dailyQuests, setDailyQuests] = useState<DailyQuestsState>(() => loadDailyQuestsState());
@@ -802,6 +906,11 @@ export function App() {
     forceNewRandom: boolean;
     customPhoto: CustomJigsawUpload | null;
   }>({ open: false, forceNewRandom: false, customPhoto: null });
+  const [bangkaModal, setBangkaModal] = useState<{
+    open: boolean;
+    subMode: BangkaSubMode;
+    partnerId: string;
+  }>({ open: false, subMode: 'race', partnerId: 'gehlee' });
   const lastMpTagSodaMatchKeyRef = useRef<string>('');
   const [showShipVoting, setShowShipVoting] = useState<boolean>(false);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
@@ -942,7 +1051,7 @@ export function App() {
       equippedSkins: skinInventoryRef.current.equippedByHousemate,
       careerStats: careerStatsRef.current,
       bestRecords: bestRecordsRef.current,
-      rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+      rankStars: rankStateRef.current.stars,
       favoriteCharacter: favoriteCharacterRef.current,
       claimedMailIds: claimedMailRewardIdsRef.current,
       readMailIds: readMailIdsRef.current,
@@ -950,6 +1059,7 @@ export function App() {
       sagaBoosters: sagaBoostersRef.current,
       bagItems: bagItemsRef.current,
       housemateRoster: housemateRosterRef.current,
+      pinnedBadgeIds: pinnedBadgeIdsRef.current,
       ...override,
     };
     const nextHash = JSON.stringify(payload);
@@ -971,7 +1081,7 @@ export function App() {
       equippedSkins: skinInventory.equippedByHousemate,
       careerStats,
       bestRecords,
-      rankStars: Math.max(rankState.stars, careerStats.totalStarsEarned),
+      rankStars: rankState.stars,
       favoriteCharacter,
       claimedMailIds: claimedMailRewardIds,
       readMailIds,
@@ -979,6 +1089,7 @@ export function App() {
       sagaBoosters,
       bagItems,
       housemateRoster,
+      pinnedBadgeIds,
     };
     const nextHash = JSON.stringify(payload);
     if (nextHash === lastSavedCloudHashRef.current) return;
@@ -1009,6 +1120,7 @@ export function App() {
     sagaBoosters,
     bagItems,
     housemateRoster,
+    pinnedBadgeIds,
   ]);
 
   useEffect(() => {
@@ -1115,6 +1227,7 @@ export function App() {
     if (
       skin.spinOnly ||
       skin.rarity === 'limited' ||
+      Boolean(skin.achievementTrackId) ||
       ownedSet.has(skin.id) ||
       currentProfile.coins < skin.price
     )
@@ -1398,10 +1511,25 @@ export function App() {
     }
   }, []);
 
+  const handleSpendRoletaCoins = useCallback((cost: number): boolean => {
+    if (cost <= 0) return true;
+    const currentProfile = playerProfileRef.current;
+    if (currentProfile.coins < cost) return false;
+    const nextProfile: PlayerProfile = {
+      ...currentProfile,
+      coins: Math.max(0, currentProfile.coins - cost),
+    };
+    playerProfileRef.current = nextProfile;
+    setPlayerProfile(nextProfile);
+    savePlayerProfile(nextProfile);
+    scheduleCloudCoinsSync(false);
+    return true;
+  }, [scheduleCloudCoinsSync]);
+
   const handleOpenCrates = useCallback((cost: number, outcomes: CrateRewardOutcome[]) => {
     if (outcomes.length === 0) return;
     const currentProfile = playerProfileRef.current;
-    if (currentProfile.coins < cost) return;
+    if (cost > 0 && currentProfile.coins < cost) return;
 
     const totalCoinsWon = outcomes.reduce((sum, o) => sum + Math.max(0, o.coinsWon), 0);
     const nextCoins = Math.max(0, currentProfile.coins - cost + totalCoinsWon);
@@ -1837,7 +1965,35 @@ export function App() {
         }
       }
 
-      flushCloudUserSaveNow({ careerStats: nextStats });
+      const rewardSkinIds = freshTiers
+        .map((t) => t.skinRewardId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0);
+      let nextSkinInv: SkinInventory | undefined;
+      if (rewardSkinIds.length > 0) {
+        const curInv = skinInventoryRef.current;
+        const ownedSet = new Set(curInv.ownedSkinIds);
+        let added = false;
+        for (const sid of rewardSkinIds) {
+          if (!ownedSet.has(sid)) {
+            ownedSet.add(sid);
+            added = true;
+          }
+        }
+        if (added) {
+          nextSkinInv = {
+            ownedSkinIds: Array.from(ownedSet),
+            equippedByHousemate: { ...curInv.equippedByHousemate },
+          };
+          skinInventoryRef.current = nextSkinInv;
+          setSkinInventory(nextSkinInv);
+          saveSkinInventory(nextSkinInv);
+        }
+      }
+
+      flushCloudUserSaveNow({
+        careerStats: nextStats,
+        ...(nextSkinInv ? { skinInventory: nextSkinInv } : {}),
+      });
     }
 
     setConfessionRewards([]);
@@ -1853,14 +2009,125 @@ export function App() {
     }
   }, []);
 
-  const awardStars = useCallback((stars: number) => {
-    if (stars <= 0) return;
-    const prevRank = rankStateRef.current;
-    const nextRank: RankState = { stars: prevRank.stars + stars };
-    rankStateRef.current = nextRank;
-    setRankState(nextRank);
-    saveRankState(nextRank);
-  }, []);
+  const showRankToast = useCallback(
+    (title: string, subtitle: string, tone: 'shield' | 'streak' | 'promo') => {
+      if (rankToastTimerRef.current !== null) {
+        window.clearTimeout(rankToastTimerRef.current);
+      }
+      setRankEventToast({ id: Date.now(), title, subtitle, tone });
+      rankToastTimerRef.current = window.setTimeout(() => {
+        setRankEventToast(null);
+        rankToastTimerRef.current = null;
+      }, 4200);
+    },
+    [],
+  );
+
+  const recordMatchHistory = useCallback(
+    (entry: {
+      mode: MatchHistoryMode;
+      won: boolean;
+      isDraw?: boolean;
+      outcome?: RankedOutcomeSummary | null;
+      coinsEarned: number;
+      detail?: string;
+    }) => {
+      setMatchHistory((prev) =>
+        appendMatchHistory(prev, {
+          mode: entry.mode,
+          won: entry.won,
+          isDraw: entry.isDraw,
+          starDelta: entry.outcome?.effectiveStarDelta ?? 0,
+          shieldSaved: entry.outcome?.shieldSaved ?? false,
+          streakBonus: entry.outcome?.streakBonus ?? false,
+          coinsEarned: Math.max(0, Math.floor(entry.coinsEarned)),
+          detail: entry.detail,
+        }),
+      );
+    },
+    [],
+  );
+
+  const handleTogglePinBadge = useCallback(
+    (trackId: string) => {
+      const prev = pinnedBadgeIdsRef.current;
+      let next: string[];
+      if (prev.includes(trackId)) {
+        next = prev.filter((id) => id !== trackId);
+      } else if (prev.length >= 3) {
+        // Replace oldest pinned badge so tapping Pin always feels responsive
+        next = [...prev.slice(1), trackId];
+      } else {
+        next = [...prev, trackId];
+      }
+      pinnedBadgeIdsRef.current = next;
+      setPinnedBadgeIds(next);
+      savePinnedBadgeIds(next);
+
+      const uid = mpUserRef.current?.uid;
+      if (uid) {
+        void updateCloudPlayerProfile(uid, { pinnedBadgeIds: next })
+          .then((prof) => setCloudProfile(prof))
+          .catch(() => { });
+        flushCloudUserSaveNow({ pinnedBadgeIds: next });
+      }
+    },
+    [flushCloudUserSaveNow],
+  );
+
+  const awardStars = useCallback(
+    (stars: number): RankedOutcomeSummary | null => {
+      if (stars === 0) return null;
+      const prevRank = rankStateRef.current;
+      const outcome = applyRankedMatchOutcome(prevRank, stars);
+      rankStateRef.current = outcome.nextState;
+      setRankState(outcome.nextState);
+      saveRankState(outcome.nextState);
+
+      if (outcome.promotionRewardCoins > 0) {
+        const prevProfile = playerProfileRef.current;
+        const nextProfile: PlayerProfile = {
+          ...prevProfile,
+          coins: Math.max(0, prevProfile.coins + outcome.promotionRewardCoins),
+        };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+        scheduleCloudCoinsSync();
+      }
+
+      if (outcome.promotedTier) {
+        const tierName = outcome.promotedTier.label;
+        const parts: string[] = [];
+        if (outcome.promotionRewardCoins > 0) {
+          parts.push(`+${outcome.promotionRewardCoins} Coins`);
+        }
+        if (outcome.nextState.rankShields > prevRank.rankShields) {
+          parts.push('+1 Rank Shield');
+        }
+        showRankToast(
+          `Promoted to ${tierName}!`,
+          parts.length > 0 ? parts.join(' · ') : 'New House Rank tier unlocked!',
+          'promo',
+        );
+      } else if (outcome.shieldSaved) {
+        showRankToast(
+          'Rank Shield Activated!',
+          `Star loss blocked · ${outcome.nextState.rankShields} Shield left`,
+          'shield',
+        );
+      } else if (outcome.streakBonus) {
+        showRankToast(
+          `${outcome.nextState.winStreak}-Win Streak!`,
+          'Hot streak bonus: +1 extra Rank ★ awarded!',
+          'streak',
+        );
+      }
+
+      return outcome;
+    },
+    [scheduleCloudCoinsSync, showRankToast],
+  );
 
   const trackDailyQuest = useCallback((kind: DailyQuestId, amount = 1) => {
     if (amount <= 0) return;
@@ -1881,8 +2148,16 @@ export function App() {
         savePlayerProfile(nextProfile);
       }
 
-      const starsEarned = won ? (meta?.isBoss ? 2 : 1) : 0;
-      if (starsEarned > 0) awardStars(starsEarned);
+      const starsEarned = won ? (meta?.isBoss ? 2 : 1) : -1;
+      const rankOutcome = awardStars(starsEarned);
+
+      recordMatchHistory({
+        mode: 'Arm Wrestling',
+        won,
+        outcome: rankOutcome,
+        coinsEarned: gain + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail: meta?.isBoss ? 'Boss Match' : meta?.bestCombo ? `${meta.bestCombo}× Combo` : undefined,
+      });
 
       const prevStats = careerStatsRef.current;
       const nextStats: CareerStats = {
@@ -1895,7 +2170,7 @@ export function App() {
           prevStats.armWrestlingBestCombo ?? 0,
           meta?.bestCombo ?? 0,
         ),
-        totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
+        totalStarsEarned: rankStateRef.current.stars,
       };
       persistCareerStats(nextStats);
 
@@ -1903,12 +2178,12 @@ export function App() {
       if (won) {
         trackDailyQuest('win_match', 1);
       }
-      if (mpUserRef.current && (gain > 0 || won || starsEarned > 0)) {
+      if (mpUserRef.current) {
         void recordMatchStatsToFirestore(mpUserRef.current.uid, {
           coins: gain,
           wins: won ? 1 : 0,
           matchesPlayed: 1,
-          totalStarsEarned: starsEarned,
+          totalStarsEarnedAbsolute: rankStateRef.current.stars,
         })
           .then((prof) => {
             if (prof) setCloudProfile(prof);
@@ -1916,11 +2191,80 @@ export function App() {
           .catch(() => { });
       }
     },
-    [awardStars, persistCareerStats, trackDailyQuest],
+    [awardStars, persistCareerStats, recordMatchHistory, trackDailyQuest],
+  );
+
+  const handleCompleteBangka = useCallback(
+    (won: boolean, coinsEarned: number, meta?: BangkaCompleteMeta) => {
+      const gain = Math.max(0, Math.floor(coinsEarned));
+      if (gain > 0) {
+        const prevProfile = playerProfileRef.current;
+        const nextProfile: PlayerProfile = {
+          ...prevProfile,
+          coins: prevProfile.coins + gain,
+        };
+        playerProfileRef.current = nextProfile;
+        setPlayerProfile(nextProfile);
+        savePlayerProfile(nextProfile);
+      }
+
+      const bonusTwoStar =
+        won &&
+        ((meta?.subMode === 'race' && (meta.livesRemaining ?? 0) >= 3) ||
+          (meta?.subMode === 'infinite' && (meta.distanceMeters ?? 0) >= 2000));
+      const starsEarned = won ? (bonusTwoStar ? 2 : 1) : -1;
+      const rankOutcome = awardStars(starsEarned);
+
+      recordMatchHistory({
+        mode: meta?.subMode === 'infinite' ? 'Bangka Infinite' : 'Bangka Sea Race',
+        won,
+        outcome: rankOutcome,
+        coinsEarned: gain + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail:
+          meta?.subMode === 'infinite'
+            ? `${meta.distanceMeters.toLocaleString()}m`
+            : meta?.elapsedTime
+              ? `${meta.elapsedTime.toFixed(1)}s`
+              : undefined,
+      });
+
+      const prevStats = careerStatsRef.current;
+      const nextStats: CareerStats = {
+        ...prevStats,
+        bangkaPlayed: (prevStats.bangkaPlayed ?? 0) + 1,
+        bangkaWins: (prevStats.bangkaWins ?? 0) + (won ? 1 : 0),
+        bangkaBestScore: Math.max(prevStats.bangkaBestScore ?? 0, meta?.score ?? 0),
+        bangkaBestDist: Math.max(prevStats.bangkaBestDist ?? 0, meta?.distanceMeters ?? 0),
+        totalStarsEarned: rankStateRef.current.stars,
+      };
+      persistCareerStats(nextStats);
+
+      trackDailyQuest('arcade_play', 1);
+      if (won) {
+        trackDailyQuest('win_match', 1);
+      }
+      if (mpUserRef.current) {
+        void recordMatchStatsToFirestore(mpUserRef.current.uid, {
+          coins: gain,
+          wins: won ? 1 : 0,
+          matchesPlayed: 1,
+          totalStarsEarnedAbsolute: rankStateRef.current.stars,
+        })
+          .then((prof) => {
+            if (prof) setCloudProfile(prof);
+          })
+          .catch(() => { });
+      }
+    },
+    [awardStars, persistCareerStats, recordMatchHistory, trackDailyQuest],
   );
 
   const handleCompleteSaga = useCallback(
-    (won: boolean, coinsEarned: number, meta?: { score?: number; stars?: number }) => {
+    (
+      won: boolean,
+      coinsEarned: number,
+      meta?: { score?: number; stars?: number; stageId?: SagaStageId; clearedLevel?: number },
+    ) => {
       const gain = Math.max(0, Math.floor(coinsEarned));
       if (gain > 0) {
         const prevProfile = playerProfileRef.current;
@@ -1934,17 +2278,42 @@ export function App() {
       }
 
       const sagaStars = Math.max(0, Math.floor(meta?.stars ?? (won ? 1 : 0)));
-      const rankStarsEarned = won ? (sagaStars >= 3 ? 2 : 1) : 0;
-      if (rankStarsEarned > 0) awardStars(rankStarsEarned);
+      const rankStarsEarned = won ? (sagaStars >= 3 ? 2 : 1) : -1;
+      const rankOutcome = awardStars(rankStarsEarned);
+
+      recordMatchHistory({
+        mode: 'Housemate Saga',
+        won,
+        outcome: rankOutcome,
+        coinsEarned: gain + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail: meta?.clearedLevel
+          ? `LV.${meta.clearedLevel}${meta.score ? ` · ${meta.score.toLocaleString()} pts` : ''}`
+          : meta?.score
+            ? `Score ${meta.score.toLocaleString()}`
+            : undefined,
+      });
 
       const prevStats = careerStatsRef.current;
+      const resolvedStage: SagaStageId = meta?.stageId === 'timed' ? 'timed' : 'moves';
+      const clearedLv = Math.max(1, Math.floor(meta?.clearedLevel ?? 1));
+      const nextMovesLevel =
+        won && resolvedStage === 'moves'
+          ? Math.max(prevStats.sagaMovesLevel ?? 1, clearedLv + 1)
+          : Math.max(1, prevStats.sagaMovesLevel ?? 1);
+      const nextTimedLevel =
+        won && resolvedStage === 'timed'
+          ? Math.max(prevStats.sagaTimedLevel ?? 1, clearedLv + 1)
+          : Math.max(1, prevStats.sagaTimedLevel ?? 1);
+
       const nextStats: CareerStats = {
         ...prevStats,
         sagaPlayed: (prevStats.sagaPlayed ?? 0) + 1,
         sagaWins: (prevStats.sagaWins ?? 0) + (won ? 1 : 0),
         sagaBestScore: Math.max(prevStats.sagaBestScore ?? 0, Math.floor(meta?.score ?? 0)),
         sagaStarsEarned: (prevStats.sagaStarsEarned ?? 0) + sagaStars,
-        totalStarsEarned: prevStats.totalStarsEarned + rankStarsEarned,
+        sagaMovesLevel: nextMovesLevel,
+        sagaTimedLevel: nextTimedLevel,
+        totalStarsEarned: rankStateRef.current.stars,
       };
       persistCareerStats(nextStats);
 
@@ -1952,12 +2321,12 @@ export function App() {
       if (won) {
         trackDailyQuest('win_match', 1);
       }
-      if (mpUserRef.current && (gain > 0 || won || rankStarsEarned > 0)) {
+      if (mpUserRef.current) {
         void recordMatchStatsToFirestore(mpUserRef.current.uid, {
           coins: gain,
           wins: won ? 1 : 0,
           matchesPlayed: 1,
-          totalStarsEarned: rankStarsEarned,
+          totalStarsEarnedAbsolute: rankStateRef.current.stars,
         })
           .then((prof) => {
             if (prof) setCloudProfile(prof);
@@ -1965,7 +2334,7 @@ export function App() {
           .catch(() => { });
       }
     },
-    [awardStars, persistCareerStats, trackDailyQuest],
+    [awardStars, persistCareerStats, recordMatchHistory, trackDailyQuest],
   );
 
   const handleCompleteJigsaw = useCallback(
@@ -1982,12 +2351,20 @@ export function App() {
         savePlayerProfile(nextProfile);
       }
       const starsEarned = res.totalPieces >= 24 ? 2 : 1;
-      awardStars(starsEarned);
+      const rankOutcome = awardStars(starsEarned);
+
+      recordMatchHistory({
+        mode: 'Jigsaw Puzzle',
+        won: true,
+        outcome: rankOutcome,
+        coinsEarned: gain + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail: `${res.totalPieces} Pieces`,
+      });
 
       const prevStats = careerStatsRef.current;
       persistCareerStats({
         ...prevStats,
-        totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
+        totalStarsEarned: rankStateRef.current.stars,
       });
 
       trackDailyQuest('arcade_play', 1);
@@ -1998,7 +2375,7 @@ export function App() {
           coins: gain,
           wins: 1,
           matchesPlayed: 1,
-          totalStarsEarned: starsEarned,
+          totalStarsEarnedAbsolute: rankStateRef.current.stars,
         })
           .then((prof) => {
             if (prof) setCloudProfile(prof);
@@ -2006,7 +2383,7 @@ export function App() {
           .catch(() => { });
       }
     },
-    [awardStars, persistCareerStats, trackDailyQuest],
+    [awardStars, persistCareerStats, recordMatchHistory, trackDailyQuest],
   );
 
   // Auto-consume equipped Speed Soda at the start of an online Multiplayer Tag / Habulan match
@@ -2040,31 +2417,41 @@ export function App() {
     });
   }, [persistCareerStats]);
 
-  const handleClaimDailyQuest = useCallback((questId: DailyQuestId) => {
-    const { coins, state } = claimDailyQuest(questId);
-    dailyQuestsRef.current = state;
-    setDailyQuests(state);
-    if (coins <= 0) return;
+  const handleClaimDailyQuest = useCallback(
+    (questId: DailyQuestId) => {
+      const { coins, state } = claimDailyQuest(questId);
+      dailyQuestsRef.current = state;
+      setDailyQuests(state);
+      if (coins <= 0) return;
 
-    const prev = playerProfileRef.current;
-    const nextProfile: PlayerProfile = {
-      ...prev,
-      coins: Math.max(0, prev.coins + coins),
-    };
-    playerProfileRef.current = nextProfile;
-    setPlayerProfile(nextProfile);
-    savePlayerProfile(nextProfile);
+      const prev = playerProfileRef.current;
+      const nextProfile: PlayerProfile = {
+        ...prev,
+        coins: Math.max(0, prev.coins + coins),
+      };
+      playerProfileRef.current = nextProfile;
+      setPlayerProfile(nextProfile);
+      savePlayerProfile(nextProfile);
 
-    if (mpUserRef.current) {
-      void updateCloudPlayerProfile(mpUserRef.current.uid, {
-        coins: nextProfile.coins,
-      })
-        .then((prof) => setCloudProfile(prof))
-        .catch(() => { });
-    }
-    flushCloudUserSaveNow({ dailyQuests: state });
-    sound.playPickup();
-  }, [flushCloudUserSaveNow]);
+      const prevStats = careerStatsRef.current;
+      const nextStats: CareerStats = {
+        ...prevStats,
+        dailyQuestsCompleted: (prevStats.dailyQuestsCompleted ?? 0) + 1,
+      };
+      persistCareerStats(nextStats);
+
+      if (mpUserRef.current) {
+        void updateCloudPlayerProfile(mpUserRef.current.uid, {
+          coins: nextProfile.coins,
+        })
+          .then((prof) => setCloudProfile(prof))
+          .catch(() => { });
+      }
+      flushCloudUserSaveNow({ dailyQuests: state, careerStats: nextStats });
+      sound.playPickup();
+    },
+    [flushCloudUserSaveNow, persistCareerStats],
+  );
 
   const applyActivityStats = useCallback(
     (res: MultiplayerMatchResult, localUid: string, isMultiplayer: boolean) => {
@@ -2078,9 +2465,34 @@ export function App() {
         performanceBonus: me.hugs >= 2 || me.tags >= 2 || me.bonks >= 2,
       });
 
-      if (starsEarned > 0) {
-        awardStars(starsEarned);
-      }
+      const rankOutcome = starsEarned !== 0 ? awardStars(starsEarned) : null;
+
+      const historyMode: MatchHistoryMode = isMultiplayer
+        ? 'Multiplayer'
+        : res.mode === 'tag'
+          ? 'Tag / Habulan'
+          : res.mode === 'pasa_picha'
+            ? 'Pasa-Picha'
+            : res.mode === 'dowee_donut'
+              ? 'Donut Dama'
+              : 'Multiplayer';
+      recordMatchHistory({
+        mode: historyMode,
+        won: me.won,
+        isDraw,
+        outcome: rankOutcome,
+        coinsEarned: me.coinsEarned + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail:
+          res.mode === 'tag'
+            ? `${me.tags} tags`
+            : res.mode === 'pasa_picha'
+              ? `${me.hugs} pizzas`
+              : res.mode === 'dowee_donut'
+                ? `${me.tags} captures`
+                : res.mode === 'bangka_race'
+                  ? `Bangka 2P · ${me.hugs}m`
+                  : undefined,
+      });
 
       if (me.coinsEarned > 0) {
         const prev = playerProfileRef.current;
@@ -2113,6 +2525,12 @@ export function App() {
         donutWins: prevStats.donutWins + (res.mode === 'dowee_donut' && me.won ? 1 : 0),
         donutCaptures: prevStats.donutCaptures + (res.mode === 'dowee_donut' ? me.tags : 0),
         donutKings: prevStats.donutKings + (res.mode === 'dowee_donut' ? me.bonks : 0),
+        bangkaPlayed: (prevStats.bangkaPlayed ?? 0) + (res.mode === 'bangka_race' ? 1 : 0),
+        bangkaWins: (prevStats.bangkaWins ?? 0) + (res.mode === 'bangka_race' && me.won ? 1 : 0),
+        bangkaBestDist:
+          res.mode === 'bangka_race'
+            ? Math.max(prevStats.bangkaBestDist ?? 0, me.hugs)
+            : (prevStats.bangkaBestDist ?? 0),
         jeoDefenderPlayed:
           prevStats.jeoDefenderPlayed + (res.mode === 'classic' && me.role === 'jeo_guard' ? 1 : 0),
         jeoDefenderWins:
@@ -2123,11 +2541,11 @@ export function App() {
           (res.mode === 'classic' && me.role === 'jeo_guard' ? me.bonks : 0),
         mpMatchesPlayed: prevStats.mpMatchesPlayed + (isMultiplayer ? 1 : 0),
         mpWins: prevStats.mpWins + (isMultiplayer && me.won ? 1 : 0),
-        totalStarsEarned: prevStats.totalStarsEarned + starsEarned,
+        totalStarsEarned: rankStateRef.current.stars,
       };
       persistCareerStats(nextStats);
     },
-    [awardStars, persistCareerStats],
+    [awardStars, persistCareerStats, recordMatchHistory],
   );
 
   const syncMatchStatsToCloud = useCallback(
@@ -2153,7 +2571,7 @@ export function App() {
         pizzaDeliveries: res.mode === 'pasa_picha' ? me.hugs : 0,
         donutCaptures: res.mode === 'dowee_donut' ? me.tags : 0,
         donutKings: res.mode === 'dowee_donut' ? me.bonks : 0,
-        totalStarsEarned: 0, // Multiplayer doesn't award stars yet
+        totalStarsEarnedAbsolute: rankStateRef.current.stars,
       })
         .then((prof) => {
           if (prof) setCloudProfile(prof);
@@ -2191,9 +2609,17 @@ export function App() {
       const isDefender = summary.role === 'jeo';
       const won = isDefender ? stars > 0 : elapsedSec !== null;
       const spRankStars = getStarsForHugRound(won, stars);
-      if (spRankStars > 0) {
-        awardStars(spRankStars);
-      }
+      const rankOutcome = spRankStars !== 0 ? awardStars(spRankStars) : null;
+
+      recordMatchHistory({
+        mode: isDefender ? 'Hug (Jeo)' : 'Hug (Ronnie)',
+        won,
+        outcome: rankOutcome,
+        coinsEarned: Math.max(0, coinsEarned) + (rankOutcome?.promotionRewardCoins ?? 0),
+        detail: isDefender
+          ? `${jeoHits} bonks · ${diff === 'chill' ? 'Easy' : diff === 'classic' ? 'Medium' : 'Hard'}`
+          : `${huggedCount}/${HOUSEMATE_PROFILES.length} hugs`,
+      });
 
       const prevStats = careerStatsRef.current;
       const nextStats: CareerStats = {
@@ -2208,9 +2634,12 @@ export function App() {
         powerupsCollected: prevStats.powerupsCollected + (isDefender ? 0 : powerupsCollected),
         jeoDefenderPlayed: prevStats.jeoDefenderPlayed + (isDefender ? 1 : 0),
         jeoDefenderWins: prevStats.jeoDefenderWins + (isDefender && won ? 1 : 0),
+        jeoEasyWins: (prevStats.jeoEasyWins ?? 0) + (isDefender && won && diff === 'chill' ? 1 : 0),
+        jeoMediumWins: (prevStats.jeoMediumWins ?? 0) + (isDefender && won && diff === 'classic' ? 1 : 0),
+        jeoHardWins: (prevStats.jeoHardWins ?? 0) + (isDefender && won && diff === 'rush' ? 1 : 0),
         jeoDefenderBonks: prevStats.jeoDefenderBonks + (isDefender ? jeoHits : 0),
         jeoDefenderSaved: prevStats.jeoDefenderSaved + (isDefender ? (summary.savedCount ?? 0) : 0),
-        totalStarsEarned: prevStats.totalStarsEarned + spRankStars,
+        totalStarsEarned: rankStateRef.current.stars,
       };
       persistCareerStats(nextStats);
 
@@ -2248,7 +2677,7 @@ export function App() {
           pizzaDeliveries: 0,
           donutCaptures: 0,
           donutKings: 0,
-          totalStarsEarned: spRankStars,
+          totalStarsEarnedAbsolute: rankStateRef.current.stars,
         })
           .then((prof) => {
             if (prof) setCloudProfile(prof);
@@ -2297,7 +2726,7 @@ export function App() {
       }
       return { isNewBest, newlyUnlockedBadges };
     },
-    [awardStars, persistCareerStats, trackDailyQuest],
+    [awardStars, persistCareerStats, recordMatchHistory, trackDailyQuest],
   );
 
   // Initialize Canvas 2D GameEngine
@@ -2315,6 +2744,21 @@ export function App() {
       getHousemateRoster: () => housemateRosterRef.current,
       getPlayerCustomAvatar: () => resolveCustomAvatar(hugAvatarIdRef.current),
       onKuyaEventSurvived: () => trackDailyQuest('kuya_or_tag', 1),
+      onSummonShea: () => {
+        const prev = careerStatsRef.current;
+        const next: CareerStats = {
+          ...prev,
+          summonSheaCount: (prev.summonSheaCount ?? 0) + 1,
+        };
+        careerStatsRef.current = next;
+        setCareerStats(next);
+        try {
+          localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        flushCloudUserSaveNow({ careerStats: next });
+      },
     });
     engineRef.current = engine;
 
@@ -2359,7 +2803,7 @@ export function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [saveBestRecord, trackDailyQuest]);
+  }, [saveBestRecord, trackDailyQuest, flushCloudUserSaveNow]);
 
   const handleChangeTouchControlsMode = useCallback((mode: TouchControlsMode) => {
     touchControlsModeRef.current = mode;
@@ -2570,19 +3014,7 @@ export function App() {
         nextStats.donutKings = profile.donutKings;
         statsDirty = true;
       }
-      if (profile.totalStarsEarned > cs.totalStarsEarned) {
-        nextStats.totalStarsEarned = profile.totalStarsEarned;
-        statsDirty = true;
-      }
       if (statsDirty) persistCareerStats(nextStats);
-
-      const rankStars = Math.max(profile.totalStarsEarned, rankStateRef.current.stars);
-      if (rankStars !== rankStateRef.current.stars) {
-        const nextRank: RankState = { stars: rankStars };
-        rankStateRef.current = nextRank;
-        setRankState(nextRank);
-        saveRankState(nextRank);
-      }
 
       const pp = playerProfileRef.current;
       const localCoinsLocked =
@@ -2720,18 +3152,33 @@ export function App() {
         // ignore storage quota errors
       }
 
-      // 5. Rank Stars
+      // 5. Rank Stars (use authoritative cloud rankStars when present so -1 deductions persist cleanly)
+      const cloudRankStars =
+        userSave?.rankStars !== undefined
+          ? userSave.rankStars
+          : profile.totalStarsEarned > 0
+            ? profile.totalStarsEarned
+            : profile.wins;
       const nextRank: RankState = {
-        stars: Math.max(
-          profile.totalStarsEarned,
-          userSave?.rankStars ?? 0,
-          nextStats.totalStarsEarned,
-          mergeGuest ? rankStateRef.current.stars : 0,
-        ),
+        ...(mergeGuest ? rankStateRef.current : createDefaultRankState()),
+        stars: mergeGuest
+          ? Math.max(cloudRankStars, rankStateRef.current.stars)
+          : cloudRankStars,
       };
+      nextStats.totalStarsEarned = nextRank.stars;
+      persistCareerStats(nextStats);
       rankStateRef.current = nextRank;
       setRankState(nextRank);
       saveRankState(nextRank);
+
+      // 5b. Pinned Showcase Badges
+      const cloudPinned = profile.pinnedBadgeIds ?? userSave?.pinnedBadgeIds;
+      const resolvedPinned = mergeGuest
+        ? Array.from(new Set([...(cloudPinned ?? []), ...pinnedBadgeIdsRef.current])).slice(0, 3)
+        : (cloudPinned ?? []).slice(0, 3);
+      pinnedBadgeIdsRef.current = resolvedPinned;
+      setPinnedBadgeIds(resolvedPinned);
+      savePinnedBadgeIds(resolvedPinned);
 
       // 6. Favorite Character
       const nextFav =
@@ -2903,7 +3350,7 @@ export function App() {
           equippedSkins: skinInventoryRef.current.equippedByHousemate,
           careerStats: careerStatsRef.current,
           bestRecords: bestRecordsRef.current,
-          rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+          rankStars: rankStateRef.current.stars,
           favoriteCharacter: favoriteCharacterRef.current,
           claimedMailIds: claimedMailRewardIdsRef.current,
           readMailIds: readMailIdsRef.current,
@@ -2911,6 +3358,7 @@ export function App() {
           sagaBoosters: sagaBoostersRef.current,
           bagItems: bagItemsRef.current,
           housemateRoster: housemateRosterRef.current,
+          pinnedBadgeIds: pinnedBadgeIdsRef.current,
         };
 
         const { profile, userSave, isNewAccount } = await ensureCloudAccountSync(
@@ -2927,10 +3375,7 @@ export function App() {
             donutKings: careerStatsRef.current.donutKings,
             bonksLanded: careerStatsRef.current.jeoDefenderBonks,
             tagsMade: careerStatsRef.current.tagTagsMade,
-            totalStarsEarned: Math.max(
-              careerStatsRef.current.totalStarsEarned,
-              rankStateRef.current.stars,
-            ),
+            totalStarsEarned: rankStateRef.current.stars,
             equippedSkins: skinInventoryRef.current.equippedByHousemate,
             favoriteCharacter: favoriteCharacterRef.current,
             customInventory: customInventoryRef.current,
@@ -3158,6 +3603,8 @@ export function App() {
       nextTrack = 'donut_saga';
     } else if (jigsawModal.open) {
       nextTrack = 'hug_tag';
+    } else if (bangkaModal.open) {
+      nextTrack = 'pizza';
     } else if (hud.phase !== 'TITLE_MENU') {
       nextTrack = 'hug_tag';
     } else {
@@ -3173,6 +3620,7 @@ export function App() {
     showArmWrestling,
     showHousemateSaga,
     jigsawModal.open,
+    bangkaModal.open,
     hud.phase,
   ]);
 
@@ -3525,7 +3973,7 @@ export function App() {
         equippedSkins: skinInventoryRef.current.equippedByHousemate,
         careerStats: careerStatsRef.current,
         bestRecords: bestRecordsRef.current,
-        rankStars: Math.max(rankStateRef.current.stars, careerStatsRef.current.totalStarsEarned),
+        rankStars: rankStateRef.current.stars,
         favoriteCharacter: favoriteCharacterRef.current,
         claimedMailIds: claimedMailRewardIdsRef.current,
         readMailIds: readMailIdsRef.current,
@@ -3533,6 +3981,7 @@ export function App() {
         sagaBoosters: sagaBoostersRef.current,
         bagItems: bagItemsRef.current,
         housemateRoster: housemateRosterRef.current,
+        pinnedBadgeIds: pinnedBadgeIdsRef.current,
       };
       try {
         await saveCloudUserSave(uid, finalSave);
@@ -3574,9 +4023,12 @@ export function App() {
     hugAvatarIdRef.current = 'ronnie';
     setHugAvatarId('ronnie');
 
-    const cleanRank: RankState = { stars: 0 };
+    const cleanRank: RankState = createDefaultRankState();
     rankStateRef.current = cleanRank;
     setRankState(cleanRank);
+    setMatchHistory([]);
+    pinnedBadgeIdsRef.current = [];
+    setPinnedBadgeIds([]);
 
     favoriteCharacterRef.current = 'ronnie';
     setFavoriteCharacter('ronnie');
@@ -3685,8 +4137,8 @@ export function App() {
     ? favoriteCharacter
     : cloudProfile?.favoriteCharacter || favoriteCharacter;
   const syncedRankWins = useMemo(
-    () => (cloudProfile ? cloudProfile.wins : careerStats.mpWins + careerStats.gamesWon),
-    [cloudProfile, careerStats.mpWins, careerStats.gamesWon],
+    () => rankState.stars,
+    [rankState.stars],
   );
   const dailyQuestClaimableCount = useMemo(
     () => getDailyQuestClaimableCount(dailyQuests),
@@ -3952,6 +4404,39 @@ export function App() {
                 </Suspense>
               );
             }
+            if (roomSnapshot.mode === 'bangka_race' && roomSnapshot.bangkaRace) {
+              return (
+                <Suspense fallback={null}>
+                  <BangkaRaceGame
+                    equippedSkins={skinInventory.equippedByHousemate}
+                    customCharacters={customInventory.characters}
+                    onlineSession={{
+                      state: roomSnapshot.bangkaRace,
+                      myUid: mpLocalUid,
+                      isHost: roomSnapshot.hostUid === mpLocalUid,
+                      roomCode: roomSnapshot.code,
+                      onRow: () => activeMp?.emitBangkaRow(),
+                      onBoost: () => activeMp?.emitBangkaBoost(),
+                      onReturnToLobby: () => {
+                        setOnlineMatchResult(null);
+                        activeMp?.returnToLobby();
+                      },
+                      onStartRematch: () => {
+                        setOnlineMatchResult(null);
+                        activeMp?.startMatch();
+                      },
+                    }}
+                    onClose={() => {
+                      activeMp?.leaveRoom();
+                      setOnlineMatchResult(null);
+                    }}
+                    onCompleteMatch={() => {
+                      // Coin rewards and stats are recorded via the authoritative match:ended event
+                    }}
+                  />
+                </Suspense>
+              );
+            }
             if (roomSnapshot.mode === 'pasa_picha' || roomSnapshot.mode === 'dowee_donut') {
               return (
                 <MiniGameOverlay
@@ -4054,6 +4539,7 @@ export function App() {
             muted={muted}
             equippedSkins={skinInventory.equippedByHousemate}
             gamepadConnected={gamepadConnected}
+            hideSummonSheaButton={showTouchPad}
             onToggleMute={handleToggleMute}
             onPause={handlePause}
             onSummonShea={() => engineRef.current?.summonShea()}
@@ -4094,6 +4580,8 @@ export function App() {
                   ? hud.mopAttackCooldown ?? 0
                   : 0
             }
+            showSummonShea={hud.role !== 'jeo' && (hud.summonSheaCharges ?? 0) > 0}
+            onSummonShea={() => engineRef.current?.summonShea()}
             onJoystick={handleJoystick}
             onSprintChange={handleSprintChange}
             onHug={handleHug}
@@ -4105,6 +4593,7 @@ export function App() {
           <MenuOverlay
             menuView={menuView}
             playerName={playerProfile.name}
+            coins={playerProfile.coins}
             difficulty={difficulty}
             bestRecords={bestRecords}
             careerStats={careerStats}
@@ -4141,7 +4630,7 @@ export function App() {
             unreadMailCount={
               allMailItems.filter((m) => !readMailIds.includes(m.id)).length
             }
-            showNewbieInfoTip={showNewbieInfoTip}
+            showNewbieInfoTip={showNewbieInfoTip && launchPopupStep === 'done'}
             onDismissNewbieTip={() => {
               setShowNewbieInfoTip(false);
               try {
@@ -4221,6 +4710,10 @@ export function App() {
                 forceNewRandom: Boolean(opts?.forceNewRandom),
                 customPhoto: opts?.customPhoto ?? null,
               });
+            }}
+            onStartBangkaRace={(subMode, partnerId) => {
+              sound.playClick();
+              setBangkaModal({ open: true, subMode, partnerId });
             }}
             onOpenProfile={() => {
               sound.playClick();
@@ -4312,6 +4805,9 @@ export function App() {
               customCharacters={customInventory.characters}
               housemateRoster={housemateRoster}
               favoriteCharacter={resolvedFavoriteChar}
+              matchHistory={matchHistory}
+              pinnedBadgeIds={pinnedBadgeIds}
+              onTogglePinBadge={handleTogglePinBadge}
               onToggleMute={handleToggleMute}
               onChangeTouchControlsMode={handleChangeTouchControlsMode}
               onGoogleSignIn={() => void handleGoogleSignIn()}
@@ -4333,6 +4829,7 @@ export function App() {
               inventory={customInventory}
               skinInventory={skinInventory}
               housemateRoster={housemateRoster}
+              summonSheaCount={careerStats.summonSheaCount}
               onClose={() => setShowCustomization(false)}
               onBuySlot={handleBuyCustomSlot}
               onSaveCharacter={handleSaveCustomCharacter}
@@ -4340,6 +4837,10 @@ export function App() {
               onEquipSkin={handleEquipSkin}
               onEquipShopHousemate={handleEquipShopHousemate}
               onUnequipShopHousemate={handleUnequipShopHousemate}
+              onOpenBadges={() => {
+                setShowCustomization(false);
+                setShowAchievements(true);
+              }}
               onOpenShop={(tab = 'all') => {
                 setShowCustomization(false);
                 setShopInitialTab(tab);
@@ -4393,6 +4894,11 @@ export function App() {
           open={showDailyQuests}
           state={dailyQuests}
           onClaimQuest={handleClaimDailyQuest}
+          onRefreshRollover={() => {
+            const fresh = loadDailyQuestsState();
+            dailyQuestsRef.current = fresh;
+            setDailyQuests(fresh);
+          }}
           onClose={() => setShowDailyQuests(false)}
         />
 
@@ -4434,15 +4940,21 @@ export function App() {
           sagaBoosters={sagaBoosters}
           bagItems={bagItems}
           housemateRoster={housemateRoster}
+          summonSheaCount={careerStats.summonSheaCount}
           initialTab={shopInitialTab}
           onBuySkin={handleBuySkin}
           onBuySagaBooster={handleBuySagaBooster}
           onBuyBagItem={handleBuyBagItem}
           onBuyHousemate={handleBuyHousemate}
+          onOpenBadges={() => {
+            setShowShop(false);
+            setShowAchievements(true);
+          }}
           onOpenCustomize={() => {
             setShowShop(false);
             setShowCustomization(true);
           }}
+          onSpendRoletaCoins={handleSpendRoletaCoins}
           onOpenCrate={handleOpenCrate}
           onOpenCrates={handleOpenCrates}
           onClose={() => setShowShop(false)}
@@ -4484,6 +4996,11 @@ export function App() {
           {showHousemateSaga && (
             <HousemateSagaGame
               initialStageId={sagaStageId}
+              initialLevel={
+                sagaStageId === 'timed'
+                  ? Math.max(1, careerStats.sagaTimedLevel ?? 1)
+                  : Math.max(1, careerStats.sagaMovesLevel ?? 1)
+              }
               equippedSkins={skinInventory.equippedByHousemate}
               boosterInventory={sagaBoosters}
               onConsumeBooster={handleConsumeSagaBooster}
@@ -4504,6 +5021,19 @@ export function App() {
               onClose={() =>
                 setJigsawModal({ open: false, forceNewRandom: false, customPhoto: null })
               }
+            />
+          )}
+        </Suspense>
+
+        <Suspense fallback={null}>
+          {bangkaModal.open && (
+            <BangkaRaceGame
+              subMode={bangkaModal.subMode}
+              partnerId={bangkaModal.partnerId}
+              equippedSkins={skinInventory.equippedByHousemate}
+              customCharacters={customInventory.characters}
+              onCompleteMatch={handleCompleteBangka}
+              onClose={() => setBangkaModal((prev) => ({ ...prev, open: false }))}
             />
           )}
         </Suspense>
@@ -4573,6 +5103,7 @@ export function App() {
                 tagTargetPlayers?: number;
                 tagChaserCount?: number;
                 tagMode?: 'rescue' | 'no_save';
+                bangkaSubMode?: 'race' | 'infinite';
                 characterId: string;
                 transport: 'local' | 'online';
               }) => {
@@ -4663,6 +5194,74 @@ export function App() {
             />
           )}
         </Suspense>
+
+        {mobileUnlocked &&
+          loadingDone &&
+          !showNamePrompt &&
+          Boolean(playerProfile.name) &&
+          hud.phase === 'TITLE_MENU' &&
+          !inMultiplayerMatch &&
+          !inSingleMiniMatch &&
+          !inSingleTagMatch &&
+          !showShop &&
+          launchPopupStep === 'disclaimer' && (
+            <FanDisclaimerModal
+              onContinue={() => {
+                sound.playClick();
+                setLaunchPopupStep('promo');
+              }}
+            />
+          )}
+
+        {mobileUnlocked &&
+          loadingDone &&
+          !showNamePrompt &&
+          Boolean(playerProfile.name) &&
+          hud.phase === 'TITLE_MENU' &&
+          !inMultiplayerMatch &&
+          !inSingleMiniMatch &&
+          !inSingleTagMatch &&
+          !showShop &&
+          launchPopupStep === 'promo' && (
+            <RoletaPromoModal
+              ownedSkinIds={skinInventory.ownedSkinIds}
+              onDrawNow={() => {
+                sound.playClick();
+                setLaunchPopupStep('done');
+                setShopInitialTab('crates');
+                setShowShop(true);
+              }}
+              onClose={() => {
+                sound.playClick();
+                setLaunchPopupStep('done');
+              }}
+            />
+          )}
+
+        {rankEventToast && (
+          <div
+            key={rankEventToast.id}
+            role="status"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[75] pointer-events-none px-3 w-full max-w-sm flex justify-center animate-pop-in"
+          >
+            <div
+              className={`px-4 py-2 rounded-2xl border-2 border-[#2B1B12] shadow-[0_4px_0_#2B1B12,0_12px_28px_rgba(0,0,0,0.35)] text-center ${
+                rankEventToast.tone === 'shield'
+                  ? 'bg-[#DBEAFE] text-[#1E3A8A]'
+                  : rankEventToast.tone === 'promo'
+                    ? 'bg-[#FEF3C7] text-[#78350F]'
+                    : 'bg-[#FFEDD5] text-[#9A3412]'
+              }`}
+            >
+              <div className="font-display text-sm font-bold leading-tight">
+                {rankEventToast.title}
+              </div>
+              <div className="text-[11px] font-extrabold opacity-90">
+                {rankEventToast.subtitle}
+              </div>
+            </div>
+          </div>
+        )}
 
         <OfflineIndicator />
       </main>

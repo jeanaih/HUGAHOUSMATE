@@ -1333,7 +1333,7 @@ export class LocalMultiplayerRunner {
       runnerTargetScore: PP_TARGET_DELIVERIES,
       units,
       bursts: [],
-      lastEventText: 'Local Zero-Lag Domino’s Pasa-Picha! Hold sprint to charge dash!',
+      lastEventText: 'Local Zero-Lag Housemates Pasa-Picha! Hold sprint to charge dash!',
       isSwitchableDefender,
     };
   }
@@ -1580,14 +1580,14 @@ export class LocalMultiplayerRunner {
     dd.forcedPieceId = null;
     const counts = countDonuts(dd.pieces);
     if (counts.choco === 0 || getLegalDonutMovesForSide(dd.pieces, 'choco', null).length === 0) {
-      this.finishDonutMatch('strawberry', 'Team Strawberry Wins Dowee Donut Dama!');
+      this.finishDonutMatch('strawberry', 'Team Strawberry Wins Housemates Donut Dama!');
       return;
     }
     if (
       counts.strawberry === 0 ||
       getLegalDonutMovesForSide(dd.pieces, 'strawberry', null).length === 0
     ) {
-      this.finishDonutMatch('choco', 'Team Choco Wins Dowee Donut Dama!');
+      this.finishDonutMatch('choco', 'Team Choco Wins Housemates Donut Dama!');
       return;
     }
 
@@ -2544,7 +2544,7 @@ export class LocalMultiplayerRunner {
           const c = countDonuts(this.doweeDonut.pieces);
           const side =
             c.choco > c.strawberry ? 'choco' : c.strawberry > c.choco ? 'strawberry' : 'draw';
-          this.finishDonutMatch(side, 'Time Up — Dowee Donut Decision!');
+          this.finishDonutMatch(side, 'Time Up — Housemates Donut Dama Decision!');
           return;
         }
       }

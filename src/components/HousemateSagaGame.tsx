@@ -84,120 +84,309 @@ function emptyIceGrid(): number[][] {
   return Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 0));
 }
 
-function buildIcePattern(
-  level: number,
-): number[][] {
+function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * Generates a fresh RANDOM 8x8 ice layout per level that scales progressively harder:
+ * - Level 1 starts easy (6–8 thin 1-layer frost tiles in the inner board).
+ * - Higher levels increase total ice tile count (up to 44/64), unlock tougher outer edges/corners,
+ *   and upgrade an increasing share of tiles into thick 2-layer Glacier Ice.
+ */
+function buildRandomIcePattern(level: number): number[][] {
+  const lv = Math.max(1, Math.floor(level));
   const g = emptyIceGrid();
-  const mode = ((level - 1) % 5) + 1;
-  if (mode === 1) {
-    // Center 3x4 Frost Patch (12 thin ice tiles)
-    for (let r = 2; r <= 4; r++) {
-      for (let c = 2; c <= 5; c++) g[r][c] = 1;
-    }
-  } else if (mode === 2) {
-    // Pure Housemate Collection level — crisp 0 ice!
-    return g;
-  } else if (mode === 3) {
-    // Diamond Glacier (16 tiles, thick 2-layer core!)
-    for (let r = 2; r <= 5; r++) {
-      for (let c = 2; c <= 5; c++) {
-        const isCore = (r === 3 || r === 4) && (c === 3 || c === 4);
-        g[r][c] = isCore ? 2 : 1;
+
+  // Progressive total ice tiles: 6–8 on LV.1 -> ~14 on LV.5 -> ~24 on LV.10 -> ~34 on LV.18 -> max 44
+  const baseCount = Math.min(42, 6 + Math.round((lv - 1) * 1.9));
+  const variance = lv <= 2 ? 2 : 3;
+  const targetCount = Math.min(
+    44,
+    Math.max(6, baseCount + Math.floor(Math.random() * (variance + 1))),
+  );
+
+  // Progressive thick 2-layer Glacier Ice count (0 on LV.1, climbs smoothly up to ~68% of ice)
+  let thickRatio = 0;
+  if (lv === 2) thickRatio = 0.12;
+  else if (lv === 3) thickRatio = 0.2;
+  else if (lv <= 6) thickRatio = 0.25 + (lv - 4) * 0.06;
+  else if (lv <= 12) thickRatio = 0.4 + (lv - 7) * 0.035;
+  else thickRatio = Math.min(0.68, 0.58 + (lv - 13) * 0.015);
+  const thickTarget =
+    lv === 1 ? 0 : Math.min(targetCount, Math.max(1, Math.round(targetCount * thickRatio)));
+
+  // Early levels stay inside the easier inner 6x6; LV.4+ increasingly include tougher edges & corners
+  const allowOuterEdges = lv >= 4;
+  const allowCorners = lv >= 7;
+
+  const isCellAllowed = (r: number, c: number): boolean => {
+    const onEdge = r === 0 || r === GRID_SIZE - 1 || c === 0 || c === GRID_SIZE - 1;
+    const isCorner = (r === 0 || r === GRID_SIZE - 1) && (c === 0 || c === GRID_SIZE - 1);
+    if (isCorner && !allowCorners) return false;
+    if (onEdge && !allowOuterEdges) return false;
+    return true;
+  };
+
+  const picked: Array<{ r: number; c: number }> = [];
+  const pickedKeys = new Set<string>();
+  const addCell = (r: number, c: number): boolean => {
+    if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return false;
+    if (!isCellAllowed(r, c)) return false;
+    const key = `${r},${c}`;
+    if (pickedKeys.has(key)) return false;
+    pickedKeys.add(key);
+    picked.push({ r, c });
+    return true;
+  };
+
+  // Pick one of 4 distinct random layout styles so every level feels fresh
+  const styleRoll = Math.floor(Math.random() * 4);
+
+  if (styleRoll === 0) {
+    // Style 0: Symmetric Mirror Puzzle (pick random cells on half/quadrant and mirror cleanly)
+    const mirrorMode = Math.floor(Math.random() * 3); // 0 = H-mirror, 1 = V-mirror, 2 = 4-way
+    const pool: Array<{ r: number; c: number }> = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (!isCellAllowed(r, c)) continue;
+        if (mirrorMode === 0 && c < GRID_SIZE / 2) pool.push({ r, c });
+        else if (mirrorMode === 1 && r < GRID_SIZE / 2) pool.push({ r, c });
+        else if (mirrorMode === 2 && r < GRID_SIZE / 2 && c < GRID_SIZE / 2) pool.push({ r, c });
       }
     }
-  } else if (mode === 4) {
-    // Frost Stripes + Collect Combo (12 tiles)
-    for (let c = 1; c <= 6; c++) {
-      g[2][c] = c === 3 || c === 4 ? 2 : 1;
-      g[5][c] = c === 3 || c === 4 ? 2 : 1;
+    shuffleInPlace(pool);
+    for (const cell of pool) {
+      if (picked.length >= targetCount) break;
+      const group: Array<{ r: number; c: number }> = [cell];
+      if (mirrorMode === 0) group.push({ r: cell.r, c: GRID_SIZE - 1 - cell.c });
+      else if (mirrorMode === 1) group.push({ r: GRID_SIZE - 1 - cell.r, c: cell.c });
+      else {
+        group.push(
+          { r: cell.r, c: GRID_SIZE - 1 - cell.c },
+          { r: GRID_SIZE - 1 - cell.r, c: cell.c },
+          { r: GRID_SIZE - 1 - cell.r, c: GRID_SIZE - 1 - cell.c },
+        );
+      }
+      for (const pt of group) {
+        if (picked.length < targetCount) addCell(pt.r, pt.c);
+      }
+    }
+  } else if (styleRoll === 1) {
+    // Style 1: Organic Connected Glacier Cluster (random seed + random neighbor growth)
+    const seedR = 2 + Math.floor(Math.random() * 4);
+    const seedC = 2 + Math.floor(Math.random() * 4);
+    addCell(seedR, seedC);
+    const frontier: Array<{ r: number; c: number }> = [{ r: seedR, c: seedC }];
+    while (picked.length < targetCount && frontier.length > 0) {
+      const idx = Math.floor(Math.random() * frontier.length);
+      const cur = frontier[idx];
+      const dirs = shuffleInPlace([
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]);
+      let grew = false;
+      for (const [dr, dc] of dirs) {
+        if (addCell(cur.r + dr, cur.c + dc)) {
+          frontier.push({ r: cur.r + dr, c: cur.c + dc });
+          grew = true;
+          break;
+        }
+      }
+      if (!grew) frontier.splice(idx, 1);
+    }
+  } else if (styleRoll === 2) {
+    // Style 2: Scattered Frost Islands (2–4 random pockets growing independently)
+    const islandCount = lv <= 3 ? 2 : lv <= 8 ? 3 : 4;
+    const seeds: Array<{ r: number; c: number }> = [];
+    for (let i = 0; i < islandCount * 4 && seeds.length < islandCount; i++) {
+      const r = allowOuterEdges ? Math.floor(Math.random() * GRID_SIZE) : 1 + Math.floor(Math.random() * 6);
+      const c = allowOuterEdges ? Math.floor(Math.random() * GRID_SIZE) : 1 + Math.floor(Math.random() * 6);
+      if (addCell(r, c)) seeds.push({ r, c });
+    }
+    const frontier = [...seeds];
+    while (picked.length < targetCount && frontier.length > 0) {
+      const idx = Math.floor(Math.random() * frontier.length);
+      const cur = frontier[idx];
+      const dirs = shuffleInPlace([
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]);
+      let grew = false;
+      for (const [dr, dc] of dirs) {
+        if (addCell(cur.r + dr, cur.c + dc)) {
+          frontier.push({ r: cur.r + dr, c: cur.c + dc });
+          grew = true;
+          break;
+        }
+      }
+      if (!grew) frontier.splice(idx, 1);
     }
   } else {
-    // Full Glacier Frame (20 tiles, 2-layer corners)
-    for (let r = 1; r <= 6; r++) {
-      for (let c = 1; c <= 6; c++) {
-        const onEdge = r === 1 || r === 6 || c === 1 || c === 6;
-        if (!onEdge) continue;
-        const isCorner = (r === 1 || r === 6) && (c === 1 || c === 6);
-        g[r][c] = isCorner ? 2 : 1;
+    // Style 3: Random Frost Bands / Diagonals (random rows, cols, or diagonal ribbons with gaps)
+    const bandMode = Math.floor(Math.random() * 3);
+    const candidates: Array<{ r: number; c: number }> = [];
+    if (bandMode === 0) {
+      const rows = shuffleInPlace(allowOuterEdges ? [0, 1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]);
+      for (const r of rows) {
+        const cols = shuffleInPlace([0, 1, 2, 3, 4, 5, 6, 7]);
+        for (const c of cols) {
+          if (isCellAllowed(r, c)) candidates.push({ r, c });
+        }
       }
+    } else if (bandMode === 1) {
+      const cols = shuffleInPlace(allowOuterEdges ? [0, 1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]);
+      for (const c of cols) {
+        const rows = shuffleInPlace([0, 1, 2, 3, 4, 5, 6, 7]);
+        for (const r of rows) {
+          if (isCellAllowed(r, c)) candidates.push({ r, c });
+        }
+      }
+    } else {
+      const flip = Math.random() < 0.5;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          if (!isCellAllowed(r, c)) continue;
+          const diagVal = flip ? r + c : r - c + 7;
+          if (diagVal % 2 === 0 || lv >= 6) candidates.push({ r, c });
+        }
+      }
+      shuffleInPlace(candidates);
+    }
+    for (const cell of candidates) {
+      if (picked.length >= targetCount) break;
+      addCell(cell.r, cell.c);
     }
   }
+
+  // Fallback fill if any style stopped shy of targetCount
+  if (picked.length < targetCount) {
+    const rest: Array<{ r: number; c: number }> = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (isCellAllowed(r, c) && !pickedKeys.has(`${r},${c}`)) rest.push({ r, c });
+      }
+    }
+    shuffleInPlace(rest);
+    for (const pt of rest) {
+      if (picked.length >= targetCount) break;
+      addCell(pt.r, pt.c);
+    }
+  }
+
+  // Assign base 1-layer frost to all picked cells
+  for (const { r, c } of picked) {
+    g[r][c] = 1;
+  }
+
+  // Upgrade thickTarget tiles to 2-layer Glacier Ice (on higher levels bias slightly toward harder outer/core spots)
+  const upgradeOrder = shuffleInPlace([...picked]);
+  if (lv >= 6) {
+    upgradeOrder.sort((a, b) => {
+      const aDist = Math.abs(a.r - 3.5) + Math.abs(a.c - 3.5) + Math.random() * 2.2;
+      const bDist = Math.abs(b.r - 3.5) + Math.abs(b.c - 3.5) + Math.random() * 2.2;
+      return bDist - aDist;
+    });
+  }
+  for (let i = 0; i < Math.min(thickTarget, upgradeOrder.length); i++) {
+    const { r, c } = upgradeOrder[i];
+    g[r][c] = 2;
+  }
+
   return g;
 }
 
-function getLevelDef(level: number, stageId: SagaStageId): SagaLevelDef {
-  const isTimed = stageId === 'timed';
-  // Varying moves & time limits per level pattern and stage progression
-  const levelStep = Math.min(6, Math.floor((level - 1) / 2));
-  const moveMod = isTimed ? -2 : 0;
-  const collectMod = isTimed ? 2 : 0;
-  const pattern = ((level - 1) % 5) + 1;
+function countIceLayers(iceGrid: number[][]): { tiles: number; thick: number; totalHp: number } {
+  let tiles = 0;
+  let thick = 0;
+  let totalHp = 0;
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const v = iceGrid[r]?.[c] ?? 0;
+      if (v > 0) {
+        tiles += 1;
+        totalHp += v;
+        if (v >= 2) thick += 1;
+      }
+    }
+  }
+  return { tiles, thick, totalHp };
+}
 
-  if (pattern === 1) {
-    return {
-      level,
-      title: 'Frosty Living Room',
-      tagline: 'Match over the ice blocks to shatter every tile!',
-      baseMoves: Math.max(14, 24 - Math.floor(levelStep / 2) + moveMod),
-      timeLimitSec: isTimed ? Math.max(60, 85 - levelStep * 3) : null,
-      minScore: 0,
-      iceLayout: buildIcePattern(level),
-      collectGoals: [],
-    };
+function getLevelDef(level: number, stageId: SagaStageId): SagaLevelDef {
+  const lv = Math.max(1, Math.floor(level));
+  const isTimed = stageId === 'timed';
+  const iceLayout = buildRandomIcePattern(lv);
+  const { tiles: iceTiles, thick: thickTiles, totalHp } = countIceLayers(iceLayout);
+
+  // Pick randomized optional side goals as levels climb (while ALWAYS keeping escalating random ice!)
+  const shuffledKinds = shuffleInPlace([...CAST_KINDS]);
+  const collectGoals: CollectGoalDef[] = [];
+  let minScore = 0;
+
+  if (lv >= 2 && lv % 3 === 2) {
+    // Ice + 1 random Housemate Collect goal
+    const amt = Math.min(34, 10 + Math.floor(lv * 1.4) + (isTimed ? 2 : 0));
+    collectGoals.push({ kind: shuffledKinds[0], target: amt });
+  } else if (lv >= 5 && lv % 5 === 0) {
+    // Boss Frost Vault: Heavy Ice + Target Score!
+    minScore = 1800 + (lv - 1) * 320;
+  } else if (lv >= 6 && lv % 4 === 0) {
+    // Ice + 2 random Housemate Collect goals
+    const amt = Math.min(28, 8 + Math.floor(lv * 1.1) + (isTimed ? 2 : 0));
+    collectGoals.push(
+      { kind: shuffledKinds[0], target: amt },
+      { kind: shuffledKinds[1], target: amt },
+    );
   }
-  if (pattern === 2) {
-    const a = CAST_KINDS[(level - 1) % CAST_KINDS.length];
-    const b = CAST_KINDS[(level + 1) % CAST_KINDS.length];
-    const amt = Math.max(10, 14 + Math.floor(level / 3) * 2 + collectMod);
-    return {
-      level,
-      title: 'Housemate Harvest',
-      tagline: 'Collect the target housemate heads in time!',
-      baseMoves: Math.max(14, 22 - Math.floor(levelStep / 2) + moveMod),
-      timeLimitSec: isTimed ? Math.max(58, 80 - levelStep * 3) : null,
-      minScore: 0,
-      iceLayout: emptyIceGrid(),
-      collectGoals: [
-        { kind: a, target: amt },
-        { kind: b, target: amt },
-      ],
-    };
-  }
-  if (pattern === 3) {
-    return {
-      level,
-      title: 'Glacier Core',
-      tagline: 'Thick blue ice takes 2 hits to crack and break!',
-      baseMoves: Math.max(15, 26 - Math.floor(levelStep / 2) + moveMod),
-      timeLimitSec: isTimed ? Math.max(65, 95 - levelStep * 3) : null,
-      minScore: 0,
-      iceLayout: buildIcePattern(level),
-      collectGoals: [],
-    };
-  }
-  if (pattern === 4) {
-    const c = CAST_KINDS[(level + 2) % CAST_KINDS.length];
-    const amt = Math.max(10, 15 + Math.floor(level / 3) * 2 + collectMod);
-    return {
-      level,
-      title: 'Ice & Friends',
-      tagline: 'Clear every frost tile AND collect target housemates!',
-      baseMoves: Math.max(15, 25 - Math.floor(levelStep / 2) + moveMod),
-      timeLimitSec: isTimed ? Math.max(68, 100 - levelStep * 3) : null,
-      minScore: 0,
-      iceLayout: buildIcePattern(level),
-      collectGoals: [{ kind: c, target: amt }],
-    };
-  }
+
+  // Fair but escalating move budget: higher levels demand tighter combos as ice HP rises
+  const difficultyTighten = Math.min(7, Math.floor((lv - 1) / 3));
+  const iceMoveAllowance = Math.min(10, Math.floor(totalHp / 7));
+  const rawMoves = 22 + iceMoveAllowance - difficultyTighten - (isTimed ? 2 : 0);
+  const baseMoves = Math.max(16, Math.min(29, rawMoves));
+
+  // Timed Mode gets tighter as levels rise while still giving enough time for heavy glacier boards
+  const timeLimitSec = isTimed
+    ? Math.max(60, Math.min(110, 88 + Math.floor(iceTiles / 6) * 4 - Math.min(28, (lv - 1) * 2)))
+    : null;
+
+  const isBoss = lv % 5 === 0;
+  const titlePool = isBoss
+    ? ['Kuya Frozen Vault', 'Blizzard Boss Room', 'Deep Freeze Finale', 'Absolute Zero Vault']
+    : lv <= 2
+      ? ['Frosty Living Room', 'Chilly Morning Warm-Up', 'Snowy Sofa Match']
+      : lv <= 6
+        ? ['Glacier Hallway', 'Frozen Kitchen Chill', 'Ice & Housemates', 'Frosty Task Room']
+        : ['Permafrost Den', 'Glacier Storm', 'Sub-Zero Confession', 'Crystal Frost Maze'];
+  const title = titlePool[Math.floor(Math.random() * titlePool.length)];
+
+  const tagline =
+    thickTiles > 0 && collectGoals.length > 0
+      ? `Crack ${thickTiles} thick glacier blocks and collect target housemates!`
+      : minScore > 0
+        ? `Boss stage! Break every ice block and reach ${minScore.toLocaleString()} pts!`
+        : thickTiles > 0
+          ? `Thick blue glacier ice takes 2 hits to shatter — combo up!`
+          : 'Match over the ice blocks to shatter every frost tile!';
+
   return {
-    level,
-    title: 'Kuya Frozen Vault',
-    tagline: 'Break the glacier frame and hit the target score!',
-    baseMoves: Math.max(16, 28 - Math.floor(levelStep / 2) + moveMod),
-    timeLimitSec: isTimed ? Math.max(72, 110 - levelStep * 3) : null,
-    minScore: 1800 + (level - 1) * 250,
-    iceLayout: buildIcePattern(level),
-    collectGoals: [],
+    level: lv,
+    title,
+    tagline,
+    baseMoves,
+    timeLimitSec,
+    minScore,
+    iceLayout,
+    collectGoals,
   };
 }
 
@@ -444,6 +633,7 @@ function buildJaggedBoltPoints(x1: number, y1: number, x2: number, y2: number, s
 
 interface HousemateSagaGameProps {
   initialStageId?: SagaStageId;
+  initialLevel?: number;
   equippedSkins?: Record<string, string>;
   boosterInventory?: SagaBoosterInventory;
   onConsumeBooster?: (id: SagaBoosterId) => void;
@@ -451,26 +641,28 @@ interface HousemateSagaGameProps {
   onCompleteMatch: (
     won: boolean,
     coinsEarned: number,
-    meta?: { score?: number; stars?: number },
+    meta?: { score?: number; stars?: number; stageId?: SagaStageId; clearedLevel?: number },
   ) => void;
 }
 
 export function HousemateSagaGame({
   initialStageId = 'moves',
+  initialLevel = 1,
   equippedSkins,
   boosterInventory,
   onConsumeBooster,
   onClose,
   onCompleteMatch,
 }: HousemateSagaGameProps) {
-  const [stageId, setStageId] = useState<SagaStageId>(
-    initialStageId === 'timed' ? 'timed' : 'moves',
-  );
+  const startStageId: SagaStageId = initialStageId === 'timed' ? 'timed' : 'moves';
+  const startLevel = Math.max(1, Math.floor(initialLevel || 1));
+
+  const [stageId, setStageId] = useState<SagaStageId>(startStageId);
   const stage = SAGA_STAGES.find((s) => s.id === stageId) ?? SAGA_STAGES[0];
   const ownedBoosters = boosterInventory ?? emptySagaBoosters();
 
-  const [levelNum, setLevelNum] = useState<number>(1);
-  const levelDef = getLevelDef(levelNum, stageId);
+  const [levelNum, setLevelNum] = useState<number>(startLevel);
+  const [levelDef, setLevelDef] = useState<SagaLevelDef>(() => getLevelDef(startLevel, startStageId));
 
   const [showPreStart, setShowPreStart] = useState(true);
   const [board, setBoard] = useState<TileCell[][]>(() => createInitialBoard());
@@ -541,6 +733,7 @@ export function HousemateSagaGame({
       const nextDef = getLevelDef(chosenLevel, chosenId);
       if (nextStageId) setStageId(nextStageId);
       if (nextLevelNum !== undefined) setLevelNum(chosenLevel);
+      setLevelDef(nextDef);
       const nextIce = nextDef.iceLayout.map((row) => [...row]);
       setBoard(createInitialBoard());
       setIceGrid(nextIce);
@@ -634,9 +827,14 @@ export function HousemateSagaGame({
       setGameOver(won ? 'won' : 'lost');
       if (won) sound.playVictory();
       else sound.playBonk(true);
-      onCompleteMatch(won, totalCoins, { score: finalScore, stars: starsEarned });
+      onCompleteMatch(won, totalCoins, {
+        score: finalScore,
+        stars: starsEarned,
+        stageId,
+        clearedLevel: levelNum,
+      });
     },
-    [stage.baseCoinReward, levelNum, timeLeft, onCompleteMatch],
+    [stage.baseCoinReward, stageId, levelNum, timeLeft, onCompleteMatch],
   );
 
   // Countdown timer for Timed Mode
@@ -917,7 +1115,7 @@ export function HousemateSagaGame({
           const first = Array.from(upgrades.values())[0];
           const msg =
             first.special === 'domino_zap'
-              ? 'DOMINO CHAIN ZAP!'
+              ? 'HOUSEMATES CHAIN ZAP!'
               : first.special === 'pizza_bomb'
                 ? 'PIZZA BOMB FORGED!'
                 : 'FUDGEE BARR LINE!';
@@ -1048,7 +1246,7 @@ export function HousemateSagaGame({
         fudgee: { text: 'FUDGEE UPGRADED!', color: '#0284C7' },
         pizza: { text: 'PIZZA BOMB READY!', color: '#EA580C' },
         donut: { text: 'DONUT CROSS READY!', color: '#DB2777' },
-        domino: { text: 'DOMINO ZAP READY!', color: '#D97706' },
+        domino: { text: 'CHAIN ZAP READY!', color: '#D97706' },
       };
       const fx = labelMap[boosterId];
       spawnPopRings([{ id: nextFxId++, r, c, color: fx.color }]);
@@ -1130,7 +1328,7 @@ export function HousemateSagaGame({
 
         const pts = clearSet.size * 70;
         setScore((s) => s + pts);
-        showBanner('DOMINO CHAIN ZAP!', '#F59E0B', `+${pts}`);
+        showBanner('HOUSEMATES CHAIN ZAP!', '#F59E0B', `+${pts}`);
         sound.playHug(5, true);
         setPoppingKeys(clearSet);
         await new Promise((res) => window.setTimeout(res, 290));
@@ -1328,14 +1526,14 @@ export function HousemateSagaGame({
     },
     {
       id: 'donut',
-      name: 'Dowee Donut',
+      name: 'Housemates Donut',
       effect: 'Cross Zap',
       accent: '#DB2777',
       icon: <DoweeDonutSvg className="w-7 h-7 sm:w-8 sm:h-8" />,
     },
     {
       id: 'domino',
-      name: 'Domino',
+      name: 'Housemates Zap',
       effect: 'Chain Zap',
       accent: '#D97706',
       icon: <DominoZapSvg className="w-7 h-7 sm:w-8 sm:h-8" />,
@@ -2006,12 +2204,17 @@ export function HousemateSagaGame({
 
               {/* Level Objective Badges */}
               <div className="mt-2 [@media(max-height:520px)]:mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-                {hasIceGoal && (
-                  <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-[#E0F2FE] border-2 border-[#0284C7] text-[#0369A1] text-[11px] sm:text-xs font-black">
-                    <Snowflake className="w-3.5 h-3.5" />
-                    <span>Break {countRemainingIce(levelDef.iceLayout)} Ice</span>
-                  </div>
-                )}
+                {hasIceGoal && (() => {
+                  const { tiles, thick } = countIceLayers(levelDef.iceLayout);
+                  return (
+                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-[#E0F2FE] border-2 border-[#0284C7] text-[#0369A1] text-[11px] sm:text-xs font-black">
+                      <Snowflake className="w-3.5 h-3.5" />
+                      <span>
+                        Break {tiles} Ice{thick > 0 ? ` (${thick} Thick)` : ''}
+                      </span>
+                    </div>
+                  );
+                })()}
                 {levelDef.collectGoals.map((g) => (
                   <div
                     key={g.kind}
@@ -2132,7 +2335,7 @@ export function HousemateSagaGame({
               <p className="mt-0.5 text-xs sm:text-sm font-bold text-[#6E513E]">
                 {gameOver === 'won'
                   ? 'Grabe yung combos! Kuya awarded your bonus coins!'
-                  : 'Tip: Buy Fudgee, Pizza, Donut & Domino Power-Ups in Shop!'}
+                  : 'Tip: Buy Fudgee, Pizza, Donut & Chain Zap Power-Ups in Shop!'}
               </p>
 
               {/* 3 Stars Display */}

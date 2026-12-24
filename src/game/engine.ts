@@ -13,6 +13,7 @@ import {
   DEPLOY_COUNT,
   DIFFICULTIES,
   DONUT_INVISIBLE_DURATION,
+  getDifficultyDurationSec,
   GEHLEE_BOTHERED_LINES,
   GEHLEE_SING_LINES,
   getOptimalCanvasDpr,
@@ -1006,6 +1007,7 @@ export interface EngineCallbacks {
   getPlayerCustomAvatar?: () => CustomCharacterConfig | undefined;
   onEmoteUsed?: (kind: EmoteKind) => void;
   onKuyaEventSurvived?: () => void;
+  onSummonShea?: () => void;
   saveBestRecord: (
     summary: RoundStatsSummary,
   ) => { isNewBest: boolean; newlyUnlockedBadges: AchievementTier[] };
@@ -1515,7 +1517,7 @@ export class GameEngine {
   public setDifficulty(difficulty: DifficultyId): void {
     this.difficulty = difficulty;
     if (this.phase === 'TITLE_MENU') {
-      this.timeLeft = DIFFICULTIES[difficulty].durationSec;
+      this.timeLeft = getDifficultyDurationSec(difficulty, this.playerRole);
       this.emitHud(true);
     }
   }
@@ -1640,9 +1642,10 @@ export class GameEngine {
     this.kuyaEventsSurvived = 0;
     this.lastKuyaEventKind = null;
 
-    this.timeLeft = cfg.durationSec;
+    const activeDurationSec = getDifficultyDurationSec(this.difficulty, this.playerRole);
+    this.timeLeft = activeDurationSec;
     this.elapsedSec = 0;
-    this.lastWholeSecond = cfg.durationSec;
+    this.lastWholeSecond = activeDurationSec;
     this.huggedCount = 0;
     this.comboCount = 0;
     this.comboTimer = 0;
@@ -1722,7 +1725,7 @@ export class GameEngine {
     this.kuyaEvent = null;
     this.kuyaEventCooldown = 16;
     this.kuyaEventsSurvived = 0;
-    this.timeLeft = DIFFICULTIES[this.difficulty].durationSec;
+    this.timeLeft = getDifficultyDurationSec(this.difficulty, this.playerRole);
     this.huggedCount = 0;
     this.hugCoins = 0;
     this.jeoPenaltyCoins = 0;
@@ -2174,7 +2177,9 @@ export class GameEngine {
       this.shakeMagnitude = 3.5;
 
       const targetCount = this.housemates.filter((h) => !h.isNpc).length;
-      if (this.huggedCount >= targetCount) {
+      if (isDefenderMode && target.profile.id === 'gehlee') {
+        this.finishGame(false);
+      } else if (this.huggedCount >= targetCount) {
         if (isDefenderMode) {
           this.finishGame(false);
         } else {
@@ -2353,8 +2358,9 @@ export class GameEngine {
   private finishGame(won: boolean): void {
     this.phase = won ? 'VICTORY' : 'TIME_UP';
     const cfg = DIFFICULTIES[this.difficulty];
+    const activeDurationSec = getDifficultyDurationSec(this.difficulty, this.playerRole);
     const remaining = Math.max(0, this.timeLeft);
-    const elapsed = Math.min(cfg.durationSec, Math.max(0.1, this.elapsedSec));
+    const elapsed = Math.min(activeDurationSec, Math.max(0.1, this.elapsedSec));
     const isDefenderMode = this.playerRole === 'jeo';
 
     const targets = this.housemates.filter((h) => !h.isNpc);
@@ -2384,7 +2390,7 @@ export class GameEngine {
         ? savedCount * 5
         : 0
       : won
-        ? 10 + Math.round((remaining / Math.max(1, cfg.durationSec)) * 30)
+        ? 10 + Math.round((remaining / Math.max(1, activeDurationSec)) * 30)
         : 0;
     const penalty = isDefenderMode ? 0 : this.jeoPenaltyCoins;
     const netCoins = Math.max(won ? 15 : 10, this.hugCoins + speedBonusCoins - penalty);
@@ -4581,6 +4587,7 @@ export class GameEngine {
       tone: 'boost',
     };
     sound.playPickup();
+    this.callbacks.onSummonShea?.();
     this.emitHud(true);
     return true;
   }
@@ -5304,7 +5311,8 @@ export class GameEngine {
           sparkleColor = '#38BDF8';
           bubbleText = 'Tumbler! Time frozen 3s!';
         } else {
-          this.timeLeft = Math.min(cfg.durationSec + 30, this.timeLeft + CLOCK_BONUS_TIME);
+          const activeDur = getDifficultyDurationSec(this.difficulty, this.playerRole);
+          this.timeLeft = Math.min(activeDur + 30, this.timeLeft + CLOCK_BONUS_TIME);
           sparkleColor = '#10B981';
           bubbleText = 'Clock! +10s Time!';
         }
@@ -5373,7 +5381,8 @@ export class GameEngine {
         this.player.turboTimer = TURBO_DURATION;
         this.player.stamina = 100;
         this.player.staminaExhausted = false;
-        this.timeLeft = Math.min(cfg.durationSec + 15, this.timeLeft + TURBO_BONUS_TIME);
+        const activeDur = getDifficultyDurationSec(this.difficulty, this.playerRole);
+        this.timeLeft = Math.min(activeDur + 15, this.timeLeft + TURBO_BONUS_TIME);
         this.coffeesCollected += 1;
         this.player.bubble = {
           text: 'Cappycinno boost!',
@@ -5566,7 +5575,7 @@ export class GameEngine {
       deployedIds,
       huggedIds,
       timeLeft: roundedTime,
-      durationSec: cfg.durationSec,
+      durationSec: getDifficultyDurationSec(this.difficulty, this.playerRole),
       stamina: activeStamina,
       staminaExhausted: activeExhausted,
       turboActive,

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Hammer, Heart, Zap } from 'lucide-react';
+import { BagItemIcon } from './SagaBoosterIcons';
 
 interface TouchControlsProps {
   canHugNow: boolean;
@@ -7,6 +8,8 @@ interface TouchControlsProps {
   actionKind?: 'hug' | 'bonk';
   actionCooldown?: number;
   hidePrimaryAction?: boolean;
+  showSummonShea?: boolean;
+  onSummonShea?: () => void;
   onJoystick: (dx: number, dy: number) => void;
   onSprintChange: (held: boolean) => void;
   onHug: () => void;
@@ -175,7 +178,7 @@ export const FloatingJoystick = memo(function FloatingJoystick({
         if (joystickPointerIdRef.current !== e.pointerId) return;
         resetJoystick();
       }}
-      className="pointer-events-auto absolute left-0 bottom-0 top-16 sm:top-20 w-[48%] touch-none select-none"
+      className="pointer-events-auto absolute left-0 bottom-0 top-1/2 w-1/2 touch-none select-none"
     >
       <div
         ref={baseRef}
@@ -221,6 +224,8 @@ export const TouchControls = memo(function TouchControls({
   actionKind = 'hug',
   actionCooldown = 0,
   hidePrimaryAction = false,
+  showSummonShea = false,
+  onSummonShea,
   onJoystick,
   onSprintChange,
   onHug,
@@ -231,6 +236,8 @@ export const TouchControls = memo(function TouchControls({
   onSprintChangeRef.current = onSprintChange;
   const onHugRef = useRef(onHug);
   onHugRef.current = onHug;
+  const onSummonSheaRef = useRef(onSummonShea);
+  onSummonSheaRef.current = onSummonShea;
   const [sprinting, setSprinting] = useState(false);
   const [hugPressed, setHugPressed] = useState(false);
 
@@ -332,63 +339,83 @@ export const TouchControls = memo(function TouchControls({
           <span>Run</span>
         </button>
 
-        {!hidePrimaryAction && (
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (hugPointerIdRef.current !== null) return;
-              hugPointerIdRef.current = e.pointerId;
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              } catch {
-                // ignore unsupported capture
-              }
-              setHugPressed(true);
-              onHugRef.current();
-            }}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              if (hugPointerIdRef.current !== e.pointerId) return;
-              releaseHug();
-            }}
-            onPointerCancel={(e) => {
-              e.stopPropagation();
-              if (hugPointerIdRef.current !== e.pointerId) return;
-              releaseHug();
-            }}
-            onLostPointerCapture={(e) => {
-              if (hugPointerIdRef.current === e.pointerId) {
-                releaseHug();
-              }
-            }}
-            className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color,opacity] duration-100 ease-out ${
-              actionKind === 'bonk'
-                ? actionCooldown > 0
-                  ? 'bg-[#64748B] opacity-85 shadow-[0_4px_0_#334155]'
-                  : hugPressed
-                    ? 'bg-[#1E40AF] translate-y-1 scale-95 shadow-[0_2px_0_#172554]'
-                    : canHugNow
-                      ? 'bg-[#2563EB] scale-105 shadow-[0_6px_0_#172554,0_0_0_6px_rgba(59,130,246,0.42)]'
-                      : 'bg-[#244EC2] shadow-[0_6px_0_#172554]'
-                : hugPressed
-                  ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
-                  : canHugNow
-                    ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
-                    : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
-            }`}
-            aria-label={actionKind === 'bonk' ? 'Swing mop to bonk Ronnie' : actionLabel}
-          >
-            {actionKind === 'bonk' ? (
-              <Hammer className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 shrink-0" aria-hidden="true" />
-            ) : (
-              <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
+        {(!hidePrimaryAction || (showSummonShea && onSummonShea)) && (
+          <div className="flex flex-col items-center gap-2.5 sm:gap-3">
+            {showSummonShea && onSummonShea && (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSummonSheaRef.current?.();
+                }}
+                aria-label="Summon Shea to distract Jeo for 30 seconds"
+                title="Summon Shea"
+                className="w-12 h-12 sm:w-14 sm:h-14 md:w-[60px] md:h-[60px] rounded-full bg-gradient-to-b from-[#FCE7F3] to-[#FBCFE8] border-[3px] border-white shadow-[0_4px_0_#9D174D,0_0_16px_rgba(244,114,182,0.45)] flex items-center justify-center touch-none select-none cursor-pointer transition-transform duration-100 ease-out active:translate-y-1 active:scale-95 animate-pop-in"
+              >
+                <BagItemIcon id="summon_shea" className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+              </button>
             )}
-            <span className="truncate max-w-[78px]">
-              {actionKind === 'bonk' && actionCooldown > 0 ? `${actionCooldown.toFixed(1)}s` : actionLabel}
-            </span>
-          </button>
+
+            {!hidePrimaryAction && (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (hugPointerIdRef.current !== null) return;
+                  hugPointerIdRef.current = e.pointerId;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore unsupported capture
+                  }
+                  setHugPressed(true);
+                  onHugRef.current();
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  if (hugPointerIdRef.current !== e.pointerId) return;
+                  releaseHug();
+                }}
+                onPointerCancel={(e) => {
+                  e.stopPropagation();
+                  if (hugPointerIdRef.current !== e.pointerId) return;
+                  releaseHug();
+                }}
+                onLostPointerCapture={(e) => {
+                  if (hugPointerIdRef.current === e.pointerId) {
+                    releaseHug();
+                  }
+                }}
+                className={`w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-[88px] md:h-[88px] lg:w-24 lg:h-24 rounded-full border-4 border-white font-display font-bold text-sm sm:text-base md:text-lg text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none cursor-pointer transition-[transform,box-shadow,background-color,opacity] duration-100 ease-out ${
+                  actionKind === 'bonk'
+                    ? actionCooldown > 0
+                      ? 'bg-[#64748B] opacity-85 shadow-[0_4px_0_#334155]'
+                      : hugPressed
+                        ? 'bg-[#1E40AF] translate-y-1 scale-95 shadow-[0_2px_0_#172554]'
+                        : canHugNow
+                          ? 'bg-[#2563EB] scale-105 shadow-[0_6px_0_#172554,0_0_0_6px_rgba(59,130,246,0.42)]'
+                          : 'bg-[#244EC2] shadow-[0_6px_0_#172554]'
+                    : hugPressed
+                      ? `${canHugNow ? 'bg-[#E11D48]' : 'bg-[#C41E49]'} translate-y-1 scale-95 shadow-[0_2px_0_#881337]`
+                      : canHugNow
+                        ? 'bg-[#E11D48] scale-105 shadow-[0_6px_0_#881337,0_0_0_6px_rgba(232,54,99,0.38)]'
+                        : 'bg-[#D92654] shadow-[0_6px_0_#881337]'
+                }`}
+                aria-label={actionKind === 'bonk' ? 'Swing mop to bonk Ronnie' : actionLabel}
+              >
+                {actionKind === 'bonk' ? (
+                  <Hammer className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Heart className="w-5 h-5 md:w-6 md:h-6 lg:w-7 lg:h-7 fill-white shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate max-w-[78px]">
+                  {actionKind === 'bonk' && actionCooldown > 0 ? `${actionCooldown.toFixed(1)}s` : actionLabel}
+                </span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

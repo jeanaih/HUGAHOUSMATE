@@ -24,8 +24,230 @@ export function RonnieFigure({
   const isWalk = pose === 'walk';
   const isMangKanor = skinId === 'ronnie-mang-kanor';
   const isWhiteJacket = skinId === 'ronnie-can-i-have-a-hug';
+  const isHttps = skinId === 'ronnie-https';
+  const uid = useId().replace(/:/g, '');
   const leftArmRot = isHug ? 64 : isTired || isStand ? 12 : isWalk ? 16 : 18;
   const rightArmRot = isHug ? -64 : isTired || isStand ? -12 : isWalk ? -16 : -118;
+
+  if (isHttps) {
+    const auraGradId = `https-aura-${uid}`;
+    const haloGradId = `https-halo-${uid}`;
+    const headClipId = `https-head-${uid}`;
+    const torsoClipId = `https-torso-${uid}`;
+    const armLClipId = `https-arml-${uid}`;
+    const armRClipId = `https-armr-${uid}`;
+    const legLClipId = `https-legl-${uid}`;
+    const legRClipId = `https-legr-${uid}`;
+
+    return (
+      <svg
+        viewBox="-4 -4 108 118"
+        className={className}
+        role="img"
+        aria-label="Ronnie wearing HTTPS Legend Limited Gigachad orange tabby cat skin"
+      >
+        <defs>
+          <linearGradient id={auraGradId} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#FDE047" stopOpacity="0.28" />
+            <stop offset="48%" stopColor="#FEF08A" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#FFFBEB" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id={haloGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FFFDEB" stopOpacity="0.88" />
+            <stop offset="55%" stopColor="#FEF08A" stopOpacity="0.68" />
+            <stop offset="78%" stopColor="#FBBF24" stopOpacity="0.44" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+          <clipPath id={headClipId}>
+            <path d="M20.4 28.4 C19 15.6, 27.6 8.2, 40 8.2 C52.4 8.2, 61 15.6, 59.6 28.4 C60.2 33.5, 58.8 38.6, 55.6 42 C53.4 45.4, 49.4 47.6, 45.2 48.4 Q42.2 49.4 40 48.6 Q37.8 49.4 34.8 48.4 C30.6 47.6, 26.6 45.4, 24.4 42 C21.2 38.6, 19.8 33.5, 20.4 28.4 Z" />
+          </clipPath>
+          <clipPath id={torsoClipId}>
+            <path d="M23.2 48.2 Q40 45 56.8 48.2 C58 54.8, 53.6 62.2, 51.2 67.6 C51.6 70.6, 51.8 72.8, 51 74.6 L29 74.6 C28.2 72.8, 28.4 70.6, 28.8 67.6 C26.4 62.2, 22 54.8, 23.2 48.2 Z" />
+          </clipPath>
+          <clipPath id={armLClipId}>
+            <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" />
+          </clipPath>
+          <clipPath id={armRClipId}>
+            <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" />
+          </clipPath>
+          <clipPath id={legLClipId}>
+            <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" />
+          </clipPath>
+          <clipPath id={legRClipId}>
+            <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" />
+          </clipPath>
+        </defs>
+
+        <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
+          {/* Luminous Golden Legend Aura (radial ground glow + soft upward mist + delicate luminous ring) */}
+          <path d="M16 91 C11 65, 8 39, 12 23 L68 23 C72 39, 69 65, 64 91 Z" fill={`url(#${auraGradId})`} />
+          <ellipse cx="40" cy="91.5" rx="31" ry="10.4" fill={`url(#${haloGradId})`} />
+          <ellipse cx="40" cy="91.5" rx="23.5" ry="7.6" fill="none" stroke="#FBBF24" strokeOpacity="0.78" strokeWidth="1.5" />
+          <ellipse cx="40" cy="91.5" rx="20.5" ry="6.2" fill="none" stroke="#FFFBEB" strokeOpacity="0.85" strokeWidth="1" />
+
+          {/* Varied 4-point sparkles: mix of soft-gold stars & tiny pale white-gold glints */}
+          <g>
+            <circle cx="11.5" cy="57.5" r="3.8" fill="#FEF08A" opacity="0.32" />
+            <path d="M11.5 52.8 Q12.3 56.7 16.2 57.5 Q12.3 58.3 11.5 62.2 Q10.7 58.3 6.8 57.5 Q10.7 56.7 11.5 52.8 Z" fill="#FDE047" />
+            <circle cx="11.5" cy="57.5" r="0.95" fill="#FFFDF5" />
+
+            <circle cx="68.5" cy="45" r="4.1" fill="#FEF08A" opacity="0.32" />
+            <path d="M68.5 40 Q69.3 44.2 73.5 45 Q69.3 45.8 68.5 50 Q67.7 45.8 63.5 45 Q67.7 44.2 68.5 40 Z" fill="#FCD34D" />
+            <circle cx="68.5" cy="45" r="1.0" fill="#FFFDF5" />
+
+            <path d="M16.5 31.5 Q17 33.8 19.3 34.3 Q17 34.8 16.5 37.1 Q16 34.8 13.7 34.3 Q16 33.8 16.5 31.5 Z" fill="#FFFBEB" opacity="0.9" />
+            <path d="M66.2 66.5 Q66.7 69 69.2 69.5 Q66.7 70 66.2 72.5 Q65.7 70 63.2 69.5 Q65.7 69 66.2 66.5 Z" fill="#FEF08A" opacity="0.92" />
+            <path d="M13.5 72 Q13.9 73.7 15.6 74.1 Q13.9 74.5 13.5 76.2 Q13.1 74.5 11.4 74.1 Q13.1 73.7 13.5 72 Z" fill="#FFFDF2" opacity="0.82" />
+            <path d="M63.8 25.5 Q64.2 27.3 66 27.7 Q64.2 28.1 63.8 29.9 Q63.4 28.1 61.6 27.7 Q63.4 27.3 63.8 25.5 Z" fill="#FFFBEB" opacity="0.85" />
+          </g>
+
+          <g className={isWalk ? 'animate-chibi-walk-bob' : ''}>
+            {/* Sleek animated curved striped tabby tail peeking behind viewer's right hip */}
+            <g>
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values="-7 48 72.2;8 48 72.2;-7 48 72.2"
+                dur="1.75s"
+                repeatCount="indefinite"
+              />
+              <path d="M48 73.7 C57 76.7, 67.5 75.4, 72.5 66.4" fill="none" stroke="#3B2010" strokeWidth="8.4" strokeLinecap="round" />
+              <path d="M48 73.7 C57 76.7, 67.5 75.4, 72.5 66.4" fill="none" stroke="#F59342" strokeWidth="4.6" strokeLinecap="round" />
+              <path d="M52 73.4 C59 74.4, 66.5 72.7, 70.8 65.8" fill="none" stroke="#FFD4A3" strokeWidth="1.25" strokeLinecap="round" />
+              <path d="M55 73.1 L56.2 76.5 M61 73 L62.8 76.3 M66.2 70.6 L68.8 73.4 M69.6 66.8 L72.6 68.6" stroke="#C25918" strokeWidth="1.75" strokeLinecap="round" />
+            </g>
+
+            {/* Sturdy tapered legs with clean stance gap & rounded paws */}
+            <g className={isWalk ? 'animate-chibi-leg-l' : ''} style={isWalk ? { transformOrigin: '33.2px 72px' } : undefined}>
+              <g transform="translate(33.2, 72) scale(-1, 1)">
+                <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" fill="#F59342" />
+                <g clipPath={`url(#${legLClipId})`}>
+                  <ellipse cx="2" cy="15.8" rx="3.6" ry="1.8" fill="#FFD4A3" />
+                  <rect x="-5.2" y="-1.5" width="2.4" height="16.5" fill="#C96320" />
+                  <path d="M6.5 2.7 Q3.6 3.9 0.8 4.2 Q3.6 5.3 6.5 5.3 Z M6.2 8 Q3.4 9.1 0.8 9.4 Q3.4 10.3 6.2 10.5 Z" fill="#C25918" />
+                </g>
+                <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" fill="none" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+                <path d="M0.8 16.5 L0.8 18.2 M3.4 16.5 L3.6 18.2" stroke="#A44816" strokeWidth="1.05" strokeLinecap="round" />
+              </g>
+            </g>
+            <g className={isWalk ? 'animate-chibi-leg-r' : ''} style={isWalk ? { transformOrigin: '46.8px 72px' } : undefined}>
+              <g transform="translate(46.8, 72)">
+                <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" fill="#F59342" />
+                <g clipPath={`url(#${legRClipId})`}>
+                  <ellipse cx="2" cy="15.8" rx="3.6" ry="1.8" fill="#FFD4A3" />
+                  <rect x="-5.2" y="-1.5" width="2.4" height="16.5" fill="#C96320" />
+                  <path d="M6.5 2.7 Q3.6 3.9 0.8 4.2 Q3.6 5.3 6.5 5.3 Z M6.2 8 Q3.4 9.1 0.8 9.4 Q3.4 10.3 6.2 10.5 Z" fill="#C25918" />
+                </g>
+                <path d="M-4.4 -1.5 C-4.8 5.2, -4.4 11.2, -4.2 14.2 C-4.2 17.6, -1.5 18.6, 2.2 18.6 C6.4 18.6, 7.6 16.8, 6.4 13.8 C5.8 10.6, 6.4 4.6, 5.8 -1.5 Z" fill="none" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+                <path d="M0.8 16.5 L0.8 18.2 M3.4 16.5 L3.6 18.2" stroke="#A44816" strokeWidth="1.05" strokeLinecap="round" />
+              </g>
+            </g>
+
+            {/* Sculpted bulging muscular power-stance arms & clenched fists */}
+            <g transform="translate(24.2, 50.8) scale(-1, 1) rotate(3.5)">
+              <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" fill="#F59342" />
+              <g clipPath={`url(#${armLClipId})`}>
+                <ellipse cx="5.8" cy="2.2" rx="4.2" ry="2.3" transform="rotate(20 5.8 2.2)" fill="#FFD4A3" />
+                <ellipse cx="8.2" cy="11.2" rx="2.5" ry="3.6" transform="rotate(8 8.2 11.2)" fill="#FFD4A3" />
+                <path d="M-2.8 5 C1.8 7.6, 6.2 7.2, 9.6 5.4 C6.8 9.6, 2.8 10.2, -1.5 8.2 Z" fill="#C96320" />
+                <path d="M-1 19.5 C2.2 22.8, 6.6 23.2, 9.4 20 L10.5 26.8 L-2 26.8 Z" fill="#C96320" />
+                <path d="M11.4 3.2 Q8.5 4.4 5.6 4.8 Q8.5 5.9 11.4 5.8 Z M12.2 11.7 Q9.2 12.9 6.2 13.1 Q9.2 14.3 12.2 14.3 Z" fill="#C25918" />
+              </g>
+              <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" fill="none" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+              <path d="M2.2 7.4 Q6.4 8.2 9.6 6 M3.4 13.2 Q6.4 14.5 8.8 13.4 M1.6 20.4 Q3.8 19.6 5 21.8 M4.8 22.8 L6.8 22.8" fill="none" stroke="#A44816" strokeWidth="1.15" strokeLinecap="round" />
+            </g>
+            <g transform="translate(55.8, 50.8) rotate(-3.5)">
+              <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" fill="#F59342" />
+              <g clipPath={`url(#${armRClipId})`}>
+                <ellipse cx="5.8" cy="2.2" rx="4.2" ry="2.3" transform="rotate(20 5.8 2.2)" fill="#FFD4A3" />
+                <ellipse cx="8.2" cy="11.2" rx="2.5" ry="3.6" transform="rotate(8 8.2 11.2)" fill="#FFD4A3" />
+                <path d="M-2.8 5 C1.8 7.6, 6.2 7.2, 9.6 5.4 C6.8 9.6, 2.8 10.2, -1.5 8.2 Z" fill="#C96320" />
+                <path d="M-1 19.5 C2.2 22.8, 6.6 23.2, 9.4 20 L10.5 26.8 L-2 26.8 Z" fill="#C96320" />
+                <path d="M11.4 3.2 Q8.5 4.4 5.6 4.8 Q8.5 5.9 11.4 5.8 Z M12.2 11.7 Q9.2 12.9 6.2 13.1 Q9.2 14.3 12.2 14.3 Z" fill="#C25918" />
+              </g>
+              <path d="M-2.5 -1.5 C4.2 -3.2, 11.2 0.5, 11.4 6.2 C13.6 10.6, 13 16.4, 10 19.6 C9.8 23, 7.6 25.8, 4.2 25.6 C0.8 25.5, -1 23.2, -0.4 20 C2.4 16.8, 2.8 12.2, 0.2 8.2 C-2.8 5.4, -4 1.4, -2.5 -1.5 Z" fill="none" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+              <path d="M2.2 7.4 Q6.4 8.2 9.6 6 M3.4 13.2 Q6.4 14.5 8.8 13.4 M1.6 20.4 Q3.8 19.6 5 21.8 M4.8 22.8 L6.8 22.8" fill="none" stroke="#A44816" strokeWidth="1.15" strokeLinecap="round" />
+            </g>
+
+            {/* Tapered V-shape muscular torso w/ sculpted pecs, cel-shading & soft non-boxy abs */}
+            <path d="M23.2 48.2 Q40 45 56.8 48.2 C58 54.8, 53.6 62.2, 51.2 67.6 C51.6 70.6, 51.8 72.8, 51 74.6 L29 74.6 C28.2 72.8, 28.4 70.6, 28.8 67.6 C26.4 62.2, 22 54.8, 23.2 48.2 Z" fill="#F59342" />
+            <g clipPath={`url(#${torsoClipId})`}>
+              <path d="M27.5 49.4 Q40 47.4 52.5 49.4 C53.4 54.8, 50.2 57.6, 46.8 58.6 C47.2 64, 46.2 69.2, 45 73.6 L35 73.6 C33.8 69.2, 32.8 64, 33.2 58.6 C29.8 57.6, 26.6 54.8, 27.5 49.4 Z" fill="#FFD4A3" />
+              <ellipse cx="33.5" cy="53" rx="4.6" ry="2.3" transform="rotate(-6 33.5 53)" fill="#FFE6C7" />
+              <ellipse cx="46.5" cy="53" rx="4.6" ry="2.3" transform="rotate(6 46.5 53)" fill="#FFE6C7" />
+              <ellipse cx="37" cy="60.8" rx="2.4" ry="1.4" fill="#FFE6C7" />
+              <ellipse cx="43" cy="60.8" rx="2.4" ry="1.4" fill="#FFE6C7" />
+              <ellipse cx="37" cy="65" rx="2.3" ry="1.4" fill="#FFE6C7" />
+              <ellipse cx="43" cy="65" rx="2.3" ry="1.4" fill="#FFE6C7" />
+              <ellipse cx="37" cy="69.2" rx="2" ry="1.3" fill="#FFE6C7" />
+              <ellipse cx="43" cy="69.2" rx="2" ry="1.3" fill="#FFE6C7" />
+              {/* Burnt-orange cel-shadows under pecs & along tapered lats */}
+              <path d="M26.5 55.6 Q33.5 59.5 40 56.6 Q46.5 59.5 53.5 55.6 Q46.5 60.8 40 58 Q33.5 60.8 26.5 55.6 Z" fill="#C96320" />
+              <path d="M22 56 C26.2 60.5, 29.8 66.5, 31.6 74.8 L26 74.8 Z" fill="#C96320" />
+              <path d="M58 56 C53.8 60.5, 50.2 66.5, 48.4 74.8 L54 74.8 Z" fill="#C96320" />
+            </g>
+            <path d="M23.2 48.2 Q40 45 56.8 48.2 C58 54.8, 53.6 62.2, 51.2 67.6 C51.6 70.6, 51.8 72.8, 51 74.6 L29 74.6 C28.2 72.8, 28.4 70.6, 28.8 67.6 C26.4 62.2, 22 54.8, 23.2 48.2 Z" fill="none" stroke="#3B2010" strokeWidth="2.2" strokeLinejoin="round" />
+            <path
+              d="M27.6 55.2 Q33.8 59 39.6 56.4 M52.4 55.2 Q46.2 59 40.4 56.4 M40 51.2 L40 70.4 M35.2 62.1 Q37.8 63.3 39.2 62.4 M44.8 62.1 Q42.2 63.3 40.8 62.4 M35.5 66.3 Q38 67.5 39.2 66.6 M44.5 66.3 Q42 67.5 40.8 66.6 M36.2 70.3 Q38.3 71.5 39.2 70.6 M43.8 70.3 Q41.7 71.5 40.8 70.6 M33.8 59.6 Q33 64.5 34.4 69.8 M46.2 59.6 Q47 64.5 45.6 69.8"
+              fill="none"
+              stroke="#A44816"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+            />
+
+            {/* Soft curved fuller cat ears w/ layered pink inner ears */}
+            <path d="M20.6 19.2 Q20.2 7 22.2 0.4 Q23 -1.2 24 0.6 Q30.4 4.8 33.4 12.2 Z" fill="#F59342" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+            <path d="M22.8 16.8 Q22.8 8.8 24 3.4 Q28.2 6.8 30.8 11.8 Z" fill="#F6A6AC" />
+            <path d="M23.8 16 Q26.8 6.8 29.6 12" fill="none" stroke="#E2838B" strokeWidth="1" strokeLinecap="round" />
+            <path d="M59.4 19.2 Q59.8 7 57.8 0.4 Q57 -1.2 56 0.6 Q49.6 4.8 46.6 12.2 Z" fill="#F59342" stroke="#3B2010" strokeWidth="2.15" strokeLinejoin="round" />
+            <path d="M57.2 16.8 Q57.2 8.8 56 3.4 Q51.8 6.8 49.2 11.8 Z" fill="#F6A6AC" />
+            <path d="M56.2 16 Q53.2 6.8 50.4 12" fill="none" stroke="#E2838B" strokeWidth="1" strokeLinecap="round" />
+
+            {/* Sculpted Gigachad orange tabby head w/ layered cel-shading & prominent cleft chin */}
+            <path d="M20.4 28.4 C19 15.6, 27.6 8.2, 40 8.2 C52.4 8.2, 61 15.6, 59.6 28.4 C60.2 33.5, 58.8 38.6, 55.6 42 C53.4 45.4, 49.4 47.6, 45.2 48.4 Q42.2 49.4 40 48.6 Q37.8 49.4 34.8 48.4 C30.6 47.6, 26.6 45.4, 24.4 42 C21.2 38.6, 19.8 33.5, 20.4 28.4 Z" fill="#F59342" />
+            <g clipPath={`url(#${headClipId})`}>
+              <ellipse cx="40" cy="26.2" rx="5.2" ry="6.2" fill="#FFD4A3" />
+              <path d="M19 35 C24 41.2, 29 45.2, 34.8 46.8 Q40 48.4 45.2 46.8 C51 45.2, 56 41.2, 61 35 L61 50.5 L19 50.5 Z" fill="#C96320" />
+              <ellipse cx="34.6" cy="35.4" rx="6.8" ry="4.6" transform="rotate(-3.5 34.6 35.4)" fill="#FFE6C7" />
+              <ellipse cx="45.4" cy="35.4" rx="6.8" ry="4.6" transform="rotate(3.5 45.4 35.4)" fill="#FFE6C7" />
+              <ellipse cx="40" cy="43.2" rx="7.8" ry="4.4" fill="#FFD4A3" />
+              <ellipse cx="40" cy="42.4" rx="5.2" ry="2.7" fill="#FFE6C7" />
+              {/* Tapered organic tabby fur markings */}
+              <path d="M31.4 8.8 Q31.4 14.5 31.6 19.6 Q33.8 14.5 35.4 8.8 Z M37.7 8.2 Q38.8 15.2 40 21.8 Q41.2 15.2 42.3 8.2 Z M44.6 8.8 Q46.2 14.5 48.4 19.6 Q48.6 14.5 48.6 8.8 Z M20 22.1 Q23.8 23.6 27.6 24 Q23.8 25.2 20 25.1 Z M20 27 Q23.8 28.2 27.4 28.8 Q23.8 29.8 20 29.8 Z M60 22.1 Q56.2 23.6 52.4 24 Q56.2 25.2 60 25.1 Z M60 27 Q56.2 28.2 52.6 28.8 Q56.2 29.8 60 29.8 Z" fill="#C25918" />
+            </g>
+            <path d="M20.4 28.4 C19 15.6, 27.6 8.2, 40 8.2 C52.4 8.2, 61 15.6, 59.6 28.4 C60.2 33.5, 58.8 38.6, 55.6 42 C53.4 45.4, 49.4 47.6, 45.2 48.4 Q42.2 49.4 40 48.6 Q37.8 49.4 34.8 48.4 C30.6 47.6, 26.6 45.4, 24.4 42 C21.2 38.6, 19.8 33.5, 20.4 28.4 Z" fill="none" stroke="#3B2010" strokeWidth="2.25" strokeLinejoin="round" />
+
+            {/* Confident narrowed SMUG green cat eyes (sweeping subtly upward to outer corner — NOT droopy!) */}
+            <path d="M35.4 26.2 Q30.2 25 25.2 24.8 Q26.6 29 30.2 29.2 Q34.4 29.2 35.4 26.2 Z" fill="#97C94C" stroke="#3B2010" strokeWidth="1.4" strokeLinejoin="round" />
+            <ellipse cx="30.2" cy="27.9" rx="2.8" ry="0.9" fill="#C4E878" />
+            <ellipse cx="30.6" cy="27" rx="1.15" ry="2" fill="#1D1510" />
+            <circle cx="31.3" cy="26.1" r="0.72" fill="#FFFFFF" />
+            <path d="M36 25.8 Q30.2 24.4 24.4 24.3" fill="none" stroke="#3B2010" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M34.2 30.2 Q30.2 30.8 26.6 29.8" fill="none" stroke="#A44816" strokeWidth="0.95" strokeLinecap="round" />
+
+            <path d="M44.6 26.2 Q49.8 25 54.8 24.8 Q53.4 29 49.8 29.2 Q45.6 29.2 44.6 26.2 Z" fill="#97C94C" stroke="#3B2010" strokeWidth="1.4" strokeLinejoin="round" />
+            <ellipse cx="49.8" cy="27.9" rx="2.8" ry="0.9" fill="#C4E878" />
+            <ellipse cx="49.4" cy="27" rx="1.15" ry="2" fill="#1D1510" />
+            <circle cx="48.7" cy="26.1" r="0.72" fill="#FFFFFF" />
+            <path d="M44 25.8 Q49.8 24.4 55.6 24.3" fill="none" stroke="#3B2010" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M45.8 30.2 Q49.8 30.8 53.4 29.8" fill="none" stroke="#A44816" strokeWidth="0.95" strokeLinecap="round" />
+
+            {/* Soft pink nose, stoic confident smirk, sculpted jaw & cleft chin, delicately curved whiskers */}
+            <path d="M37.5 31.2 Q40 30.6 42.5 31.2 L40 34.2 Z" fill="#EB878D" stroke="#3B2010" strokeWidth="1.05" strokeLinejoin="round" />
+            <path d="M40 34.2 L40 36.4 M33.4 37.2 Q36.8 38.6 40 36.4 Q43.2 38.6 46.6 37.2" fill="none" stroke="#3B2010" strokeWidth="1.65" strokeLinecap="round" />
+            <path d="M25.2 39.2 Q28.8 43.2 33.2 44.6 M54.8 39.2 Q51.2 43.2 46.8 44.6 M37.2 45.6 Q40 44.4 42.8 45.6 M40 46.8 L40 48.2" fill="none" stroke="#A44816" strokeWidth="1.2" strokeLinecap="round" />
+            <path
+              d="M29.2 33 Q21.5 31.6 13.6 31.4 M28.8 35 Q21.2 35 13.4 36 M29.6 36.8 Q22.5 38.2 15.6 40.2 M50.8 33 Q58.5 31.6 66.4 31.4 M51.2 35 Q58.8 35 66.6 36 M50.4 36.8 Q57.5 38.2 64.4 40.2"
+              fill="none"
+              stroke="#4E2B18"
+              strokeWidth="0.85"
+              strokeLinecap="round"
+            />
+          </g>
+        </g>
+      </svg>
+    );
+  }
 
   return (
     <svg
@@ -255,6 +477,82 @@ export const RonniePortrait = memo(function RonniePortrait({
 }) {
   const isMangKanor = skinId === 'ronnie-mang-kanor';
   const isWhiteJacket = skinId === 'ronnie-can-i-have-a-hug';
+  const isHttps = skinId === 'ronnie-https';
+  const uid = useId().replace(/:/g, '');
+
+  if (isHttps) {
+    const pHeadClipId = `https-p-head-${uid}`;
+    const pBgGradId = `https-p-bg-${uid}`;
+
+    return (
+      <svg viewBox={frameless ? '5 3 54 48' : '0 0 64 64'} className={className} aria-hidden="true">
+        <defs>
+          <radialGradient id={pBgGradId} cx="50%" cy="46%" r="54%">
+            <stop offset="0%" stopColor="#FFFBEB" />
+            <stop offset="68%" stopColor="#FEF3C7" />
+            <stop offset="100%" stopColor="#FDE68A" />
+          </radialGradient>
+          <clipPath id={pHeadClipId}>
+            <path d="M15.8 29 C14.6 17.5, 22 11.2, 32 11.2 C42 11.2, 49.4 17.5, 48.2 29 C48.7 33.4, 47.4 37.6, 44.8 40.5 C43 43.4, 39.6 45.2, 36.2 45.9 Q33.8 46.7 32 46 Q30.2 46.7 27.8 45.9 C24.4 45.2, 21 43.4, 19.2 40.5 C16.6 37.6, 15.3 33.4, 15.8 29 Z" />
+          </clipPath>
+        </defs>
+
+        {!frameless && <circle cx="32" cy="32" r="30" fill={`url(#${pBgGradId})`} />}
+        {!frameless && (
+          <>
+            {/* Sculpted buff shoulders & upper pecs */}
+            <path d="M11.5 58 C13.2 47.2, 20.5 45.4, 32 45.4 C43.5 45.4, 50.8 47.2, 52.5 58 Z" fill="#F59342" stroke="#3B2010" strokeWidth="2.1" />
+            <path d="M19.8 48.6 Q32 46.8 44.2 48.6 L42.2 58 L21.8 58 Z" fill="#FFD4A3" />
+            <ellipse cx="26.5" cy="52" rx="3.8" ry="1.8" fill="#FFE6C7" />
+            <ellipse cx="37.5" cy="52" rx="3.8" ry="1.8" fill="#FFE6C7" />
+            <path d="M19.8 54.4 Q26 57.6 31.6 55.2 M44.2 54.4 Q38 57.6 32.4 55.2 M32 50 L32 58" fill="none" stroke="#A44816" strokeWidth="1.15" strokeLinecap="round" />
+          </>
+        )}
+
+        {/* Soft curved cat ears w/ layered pink inner ears */}
+        <path d="M15.8 20 Q15.4 10.2 17.2 5 Q18 3.6 18.8 5.2 Q24 8.6 26.5 14.5 Z" fill="#F59342" stroke="#3B2010" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M17.8 18 Q17.8 11.4 18.8 7.6 Q22.2 10.2 24.4 14.2 Z" fill="#F6A6AC" />
+        <path d="M48.2 20 Q48.6 10.2 46.8 5 Q46 3.6 45.2 5.2 Q40 8.6 37.5 14.5 Z" fill="#F59342" stroke="#3B2010" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M46.2 18 Q46.2 11.4 45.2 7.6 Q41.8 10.2 39.6 14.2 Z" fill="#F6A6AC" />
+
+        {/* Gigachad sculpted orange tabby head w/ 2-tone cel-shading */}
+        <path d="M15.8 29 C14.6 17.5, 22 11.2, 32 11.2 C42 11.2, 49.4 17.5, 48.2 29 C48.7 33.4, 47.4 37.6, 44.8 40.5 C43 43.4, 39.6 45.2, 36.2 45.9 Q33.8 46.7 32 46 Q30.2 46.7 27.8 45.9 C24.4 45.2, 21 43.4, 19.2 40.5 C16.6 37.6, 15.3 33.4, 15.8 29 Z" fill="#F59342" />
+        <g clipPath={`url(#${pHeadClipId})`}>
+          <ellipse cx="32" cy="26.5" rx="4.2" ry="5" fill="#FFD4A3" />
+          <path d="M14.5 34.8 C18.8 39.8, 23 43.2, 27.8 44.5 Q32 45.8 36.2 44.5 C41 43.2, 45.2 39.8, 49.5 34.8 L49.5 47.5 L14.5 47.5 Z" fill="#C96320" />
+          <ellipse cx="27.5" cy="34.8" rx="5.6" ry="3.8" fill="#FFE6C7" />
+          <ellipse cx="36.5" cy="34.8" rx="5.6" ry="3.8" fill="#FFE6C7" />
+          <ellipse cx="32" cy="41.4" rx="6.5" ry="3.6" fill="#FFD4A3" />
+          <ellipse cx="32" cy="40.8" rx="4.2" ry="2.2" fill="#FFE6C7" />
+          {/* Tapered organic tabby stripes */}
+          <path d="M24.8 11.8 Q24.8 16.5 25 20.6 Q26.8 16.5 28.2 11.8 Z M30.1 11.2 Q31 17 32 22.4 Q33 17 33.9 11.2 Z M35.8 11.8 Q37.2 16.5 39 20.6 Q39.2 16.5 39.2 11.8 Z M15.4 24.4 Q18.6 25.4 21.8 25.7 Q18.6 26.8 15.4 26.8 Z M15.4 28.6 Q18.6 29.4 21.6 29.8 Q18.6 30.8 15.4 30.8 Z M48.6 24.4 Q45.4 25.4 42.2 25.7 Q45.4 26.8 48.6 26.8 Z M48.6 28.6 Q45.4 29.4 42.4 29.8 Q45.4 30.8 48.6 30.8 Z" fill="#C25918" />
+        </g>
+        <path d="M15.8 29 C14.6 17.5, 22 11.2, 32 11.2 C42 11.2, 49.4 17.5, 48.2 29 C48.7 33.4, 47.4 37.6, 44.8 40.5 C43 43.4, 39.6 45.2, 36.2 45.9 Q33.8 46.7 32 46 Q30.2 46.7 27.8 45.9 C24.4 45.2, 21 43.4, 19.2 40.5 C16.6 37.6, 15.3 33.4, 15.8 29 Z" fill="none" stroke="#3B2010" strokeWidth="2.1" strokeLinejoin="round" />
+
+        {/* Confident narrowed SMUG green cat eyes (outer corner slightly lifted — NOT droopy!) */}
+        <path d="M28.2 26.8 Q23.8 25.7 19.6 25.5 Q20.8 29.1 23.8 29.2 Q27.4 29.2 28.2 26.8 Z" fill="#97C94C" stroke="#3B2010" strokeWidth="1.25" strokeLinejoin="round" />
+        <ellipse cx="23.8" cy="28.1" rx="2.2" ry="0.75" fill="#C4E878" />
+        <ellipse cx="24.2" cy="27.4" rx="1" ry="1.7" fill="#1D1510" />
+        <circle cx="24.8" cy="26.7" r="0.6" fill="#FFFFFF" />
+        <path d="M28.8 26.4 Q23.8 25.2 19 25.1" fill="none" stroke="#3B2010" strokeWidth="2" strokeLinecap="round" />
+
+        <path d="M35.8 26.8 Q40.2 25.7 44.4 25.5 Q43.2 29.1 40.2 29.2 Q36.6 29.2 35.8 26.8 Z" fill="#97C94C" stroke="#3B2010" strokeWidth="1.25" strokeLinejoin="round" />
+        <ellipse cx="40.2" cy="28.1" rx="2.2" ry="0.75" fill="#C4E878" />
+        <ellipse cx="39.8" cy="27.4" rx="1" ry="1.7" fill="#1D1510" />
+        <circle cx="39.2" cy="26.7" r="0.6" fill="#FFFFFF" />
+        <path d="M35.2 26.4 Q40.2 25.2 45 25.1" fill="none" stroke="#3B2010" strokeWidth="2" strokeLinecap="round" />
+
+        {/* Soft pink nose, stoic smirk, jaw contours, chin cleft & delicately curved whiskers */}
+        <path d="M29.9 31.2 Q32 30.7 34.1 31.2 L32 33.8 Z" fill="#EB878D" stroke="#3B2010" strokeWidth="0.95" strokeLinejoin="round" />
+        <path d="M32 33.8 L32 35.6 M26.6 36.4 Q29.4 37.6 32 35.6 Q34.6 37.6 37.4 36.4" fill="none" stroke="#3B2010" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M19.8 38.2 Q22.8 41.4 26.4 42.6 M44.2 38.2 Q41.2 41.4 37.6 42.6 M29.8 43.4 Q32 42.4 34.2 43.4 M32 44.4 L32 45.6" fill="none" stroke="#A44816" strokeWidth="1.05" strokeLinecap="round" />
+        <path d="M23 32.8 Q16.5 31.6 10.2 31.5 M22.8 34.6 Q16.2 34.6 10 35.4 M41 32.8 Q47.5 31.6 53.8 31.5 M41.2 34.6 Q47.8 34.6 54 35.4" fill="none" stroke="#4E2B18" strokeWidth="0.8" strokeLinecap="round" />
+
+        {!frameless && <circle cx="32" cy="32" r="30" fill="none" stroke="#F59E0B" strokeWidth="3.2" />}
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox={frameless ? '6 4 52 46' : '0 0 64 64'} className={className} aria-hidden="true">
       {!frameless && <circle cx="32" cy="32" r="30" fill="#DBEAFE" />}
@@ -446,6 +744,93 @@ export const HousematePortrait = memo(
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
+      )}
+      {profile.hairStyle === 'mikee-lira-hair' && (
+        <g>
+          {/* Soft bridal fairytale low bun wave puffs peeking behind ears */}
+          <path d="M18 31 C11 31.2, 9.6 37.8, 12.6 41.0 C14.2 43.2, 18.2 42.4, 19 39 Z" fill="#4A3327" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M46 31 C53 31.2, 54.4 37.8, 51.4 41.0 C49.8 43.2, 45.8 42.4, 45 39 Z" fill="#4A3327" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M13 38.2 A2.6 2.6 0 0 1 13.8 34.2" fill="none" stroke="#7A5946" strokeWidth="1.1" strokeLinecap="round" />
+          <path d="M51 38.2 A2.6 2.6 0 0 0 50.2 34.2" fill="none" stroke="#7A5946" strokeWidth="1.1" strokeLinecap="round" />
+        </g>
+      )}
+      {profile.hairStyle === 'lans-divine-savior-hair' && (
+        <g>
+          {/* Soft celestial golden-cyan glow behind bust */}
+          <circle cx="32" cy="34" r="24" fill="#FDE68A" opacity="0.22" />
+          {/* Layered gold & white angel wing tips peeking behind shoulders */}
+          <path d="M19 42 Q8 34 3 22 Q9 28 13 31 Q6 29 4 36 Q10 38 15 41 Z" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M45 42 Q56 34 61 22 Q55 28 51 31 Q58 29 60 36 Q54 38 49 41 Z" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M19 44 Q11 37 7 29 Q13 34 19 39 Z" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.35" strokeLinejoin="round" />
+          <path d="M45 44 Q53 37 57 29 Q51 34 45 39 Z" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.35" strokeLinejoin="round" />
+          {/* Wavy honey-blonde back hair */}
+          <path d="M15 24 C10 34, 13 42, 11 52 Q15 56 20 55 L44 55 Q49 56 53 52 C51 42, 54 34, 49 24 Z" fill="#E6B86A" stroke="#2B1B12" strokeWidth="2.0" strokeLinejoin="round" />
+        </g>
+      )}
+      {profile.hairStyle === 'shea-ako-ang-bagyo-halo' && (
+        <g>
+          {/* Ambient pulsing storm-cyan aura */}
+          <circle cx="32" cy="33" r="24" fill="#38BDF8" opacity="0.16">
+            <animate attributeName="opacity" values="0.11;0.24;0.11" dur="2.4s" repeatCount="indefinite" />
+          </circle>
+          {/* Wind-blown dark wavy back hair billowing outward */}
+          <path
+            d="M13 24 C9 31, 9 39, 5.5 45.5 Q10 49 14.5 47 Q13 52 19 52.5 L45 52.5 Q51 52 49.5 47 Q54 49 58.5 45.5 C55 39, 55 31, 51 24 Z"
+            fill="#3A2A22"
+            stroke="#2B1B12"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          >
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              values="-1.6 32 24;1.6 32 24;-1.6 32 24"
+              dur="2.2s"
+              repeatCount="indefinite"
+            />
+          </path>
+          {/* Side flashing lightning bolts */}
+          <polyline
+            points="6.5,19 10,24 7.5,25.5 10.8,31"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <animate attributeName="opacity" values="0.25;0.95;0.3;0.25" dur="1.7s" repeatCount="indefinite" />
+          </polyline>
+          <polyline
+            points="6.5,19 10,24 7.5,25.5 10.8,31"
+            fill="none"
+            stroke="#F0F9FF"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <animate attributeName="opacity" values="0.35;1;0.4;0.35" dur="1.7s" repeatCount="indefinite" />
+          </polyline>
+          <polyline
+            points="57.5,20 54,25 56.5,26.5 53.2,32"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <animate attributeName="opacity" values="0.3;0.25;0.95;0.3" dur="1.9s" repeatCount="indefinite" />
+          </polyline>
+          <polyline
+            points="57.5,20 54,25 56.5,26.5 53.2,32"
+            fill="none"
+            stroke="#F0F9FF"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <animate attributeName="opacity" values="0.4;0.35;1;0.4" dur="1.9s" repeatCount="indefinite" />
+          </polyline>
+        </g>
       )}
       {profile.hairStyle === 'lans-uchiha-hyuga-hair' && (
         <g>
@@ -748,6 +1133,24 @@ export const HousematePortrait = memo(
           </g>
         </>
       )}
+      {profile.outfitStyle === 'raheel-hee-heel' && (
+        <g>
+          {/* Open sparkling black sequin jacket over crisp white V-neck */}
+          <path d="M18 58 C20 47.5, 44 47.5, 46 58 Z" fill="#26272B" stroke="#2B1B12" strokeWidth="2" />
+          <polygon points="27,48.2 37,48.2 35.5,58 28.5,58" fill="#F8FAFC" stroke="#2B1B12" strokeWidth="1.35" />
+          <polygon points="29.5,48.2 32,52.2 34.5,48.2" fill={profile.skin} stroke="#2B1B12" strokeWidth="1.2" />
+          {/* Silver armband hint on right shoulder + twinkling sequin dots */}
+          <rect x="18.8" y="53.5" width="4.4" height="2.2" rx="0.6" fill="#E5E7EB" stroke="#2B1B12" strokeWidth="0.9" />
+          <circle cx="23.5" cy="51.2" r="0.85" fill="#F8FAFC">
+            <animate attributeName="opacity" values="0.3;1;0.3" dur="1.4s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="40.5" cy="52" r="0.85" fill="#F8FAFC">
+            <animate attributeName="opacity" values="1;0.3;1" dur="1.6s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="38.2" cy="55.5" r="0.75" fill="#E2E8F0" />
+          <circle cx="25.8" cy="55.5" r="0.75" fill="#E2E8F0" />
+        </g>
+      )}
       {profile.outfitStyle === 'cianne-red-ruffle' && (
         <>
           <path d="M19 58 C21 48, 43 48, 45 58 Z" fill={profile.skin} stroke="#2B1B12" strokeWidth="2" />
@@ -763,6 +1166,59 @@ export const HousematePortrait = memo(
           <circle cx="32" cy="55" r="1.2" fill="#FFFFFF" />
           <circle cx="39" cy="54" r="1.2" fill="#FFFFFF" />
         </>
+      )}
+      {profile.outfitStyle === 'mikee-mermaid' && (
+        <g>
+          {/* Pearl necklace & iridescent lavender-to-mint seashell bra shoulders */}
+          <path d="M18.5 58 C19.5 47.5, 44.5 47.5, 45.5 58 Z" fill={profile.skin || '#F9CFAF'} stroke="#2B1B12" strokeWidth="1.9" />
+          <ellipse cx="26.5" cy="54.2" rx="5.6" ry="4.1" fill="#C4B5FD" stroke="#2B1B12" strokeWidth="1.6" />
+          <ellipse cx="37.5" cy="54.2" rx="5.6" ry="4.1" fill="#99F6E4" stroke="#2B1B12" strokeWidth="1.6" />
+          <circle cx="24.5" cy="48.6" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+          <circle cx="28.2" cy="49.6" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+          <circle cx="32.0" cy="50.0" r="1.45" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+          <circle cx="35.8" cy="49.6" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+          <circle cx="39.5" cy="48.6" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+        </g>
+      )}
+      {profile.outfitStyle === 'mikee-lira' && (
+        <g>
+          {/* Sheer royal-blue cape shoulders + criss-cross bodice */}
+          <path d="M15.5 58 C17.5 47.5, 46.5 47.5, 48.5 58 Z" fill="#3B62C4" stroke="#1E3A8A" strokeWidth="1.9" />
+          <path d="M21 58 C22.5 48.2, 41.5 48.2, 43 58 Z" fill="#2D51A2" stroke="#2B1B12" strokeWidth="1.8" />
+          <path d="M25.5 48.8 L32 54.5 L38.5 48.8" fill="none" stroke="#E2EAF4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {profile.outfitStyle === 'lans-divine-savior' && (
+        <g>
+          {/* Ivory goddess dress shoulders, gold collar straps & glowing sky-blue chest crystal brooch */}
+          <path d="M18.5 58 C20.5 47.8, 43.5 47.8, 45.5 58 Z" fill="#FFFDF8" stroke="#2B1B12" strokeWidth="1.95" />
+          <path d="M22.5 55.2 Q32 56.5 41.5 55.2 L42.5 58 L21.5 58 Z" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.2" />
+          <path d="M24.2 48.4 Q28.2 52.4 32 52.6 Q35.8 52.4 39.8 48.4" fill="none" stroke="#F2BC45" strokeWidth="1.9" strokeLinecap="round" />
+          <ellipse cx="32" cy="52.4" rx="2.7" ry="3.1" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.0" />
+          <polygon points="32,49.8 33.8,52.4 32,55.0 30.2,52.4" fill="#56C8FA" />
+          <circle cx="31.4" cy="51.4" r="0.65" fill="#FFFFFF" />
+        </g>
+      )}
+      {profile.outfitStyle === 'shea-ako-ang-bagyo' && (
+        <g>
+          {/* Storm-blue typhoon dress shoulders & cloud collar */}
+          <path d="M17.5 58 C19.5 47.5, 44.5 47.5, 46.5 58 Z" fill="#527FA8" stroke="#2B1B12" strokeWidth="2" />
+          <path d="M25.5 48.5 Q32 52 38.5 48.5" fill="none" stroke="#EAF4FD" strokeWidth="1.9" strokeLinecap="round" />
+          {/* Glowing electric lightning emblem on chest */}
+          <ellipse cx="32" cy="54.2" rx="4.4" ry="3.4" fill="#38BDF8" opacity="0.45">
+            <animate attributeName="opacity" values="0.25;0.7;0.25" dur="1.5s" repeatCount="indefinite" />
+          </ellipse>
+          <polygon
+            points="33.2,49.5 29.8,54.1 32.1,54.1 30.8,58.5 34.4,53.6 32.1,53.6"
+            fill="#FFFFFF"
+            stroke="#38BDF8"
+            strokeWidth="0.7"
+          />
+          {/* Subtle animated wind wisp sweeping shoulders */}
+          <path d="M12 53.5 Q22 57.5 34 56.5 Q45 55.8 52 51.8" fill="none" stroke="#EAF4FD" strokeWidth="1.5" strokeLinecap="round" opacity="0.82">
+            <animateTransform attributeName="transform" type="translate" values="-1.2 0;1.2 0;-1.2 0" dur="2.1s" repeatCount="indefinite" />
+          </path>
+        </g>
       )}
       {profile.outfitStyle === 'ahtisa-muph-sash' && (
         <>
@@ -1137,6 +1593,103 @@ export const HousematePortrait = memo(
           <path d="M16 23 Q13.5 30 18.5 34.5" fill="none" stroke={profile.hair} strokeWidth="2.2" strokeLinecap="round" />
           <path d="M48 23 Q50.5 30 45.5 34.5" fill="none" stroke={profile.hair} strokeWidth="2.2" strokeLinecap="round" />
         </>
+      ) : profile.hairStyle === 'mikee-mermaid-hair' ? (
+        <g>
+          {/* Short cropped dark brown hair + peach starfish & pearl clip on viewer's right */}
+          <path
+            d="M14.2 31.2 C13.2 18.2, 20.8 11.4, 32 11.4 C43.2 11.4, 50.8 18.2, 49.8 31.2 Q45.2 22.8 38.2 20.4 Q34.2 24.4 29.8 23.6 Q24.8 22.0 14.2 31.2 Z"
+            fill="#4A3125"
+            stroke="#2B1B12"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="43.5,18.2 44.8,21.2 48.0,21.4 45.5,23.5 46.3,26.6 43.5,24.9 40.7,26.6 41.5,23.5 39.0,21.4 42.2,21.2"
+            fill="#FDA4AF"
+            stroke="#2B1B12"
+            strokeWidth="1.15"
+            strokeLinejoin="round"
+          />
+          <circle cx="48.2" cy="24.2" r="1.35" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+          <circle cx="50.4" cy="25.8" r="1.15" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.7" />
+        </g>
+      ) : profile.hairStyle === 'mikee-lira-hair' ? (
+        <g>
+          {/* Soft bridal/fairytale center-parted curtain crown + wispy tendrils + floral vine headband + blue teardrop earrings */}
+          <path
+            d="M14.0 32.2 C12.0 20.6, 18.8 11.4, 29.8 11.2 Q32 11.8 34.2 11.2 C45.2 11.4, 52.0 20.6, 50.0 32.2 Q46.4 25.0 41.6 21.6 Q36.4 19.6 32.0 20.8 Q27.6 19.6 22.4 21.6 Q17.6 25.0 14.0 32.2 Z"
+            fill="#4A3327"
+            stroke="#2B1B12"
+            strokeWidth="2.05"
+            strokeLinejoin="round"
+          />
+          <path d="M30.6 13.8 Q23.2 14.6 18.2 22.0 M33.4 13.8 Q40.8 14.6 45.8 22.0" fill="none" stroke="#7A5946" strokeWidth="1.25" strokeLinecap="round" />
+          <path d="M32.0 11.8 Q31.8 16.4 32.0 20.2" fill="none" stroke="#332118" strokeWidth="1.05" strokeLinecap="round" />
+          {/* Delicate wispy face-framing S-curve tendrils */}
+          <path d="M16.8 26.2 C14.0 30.8, 17.8 33.4, 16.0 37.6" fill="none" stroke="#2B1B12" strokeWidth="2.9" strokeLinecap="round" />
+          <path d="M16.8 26.2 C14.0 30.8, 17.8 33.4, 16.0 37.6" fill="none" stroke="#4A3327" strokeWidth="1.45" strokeLinecap="round" />
+          <path d="M47.2 26.2 C50.0 30.8, 46.2 33.4, 48.0 37.6" fill="none" stroke="#2B1B12" strokeWidth="2.9" strokeLinecap="round" />
+          <path d="M47.2 26.2 C50.0 30.8, 46.2 33.4, 48.0 37.6" fill="none" stroke="#4A3327" strokeWidth="1.45" strokeLinecap="round" />
+          {/* Golden floral vine headband + dainty leaves */}
+          <path d="M16.0 24.4 Q32 13.4 48.0 24.4" fill="none" stroke="#D97706" strokeWidth="1.3" />
+          <path d="M20.4 21.8 Q22.0 19.6 24.2 19.8 Q22.4 21.8 20.4 21.8 Z" fill="#F59E0B" stroke="#92400E" strokeWidth="0.55" />
+          <path d="M43.6 21.8 Q42.0 19.6 39.8 19.8 Q41.6 21.8 43.6 21.8 Z" fill="#F59E0B" stroke="#92400E" strokeWidth="0.55" />
+          {[[17.6, 23.2], [24.2, 18.6], [32, 16.4], [39.8, 18.6], [46.4, 23.2]].map(([bx, by], idx) => (
+            <g key={idx} transform={`translate(${bx}, ${by})`}>
+              <circle cx="0" cy="-1.6" r="1.3" fill="#FCD34D" stroke="#92400E" strokeWidth="0.4" />
+              <circle cx="1.5" cy="-0.4" r="1.3" fill="#FCD34D" stroke="#92400E" strokeWidth="0.4" />
+              <circle cx="0.9" cy="1.3" r="1.3" fill="#FCD34D" stroke="#92400E" strokeWidth="0.4" />
+              <circle cx="-0.9" cy="1.3" r="1.3" fill="#FCD34D" stroke="#92400E" strokeWidth="0.4" />
+              <circle cx="-1.5" cy="-0.4" r="1.3" fill="#FCD34D" stroke="#92400E" strokeWidth="0.4" />
+              <circle cx="0" cy="0" r="0.95" fill="#FEF9C3" />
+            </g>
+          ))}
+          <ellipse cx="14.0" cy="38.2" rx="1.5" ry="2.4" fill="#3B82F6" stroke="#1E293B" strokeWidth="0.9" />
+          <ellipse cx="50.0" cy="38.2" rx="1.5" ry="2.4" fill="#3B82F6" stroke="#1E293B" strokeWidth="0.9" />
+        </g>
+      ) : profile.hairStyle === 'lans-divine-savior-hair' ? (
+        <g>
+          {/* Flowing wavy honey-blonde crown + braided gold circlet & sky-blue brow gem */}
+          <path
+            d="M32 11.4 C20 11.4, 13.6 18.8, 14.8 30.4 C15.2 36.8, 13.4 42.2, 16 48.2 Q19 46.2 19.4 41.5 C17.4 35.8, 17.6 27.6, 21.4 23.0 Q26.8 18.8 32 20.4 Q37.2 18.8 42.6 23.0 C46.4 27.6, 46.6 35.8, 44.6 41.5 Q45 46.2 48 48.2 C50.6 42.2, 48.8 36.8, 49.2 30.4 C50.4 18.8, 44 11.4, 32 11.4 Z"
+            fill="#E6B86A"
+            stroke="#2B1B12"
+            strokeWidth="2.0"
+            strokeLinejoin="round"
+          />
+          <path d="M30 14.2 Q22.5 15.2 18.4 22.8 M34 14.2 Q41.5 15.2 45.6 22.8" fill="none" stroke="#F5D89A" strokeWidth="1.4" strokeLinecap="round" />
+          {/* Braided golden circlet */}
+          <path d="M16.5 23.2 Q24 19.6 32 20.4 Q40 19.6 47.5 23.2" fill="none" stroke="#2B1B12" strokeWidth="4.2" strokeLinecap="round" />
+          <path d="M16.5 23.2 Q24 19.6 32 20.4 Q40 19.6 47.5 23.2" fill="none" stroke="#F2BC45" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M19 22.2 L21 21.2 M23.5 20.8 L25.5 20.2 M28 20.2 L30 20.2 M34 20.2 L36 20.2 M38.5 20.2 L40.5 20.8 M43 21.2 L45 22.2" stroke="#FEF08A" strokeWidth="1.0" strokeLinecap="round" />
+          <polygon points="28.6,19.2 32,22.8 35.4,19.2 32,18.0" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.0" />
+          <circle cx="32" cy="20.2" r="1.25" fill="#56C8FA" />
+        </g>
+      ) : profile.hairStyle === 'shea-ako-ang-bagyo-halo' ? (
+        <g>
+          {/* Swept wind-blown dark storm bangs */}
+          <path
+            d="M14 30.5 C12.5 17.5, 20.5 11.5, 32 11.5 C43.5 11.5, 51.5 17.5, 50 30.5 Q45 22 37.5 19 Q35.5 24.5 29.5 26 Q31.5 21.8 30.5 19.2 Q23 22 14 30.5 Z"
+            fill="#3A2A22"
+            stroke="#2B1B12"
+            strokeWidth="2.15"
+            strokeLinejoin="round"
+          />
+          <path d="M23 16.5 Q32 13.5 41 16.5" fill="none" stroke="#553E33" strokeWidth="1.4" strokeLinecap="round" />
+          {/* Crackling animated lightning bolts across hair crown */}
+          <polyline points="22.5,14.5 19.5,19 22,20.2 19,24.8" fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <animate attributeName="opacity" values="0.3;1;0.35;0.3" dur="1.6s" repeatCount="indefinite" />
+          </polyline>
+          <polyline points="22.5,14.5 19.5,19 22,20.2 19,24.8" fill="none" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+            <animate attributeName="opacity" values="0.45;1;0.45" dur="1.6s" repeatCount="indefinite" />
+          </polyline>
+          <polyline points="41.5,14.5 44.5,19 42,20.2 45,24.8" fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <animate attributeName="opacity" values="0.35;0.3;1;0.35" dur="1.8s" repeatCount="indefinite" />
+          </polyline>
+          <polyline points="41.5,14.5 44.5,19 42,20.2 45,24.8" fill="none" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+            <animate attributeName="opacity" values="0.45;0.45;1;0.45" dur="1.8s" repeatCount="indefinite" />
+          </polyline>
+        </g>
       ) : profile.hairStyle === 'parted-wavy-long' ||
         profile.hairStyle === 'lorelaine-sleepy' ||
         profile.hairStyle === 'gehlee-kpop-buns' ||
@@ -1201,6 +1754,25 @@ export const HousematePortrait = memo(
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
+      ) : profile.hairStyle === 'raheel-hee-heel-hair' ? (
+        <g>
+          {/* Voluminous pop-star curly dark hair crown (no hat) + iconic loose forehead curls */}
+          <path
+            d="M12.5 31 C9.5 24, 10.8 15.5, 16.8 12.2 C20.2 7.5, 27.5 6.8, 32 8.5 C36.5 6.8, 43.8 7.5, 47.2 12.2 C53.2 15.5, 54.5 24, 51.5 31 Q47.8 25 43.2 21.5 Q38 18.5 32 18.8 Q26 18.5 20.8 21.5 Q16.2 25 12.5 31 Z"
+            fill="#282527"
+            stroke="#2B1B12"
+            strokeWidth="2.15"
+            strokeLinejoin="round"
+          />
+          <path d="M18.5 15 Q23 11.8 28 14.5 M36 14.5 Q41 11.8 45.5 15" fill="none" stroke="#4A464B" strokeWidth="1.45" strokeLinecap="round" />
+          {/* Iconic loose curly forehead tendrils */}
+          <path d="M28.2 17.8 C25.2 21.2, 29.8 23.6, 26.8 26.8" fill="none" stroke="#2B1B12" strokeWidth="2.9" strokeLinecap="round" />
+          <path d="M28.2 17.8 C25.2 21.2, 29.8 23.6, 26.8 26.8" fill="none" stroke="#282527" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M35.2 17.5 C38 21.2, 33.2 23.8, 36 27.2" fill="none" stroke="#2B1B12" strokeWidth="2.9" strokeLinecap="round" />
+          <path d="M35.2 17.5 C38 21.2, 33.2 23.8, 36 27.2" fill="none" stroke="#282527" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M20.2 20.2 C18.2 23.5, 21 25.8, 19.2 28" fill="none" stroke="#2B1B12" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M20.2 20.2 C18.2 23.5, 21 25.8, 19.2 28" fill="none" stroke="#282527" strokeWidth="1.15" strokeLinecap="round" />
+        </g>
       ) : profile.hairStyle === 'gehlee-ball-night' ? (
         <>
           <path
@@ -1344,13 +1916,13 @@ export const HousematePortrait = memo(
           <path d="M46.8 21 Q39.8 18.2 34.2 24 Q39.2 21.2 45.2 26 Z" fill={profile.hair} stroke="#2B1B12" strokeWidth="1.25" strokeLinejoin="round" />
           <path d="M15.4 27 Q14.2 33.5 15.8 39.5 M48.6 27 Q49.8 33.5 48.2 39.5" fill="none" stroke="#755440" strokeWidth="1" strokeLinecap="round" />
         </>
-      ) : profile.hairStyle === 'eugene-dolphin-hood' ||
-        profile.hairStyle === 'eugene-salmon-hood' ? (
+      ) : profile.hairStyle === 'eugene-salmon-hood' ? null : profile.hairStyle ===
+        'eugene-dolphin-hood' ? (
         <path
-          d="M16 24.5 L19.5 19 L24.2 23.5 L28.4 18.6 L32 23.8 L35.6 18.6 L39.8 23.5 L44.5 19 L48 24.5 L45 17 Q32 13.5 19 17 Z"
+          d="M19.5 27.5 C19.8 20.5, 25.2 18.8, 32 18.8 C38.8 18.8, 44.2 20.5, 44.5 27.5 L40.8 23.0 L37.2 25.4 L33.8 21.0 L30.6 25.0 L27.0 21.2 L23.0 25.2 Z"
           fill={profile.hair}
           stroke="#2B1B12"
-          strokeWidth="1.7"
+          strokeWidth="1.5"
           strokeLinejoin="round"
         />
       ) : profile.hairStyle === 'andrei-godzilla-hood' ? (
@@ -1524,6 +2096,32 @@ export const HousematePortrait = memo(
           ))}
         </g>
       )}
+      {profile.hairStyle === 'shea-ako-ang-bagyo-halo' && (
+        <g>
+          {/* Floating animated ring-shaped puffy storm-cloud halo above crown */}
+          <g transform="translate(32, 9.2)">
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values="32 9.2;32 7.2;32 9.2"
+              dur="2.2s"
+              repeatCount="indefinite"
+            />
+            <path
+              d="M-11.5 0.5 C-15 -0.4, -14.8 -4.8, -9.8 -5.1 C-6.8 -7.8, -1.2 -7.5, 1.5 -5.1 C6.8 -7.4, 13.2 -5.2, 13.5 -1 C15.2 2, 11.2 4.8, 6.6 4 C3.2 5.6, -3.2 5.6, -6.6 4 C-11.4 4.8, -14.6 2.3, -11.5 0.5 Z M-6.8 -0.7 A6.8 2 0 1 0 6.8 -0.7 A6.8 2 0 1 0 -6.8 -0.7 Z"
+              fill="#C6DDF2"
+              fillRule="evenodd"
+              stroke="#2B1B12"
+              strokeWidth="1.65"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="-5.8" cy="-3.8" rx="3.2" ry="1.3" fill="#EAF4FD" />
+            <ellipse cx="5.8" cy="-3.5" rx="3.2" ry="1.3" fill="#EAF4FD" />
+            <ellipse cx="0" cy="3.1" rx="3.8" ry="1" fill="#EAF4FD" />
+            <path d="M-15 -1.4 Q-17.2 -3.4 -14.5 -5.2 M15 -1.4 Q17.2 -3.4 14.5 -5.2" fill="none" stroke="#527FA8" strokeWidth="1.15" strokeLinecap="round" />
+          </g>
+        </g>
+      )}
       {profile.hairStyle === 'gehlee-unicorn-hood' && (
         <g>
           {/* Plush white unicorn hood w/ muzzle puff, sleepy lashed eyes, blush, pink inner ears, spiral gold horn & flowing rainbow mane */}
@@ -1556,81 +2154,138 @@ export const HousematePortrait = memo(
       )}
       {(profile.hairStyle === 'eugene-george-hood' || profile.hairStyle === 'nicole-peppa-hood') && (
         <g>
-          <path d="M12.5 26.5 A19.5 18.2 0 0 1 51.5 26.5 Q32 18.2 12.5 26.5 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
-          <path d="M14.5 24.4 Q32 18.2 49.5 24.4" fill="none" stroke="#F472B6" strokeWidth="1" strokeDasharray="2 1.5" opacity="0.6" />
-          {profile.hairStyle === 'eugene-george-hood' ? (
-            <>
-              {/* Floppy folded-down George Pig ears */}
-              <path d="M19.5 12 C15.2 6.5, 11.2 9.5, 11.6 15 Q13.8 13 15.8 15.4 Q17.6 13.6 19.8 14 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M44.5 12 C48.8 6.5, 52.8 9.5, 52.4 15 Q50.2 13 48.2 15.4 Q46.4 13.6 44.2 14 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
-            </>
-          ) : (
-            <>
-              {/* Perky upright Peppa Pig ears w/ pale inner ears */}
-              <path d="M17.2 14.2 C14.6 5.2, 19.4 2.5, 24.5 10.6 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.55" strokeLinejoin="round" />
-              <path d="M18.6 12.2 C17 7.2, 19.8 5.8, 22.8 10.2 Z" fill="#F9A8D4" />
-              <path d="M46.8 14.2 C49.4 5.2, 44.6 2.5, 39.5 10.6 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.55" strokeLinejoin="round" />
-              <path d="M45.4 12.2 C47 7.2, 44.2 5.8, 41.2 10.2 Z" fill="#F9A8D4" />
-            </>
-          )}
-          {/* Raised oval pink snout + 2 dark nostrils + bead eyes */}
-          <ellipse cx="32" cy="14.2" rx="4.9" ry="3.2" fill="#F9A8D4" stroke="#2B1B12" strokeWidth="1.4" />
-          <circle cx="30.2" cy="14.2" r="0.9" fill="#9D174D" />
-          <circle cx="33.8" cy="14.2" r="0.9" fill="#9D174D" />
-          <circle cx="24.2" cy="15.2" r="1.1" fill="#1E1B18" />
-          <circle cx="39.8" cy="15.2" r="1.1" fill="#1E1B18" />
-          <circle cx="21.5" cy="17.2" r="1.6" fill="#FB7185" opacity="0.65" />
-          <circle cx="42.5" cy="17.2" r="1.6" fill="#FB7185" opacity="0.65" />
+          {/* Fuller upright rounded pink pig ears behind hood */}
+          <ellipse cx="20.4" cy="10.0" rx="4.7" ry="6.2" transform="rotate(-15 20.4 10.0)" fill="#FBBAD3" stroke="#2B1B12" strokeWidth="1.8" />
+          <ellipse cx="20.4" cy="10.4" rx="2.1" ry="3.3" transform="rotate(-15 20.4 10.4)" fill="#F9A8D4" />
+          <ellipse cx="43.6" cy="10.0" rx="4.7" ry="6.2" transform="rotate(15 43.6 10.0)" fill="#FBBAD3" stroke="#2B1B12" strokeWidth="1.8" />
+          <ellipse cx="43.6" cy="10.4" rx="2.1" ry="3.3" transform="rotate(15 43.6 10.4)" fill="#F9A8D4" />
+          {/* Snug plump rounded pink pig hood (solid dark outline, no dashed stitch line) */}
+          <path
+            fillRule="evenodd"
+            d="M19.4 46.2 C10.4 40.6 9.6 23.6 16.4 14.6 Q23.2 7.6 32 7.6 Q40.8 7.6 47.6 14.6 C54.4 23.6 53.6 40.6 44.6 46.2 Q32 49.4 19.4 46.2 Z M46.6 31.8 A14.6 13.0 0 1 0 17.4 31.8 A14.6 13.0 0 1 0 46.6 31.8 Z"
+            fill="#FBBAD3"
+          />
+          <path
+            d="M19.4 46.2 C10.4 40.6 9.6 23.6 16.4 14.6 Q23.2 7.6 32 7.6 Q40.8 7.6 47.6 14.6 C54.4 23.6 53.6 40.6 44.6 46.2 Q32 49.4 19.4 46.2 Z"
+            fill="none"
+            stroke="#2B1B12"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <ellipse cx="32" cy="31.8" rx="14.6" ry="13.0" fill="none" stroke="#2B1B12" strokeWidth="1.85" />
+          {/* Subtle upper-left crown highlight */}
+          <path d="M20.2 16.2 Q23.4 11.4 27.6 10.6" fill="none" stroke="#FCE7F3" strokeWidth="1.65" strokeLinecap="round" />
+          {/* Bright rosy pink cheek circles */}
+          <circle cx="19.0" cy="17.2" r="2.4" fill="#FF7DA8" />
+          <circle cx="45.0" cy="17.2" r="2.4" fill="#FF7DA8" />
+          {/* Centered pink oval snout with darker oval inner ring & 2 vertical nostril dots */}
+          <ellipse cx="32" cy="13.6" rx="5.5" ry="3.8" fill="#F48FB1" stroke="#2B1B12" strokeWidth="1.45" />
+          <ellipse cx="32" cy="13.6" rx="4.1" ry="2.6" fill="#F472B6" />
+          <ellipse cx="30.2" cy="13.6" rx="0.82" ry="1.35" fill="#2B1B12" />
+          <ellipse cx="33.8" cy="13.6" rx="0.82" ry="1.35" fill="#2B1B12" />
+          {/* Cute small pig eyes */}
+          <circle cx="23.6" cy="13.9" r="1.35" fill="#1E1B18" />
+          <circle cx="40.4" cy="13.9" r="1.35" fill="#1E1B18" />
+          <circle cx="23.2" cy="13.4" r="0.45" fill="#FFFFFF" />
+          <circle cx="40.0" cy="13.4" r="0.45" fill="#FFFFFF" />
         </g>
       )}
-      {(profile.hairStyle === 'ethan-dino-hood' || profile.hairStyle === 'calix-dino-hood') && (
-        <g>
-          <path d="M13 26 A19 18 0 0 1 51 26 Q32 18 13 26 Z" fill={profile.hairStyle === 'ethan-dino-hood' ? '#3B82F6' : '#4ADE80'} stroke="#2B1B12" strokeWidth="2" />
-          <polygon points="29,9 32,2 35,9" fill={profile.hairStyle === 'ethan-dino-hood' ? '#BFDBFE' : '#FACC15'} stroke="#2B1B12" strokeWidth="1.3" />
-          <polygon points="20,21 23,24.5 26,21 29,24.5 32,21 35,24.5 38,21 41,24.5 44,21" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1" />
-        </g>
-      )}
+      {(profile.hairStyle === 'ethan-dino-hood' || profile.hairStyle === 'calix-dino-hood') && (() => {
+        const isBlue = profile.hairStyle === 'ethan-dino-hood';
+        const bodyCol = isBlue ? '#3B82F6' : '#4ADE80';
+        const spikeCol = isBlue ? '#BFDBFE' : '#FACC15';
+        return (
+          <g>
+            {/* Top centered triangular dino crest spike */}
+            <polygon points="28.6,10.2 32,3.0 35.4,10.2" fill={spikeCol} stroke="#2B1B12" strokeWidth="1.35" strokeLinejoin="round" />
+            {/* Cute white rounded-triangle felt teeth along top inner rim */}
+            {[21.6, 26.8, 32.0, 37.2, 42.4].map((tx) => (
+              <path
+                key={tx}
+                d={`M${tx - 2.4} 18.2 Q${tx} 23.8 ${tx + 2.4} 18.2 Z`}
+                fill="#FFFFFF"
+                stroke="#2B1B12"
+                strokeWidth="1.05"
+                strokeLinejoin="round"
+              />
+            ))}
+            {/* Snug plump rounded dino hood with evenodd face cutout */}
+            <path
+              d="M19.2 44.8 C10.4 38.8, 9.6 22.8, 16.4 14.2 Q23.4 7.6 32.0 7.6 Q40.6 7.6 47.6 14.2 C54.4 22.8, 53.6 38.8, 44.8 44.8 Q32.0 47.8 19.2 44.8 Z M46.4 31.2 A14.4 12.2 0 1 0 17.6 31.2 A14.4 12.2 0 1 0 46.4 31.2 Z"
+              fill={bodyCol}
+              fillRule="evenodd"
+              stroke="#2B1B12"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            {/* Upper-left glossy highlight */}
+            <path d="M20.4 16.0 Q23.2 11.8 26.8 11.4" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.65" strokeLinecap="round" />
+            {/* Two spaced cute round dino eyes (no connecting line) */}
+            <circle cx="24.0" cy="13.8" r="2.55" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.2" />
+            <circle cx="24.2" cy="14.0" r="1.4" fill="#1E1B18" />
+            <circle cx="23.5" cy="13.2" r="0.5" fill="#FFFFFF" />
+            <circle cx="40.0" cy="13.8" r="2.55" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.2" />
+            <circle cx="39.8" cy="14.0" r="1.4" fill="#1E1B18" />
+            <circle cx="39.1" cy="13.2" r="0.5" fill="#FFFFFF" />
+          </g>
+        );
+      })()}
       {profile.hairStyle === 'eugene-dolphin-hood' && (
         <g>
-          {/* Side pectoral fins & top dorsal fin */}
-          <path d="M13 21.5 L7.5 26.2 L12.8 27.5 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M51 21.5 L56.5 26.2 L51.2 27.5 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M28.5 9.2 Q30 1.2 34.5 2.4 Q33 6.2 35.5 9.2 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
-          {/* Sky-blue dolphin hood crown + pale ice-blue inner lining */}
-          <path d="M12.2 26.8 A19.8 18.6 0 0 1 51.8 26.8 Q46 19 32 19 Q18 19 12.2 26.8 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
-          <path d="M14.2 25.4 Q32 18 49.8 25.4" fill="none" stroke="#CBE5FA" strokeWidth="2.1" strokeLinecap="round" />
-          {/* Protruding plush dolphin rostrum/snout + dark bead eyes */}
-          <path d="M24.2 15.8 C27.2 11.4, 36.8 11.4, 39.8 15.8 Q32 18.4 24.2 15.8 Z" fill="#6BB0E6" stroke="#2B1B12" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M27.2 15.8 Q32 17.4 36.8 15.8" fill="none" stroke="#2B1B12" strokeWidth="1" strokeLinecap="round" />
-          <circle cx="21.5" cy="15.2" r="1.4" fill="#1E1B18" />
-          <circle cx="42.5" cy="15.2" r="1.4" fill="#1E1B18" />
-          <circle cx="22" cy="14.7" r="0.45" fill="#FFFFFF" />
-          <circle cx="43" cy="14.7" r="0.45" fill="#FFFFFF" />
+          {/* Centered curved sky-blue dorsal fin on top of hood */}
+          <path d="M28.6 10.6 Q30.8 1.2 32 1.2 Q33.2 1.2 35.4 10.6 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+          {/* Snug rounded sky-blue dolphin kigurumi hood wrapping full face opening */}
+          <path
+            fillRule="evenodd"
+            d="M20.2 46.6 C10.8 41.6 9.8 24.6 16.8 14.8 Q23 7.8 32 7.8 Q41 7.8 47.2 14.8 C54.2 24.6 53.2 41.6 43.8 46.6 Q32 49.6 20.2 46.6 Z M17.6 31.8 A14.4 12.6 0 1 0 46.4 31.8 A14.4 12.6 0 1 0 17.6 31.8 Z"
+            fill="#589ED9"
+            stroke="#2B1B12"
+            strokeWidth="1.85"
+            strokeLinejoin="round"
+          />
+          {/* Smooth white inner face-cutout rim matching belly patch */}
+          <ellipse cx="32" cy="31.8" rx="14.4" ry="12.6" fill="none" stroke="#F8FAFC" strokeWidth="2.8" />
+          <ellipse cx="32" cy="31.8" rx="13.1" ry="11.3" fill="none" stroke="#2B1B12" strokeWidth="1.35" />
+          {/* Subtle upper-left highlight */}
+          <path d="M21 15.8 Q24.5 11.4 28.5 10.6" fill="none" stroke="#93C5FD" strokeWidth="1.65" strokeLinecap="round" />
+          {/* Soft rounded dolphin snout arch / gentle smile crease */}
+          <path d="M26.8 14.6 Q32 12.6 37.2 14.6" fill="none" stroke="#1E3A5F" strokeWidth="1.1" strokeLinecap="round" />
+          {/* Two spaced cute round dolphin eyes */}
+          <circle cx="23.2" cy="14.0" r="1.65" fill="#1E1B18" />
+          <circle cx="40.8" cy="14.0" r="1.65" fill="#1E1B18" />
+          <circle cx="22.7" cy="13.4" r="0.58" fill="#FFFFFF" />
+          <circle cx="40.3" cy="13.4" r="0.58" fill="#FFFFFF" />
         </g>
       )}
       {profile.hairStyle === 'eugene-salmon-hood' && (
         <g>
-          {/* Side cheek-fin flaps & rounded top crest fin */}
-          <path d="M13 21 L7.4 25.5 L12.8 27.4 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
-          <path d="M51 21 L56.6 25.5 L51.2 27.4 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
-          <path d="M28.8 9.2 Q30.2 1.8 32 1.6 Q33.8 1.8 35.2 9.2 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
-          <line x1="31" y1="3.4" x2="31" y2="8.2" stroke="#2B1B12" strokeWidth="0.7" opacity="0.55" />
-          <line x1="33" y1="3.4" x2="33" y2="8.2" stroke="#2B1B12" strokeWidth="0.7" opacity="0.55" />
-          {/* Coral-salmon hood crown + cream inner hood rim */}
-          <path d="M12.2 26.8 A19.8 18.6 0 0 1 51.8 26.8 Q46 19 32 19 Q18 19 12.2 26.8 Z" fill="#F27D6B" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
-          <path d="M14.2 25.4 Q32 18 49.8 25.4" fill="none" stroke="#FCEAD7" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Gill curves flanking salmon hood */}
-          <path d="M17.2 19.8 Q15.5 22.8 16.8 25.4 M46.8 19.8 Q48.5 22.8 47.2 25.4" fill="none" stroke="#FCEAD7" strokeWidth="1.1" strokeLinecap="round" />
-          {/* Arched salmon fish upper-lip snout */}
-          <path d="M25.5 16.2 C28.2 11.4, 35.8 11.4, 38.5 16.2 Q32 14.2 25.5 16.2 Z" fill="#C85042" stroke="#2B1B12" strokeWidth="1.3" strokeLinejoin="round" />
-          <path d="M24.8 15.8 Q32 10.6 39.2 15.8" fill="none" stroke="#F79886" strokeWidth="1.8" strokeLinecap="round" />
-          {/* White-ringed salmon eyes */}
-          <circle cx="21.5" cy="15.4" r="2.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.15" />
-          <circle cx="42.5" cy="15.4" r="2.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.15" />
-          <circle cx="21.6" cy="15.4" r="1.25" fill="#1E1B18" />
-          <circle cx="42.4" cy="15.4" r="1.25" fill="#1E1B18" />
-          <circle cx="22.1" cy="14.9" r="0.45" fill="#FFFFFF" />
-          <circle cx="42.9" cy="14.9" r="0.45" fill="#FFFFFF" />
+          {/* Centered rounded dorsal crest fin */}
+          <path d="M28.6 10.6 Q30.4 1.6 32 1.6 Q33.6 1.6 35.4 10.6 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+          <line x1="31" y1="3.6" x2="31" y2="8.8" stroke="#99362C" strokeWidth="0.8" strokeLinecap="round" />
+          <line x1="33" y1="3.6" x2="33" y2="8.8" stroke="#99362C" strokeWidth="0.8" strokeLinecap="round" />
+          {/* Snug rounded salmon kigurumi hood wrapping full perimeter with cutout hole */}
+          <path
+            fillRule="evenodd"
+            d="M20.2 46.6 C10.8 41.6 9.8 24.6 16.8 14.8 Q23 7.8 32 7.8 Q41 7.8 47.2 14.8 C54.2 24.6 53.2 41.6 43.8 46.6 Q32 49.6 20.2 46.6 Z M17.4 31.8 A14.6 13.0 0 1 0 46.6 31.8 A14.6 13.0 0 1 0 17.4 31.8 Z"
+            fill="#F27D6B"
+            stroke="#2B1B12"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Smooth cream circular face cutout border */}
+          <ellipse cx="32" cy="31.8" rx="14.6" ry="13.0" fill="none" stroke="#FCEAD7" strokeWidth="2.8" />
+          <ellipse cx="32" cy="31.8" rx="13.3" ry="11.7" fill="none" stroke="#2B1B12" strokeWidth="1.35" />
+          {/* Subtle upper-left highlight */}
+          <path d="M21 15.8 Q24.5 11.4 28.5 10.6" fill="none" stroke="#FDB2A4" strokeWidth="1.7" strokeLinecap="round" />
+          {/* Tiny soft fish lip curve */}
+          <path d="M29.2 14.6 Q32 12.8 34.8 14.6" fill="none" stroke="#99362C" strokeWidth="1.05" strokeLinecap="round" />
+          {/* Symmetrical white-ringed salmon eyes on upper outer arch */}
+          <circle cx="23.0" cy="14.2" r="2.25" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.2" />
+          <circle cx="41.0" cy="14.2" r="2.25" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.2" />
+          <circle cx="23.2" cy="14.2" r="1.25" fill="#1E1B18" />
+          <circle cx="40.8" cy="14.2" r="1.25" fill="#1E1B18" />
+          <circle cx="22.7" cy="13.6" r="0.45" fill="#FFFFFF" />
+          <circle cx="40.3" cy="13.6" r="0.45" fill="#FFFFFF" />
         </g>
       )}
       {profile.hairStyle === 'andrei-godzilla-hood' && (
@@ -1860,11 +2515,12 @@ export const JeoPortrait = memo(function JeoPortrait({
   const isBallNight = skinId === 'jeo-ball-night';
   const isMarshmallow = skinId === 'jeo-marshmallow';
   const isDino = skinId === 'jeo-dino';
+  const isBatman = skinId === 'jeo-batman';
   const isWhiteBandana = isMarshmallow || isDino;
   return (
     <svg viewBox={frameless ? '5 4 54 46' : '0 0 64 64'} className={className} aria-hidden="true">
       {!frameless && (
-        <circle cx="32" cy="32" r="30" fill={alert ? '#FEE2E2' : isBallNight ? '#F8FAFC' : '#F3E5CA'} />
+        <circle cx="32" cy="32" r="30" fill={alert ? '#FEE2E2' : isBallNight ? '#F8FAFC' : isBatman ? '#E2E8F0' : '#F3E5CA'} />
       )}
       {isBallNight ? (
         <>
@@ -1893,6 +2549,79 @@ export const JeoPortrait = memo(function JeoPortrait({
           />
           <path d="M35 16 Q42 20 39 27" fill="none" stroke="#25211F" strokeWidth="2.1" strokeLinecap="round" />
         </>
+      ) : isDino ? (
+        <>
+          {/* Subtle dark hair wisps peeking neatly under bottom edges of yellow dino hood */}
+          <path d="M18.2 31.5 Q12.8 38.2 15.8 43.2 Q20.0 42.8 22.5 39.2 Z" fill="#25211F" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M45.8 31.5 Q51.2 38.2 48.2 43.2 Q44.0 42.8 41.5 39.2 Z" fill="#25211F" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Yellow dino onesie torso + cream belly oval hint */}
+          {!frameless && (
+            <>
+              <path d="M15 58 C17 47, 47 47, 49 58 Z" fill="#FEF08A" stroke="#2B1B12" strokeWidth="2.4" />
+              <ellipse cx="32" cy="56" rx="7" ry="4" fill="#FFFBEB" />
+            </>
+          )}
+          {/* Face inside hood opening */}
+          <ellipse cx="32" cy="31" rx="14.5" ry="12.2" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.1" />
+          {/* Neat dark bangs tucked inside hood opening */}
+          <path d="M17.8 29.8 C17.8 19.5, 24.5 17.5, 32 17.5 C39.5 17.5, 46.2 19.5, 46.2 29.8 Q41.8 23.8 37.4 25.8 L34.0 21.8 L30.0 25.8 Q23.2 23.8 17.8 29.8 Z" fill="#25211F" stroke="#2B1B12" strokeWidth="1.6" strokeLinejoin="round" />
+          {/* Top orange triangular crest spike */}
+          <polygon points="28.6,10.2 32,3.0 35.4,10.2" fill="#F97316" stroke="#2B1B12" strokeWidth="1.35" strokeLinejoin="round" />
+          {/* White felt teeth peeking beneath bandana rim */}
+          {[22.0, 27.0, 32.0, 37.0, 42.0].map((tx) => (
+            <path
+              key={tx}
+              d={`M${tx - 2.3} 19.8 Q${tx} 24.8 ${tx + 2.3} 19.8 Z`}
+              fill="#FFFFFF"
+              stroke="#2B1B12"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+          ))}
+          {/* Snug plump bright-yellow dino hood */}
+          <path
+            d="M19.2 44.8 C10.4 38.8, 9.6 22.8, 16.4 14.2 Q23.4 7.6 32.0 7.6 Q40.6 7.6 47.6 14.2 C54.4 22.8, 53.6 38.8, 44.8 44.8 Q32.0 47.8 19.2 44.8 Z M46.4 31.2 A14.4 12.2 0 1 0 17.6 31.2 A14.4 12.2 0 1 0 46.4 31.2 Z"
+            fill="#FEF08A"
+            fillRule="evenodd"
+            stroke="#2B1B12"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* White polka-dot bandana wrapped OUTSIDE yellow hood */}
+          <path d="M13.2 16.4 Q32.0 11.2 50.8 16.4 L49.9 22.2 Q32.0 17.0 14.1 22.2 Z" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+          <circle cx="18.6" cy="18.5" r="1.15" fill="#93C5FD" />
+          <circle cx="23.4" cy="16.8" r="1.15" fill="#93C5FD" />
+          <circle cx="40.6" cy="16.8" r="1.15" fill="#93C5FD" />
+          <circle cx="45.4" cy="18.5" r="1.15" fill="#93C5FD" />
+          {/* Centered blue starburst emblem */}
+          <path d="M32 12.6 V14.6 M32 17.8 V19.8 M28.2 16.2 H30.2 M33.8 16.2 H35.8 M29.3 13.7 L30.6 14.9 M33.4 17.5 L34.7 18.7 M34.7 13.7 L33.4 14.9 M30.6 17.5 L29.3 18.7" stroke="#2563EB" strokeWidth="1.2" strokeLinecap="round" />
+          <circle cx="32" cy="16.2" r="1.5" fill="#EFF6FF" stroke="#1D4ED8" strokeWidth="1.05" />
+        </>
+      ) : isBatman ? (
+        <>
+          {/* Long dark hair peeking out beneath lower sides of Batman cowl */}
+          <path d="M16.5 31 Q11.5 39 14.5 45.5 Q19.5 45 22.8 40.5 Z" fill="#332622" stroke="#2B1B12" strokeWidth="1.75" strokeLinejoin="round" />
+          <path d="M47.5 31 Q52.5 39 49.5 45.5 Q44.5 45 41.2 40.5 Z" fill="#332622" stroke="#2B1B12" strokeWidth="1.75" strokeLinejoin="round" />
+          {/* Slate-gray batsuit torso + yellow oval black bat emblem */}
+          {!frameless && (
+            <>
+              <path d="M14 58 C16 46, 48 46, 50 58 Z" fill="#475569" stroke="#2B1B12" strokeWidth="2.4" />
+              <ellipse cx="32" cy="53.5" rx="6.2" ry="3.6" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.2" />
+              <path d="M27.4 53.5 Q29.4 51.4 30.8 53.0 L32.0 51.8 L33.2 53.0 Q34.6 51.4 36.6 53.5 Q34.4 54.4 33.4 55.6 Q32.6 54.4 32.0 55.4 Q31.4 54.4 30.6 55.6 Q29.6 54.4 27.4 53.5 Z" fill="#18181B" />
+            </>
+          )}
+          {/* Face inside cowl opening */}
+          <ellipse cx="32" cy="31.5" rx="15.5" ry="13.2" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.2" />
+          {/* Full dark charcoal Batman cowl covering eyes, brows & nose bridge w/ classic pointed center */}
+          <path
+            d="M16.5 36.5 C13.2 26.8 14.5 14.8 19.8 11.2 L20.0 2.0 L25.8 9.2 Q32 8.2 38.2 9.2 L44.0 2.0 L44.2 11.2 C49.5 14.8 50.8 26.8 47.5 36.5 L43.4 34.8 L42.9 31.2 L35.4 31.2 L32.0 33.4 L28.6 31.2 L21.1 31.2 L20.6 34.8 Z"
+            fill="#2B303A"
+            stroke="#2B1B12"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path d="M22.5 16.5 Q27 11.2 33 10.8" fill="none" stroke="#525B6B" strokeWidth="1.6" strokeLinecap="round" />
+        </>
       ) : (
         <>
           {/* Back modern mullet hair */}
@@ -1910,7 +2639,7 @@ export const JeoPortrait = memo(function JeoPortrait({
           <circle cx="51.5" cy="30.5" r="0.9" fill={isWhiteBandana ? '#94A3B8' : isIpisSkin ? '#FFF7F7' : '#FCE7F3'} />
           {/* Torso */}
           {!frameless && (
-            <path d="M15 58 C17 47, 47 47, 49 58 Z" fill={isDino ? '#FEF08A' : '#FFFFFF'} stroke="#2B1B12" strokeWidth="2.4" />
+            <path d="M15 58 C17 47, 47 47, 49 58 Z" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="2.4" />
           )}
           {/* Face */}
           <ellipse cx="32" cy="31" rx="17" ry="14.5" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.4" />
@@ -1954,13 +2683,24 @@ export const JeoPortrait = memo(function JeoPortrait({
         </>
       )}
       {/* Eyes & Brows */}
-      <circle cx="24.5" cy="31" r="2.7" fill="#1E1B18" />
-      <circle cx="39.5" cy="31" r="2.7" fill="#1E1B18" />
-      <path d="M21 26.5 L28 28" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
-      <path d="M43 26.5 L36 28" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
-      <path d="M28.5 36 Q32 38.5 35.5 36" fill="none" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
+      {isBatman ? (
+        <>
+          {/* Sharp angular white Batman eye lenses tilted inward directly on dark cowl */}
+          <polygon points="21.8,26.0 29.8,29.0 28.4,30.9 22.4,29.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.95" strokeLinejoin="round" />
+          <polygon points="42.2,26.0 34.2,29.0 35.6,30.9 41.6,29.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.95" strokeLinejoin="round" />
+          <path d="M28.5 38.6 Q32 35.2 35.5 38.6" fill="none" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="24.5" cy="31" r="2.7" fill="#1E1B18" />
+          <circle cx="39.5" cy="31" r="2.7" fill="#1E1B18" />
+          <path d="M21 26.5 L28 28" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
+          <path d="M43 26.5 L36 28" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
+          <path d={isDino ? 'M28.5 38.2 Q32 34.8 35.5 38.2' : 'M28.5 36 Q32 38.5 35.5 36'} fill="none" stroke="#2B1B12" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
       {!frameless && (
-        <circle cx="32" cy="32" r="30" fill="none" stroke={alert ? '#DC2626' : isBallNight ? '#0F172A' : isIpisSkin ? '#DC2626' : '#7C2332'} strokeWidth="3.2" />
+        <circle cx="32" cy="32" r="30" fill="none" stroke={alert ? '#DC2626' : isBallNight ? '#0F172A' : isBatman ? '#FACC15' : isDino ? '#22C55E' : isIpisSkin ? '#DC2626' : '#7C2332'} strokeWidth="3.2" />
       )}
     </svg>
   );
@@ -1991,14 +2731,16 @@ export function JeoFigure({
   const isBallNight = skinId === 'jeo-ball-night';
   const isMarshmallow = skinId === 'jeo-marshmallow';
   const isDino = skinId === 'jeo-dino';
+  const isBatman = skinId === 'jeo-batman';
   const isWhiteBandana = isMarshmallow || isDino;
-  const sleeveFill = isDino ? '#FEF08A' : '#FFFFFF';
-  const pantFill = isBallNight ? '#FFFFFF' : isMarshmallow ? '#F8FAFC' : isDino ? '#FDE047' : '#3E5C82';
-  const shoeFill = isBallNight ? '#1F2024' : isDino ? '#22C55E' : '#F8FAFC';
+  const sleeveFill = isDino ? '#FEF08A' : isBatman ? '#475569' : '#FFFFFF';
+  const gloveFill = isBatman ? '#18181B' : '#FAD3B6';
+  const pantFill = isBallNight ? '#FFFFFF' : isMarshmallow ? '#F8FAFC' : isDino ? '#FDE047' : isBatman ? '#475569' : '#3E5C82';
+  const shoeFill = isBallNight || isBatman ? '#1F2024' : isDino ? '#22C55E' : '#F8FAFC';
 
   return (
     <svg
-      viewBox="0 0 100 112"
+      viewBox={isBatman ? '-2 -10 104 122' : '0 0 100 112'}
       className={className}
       role="img"
       aria-label={
@@ -2008,15 +2750,37 @@ export function JeoFigure({
             ? 'Jeo wearing puffy white Marshmallow costume'
             : isDino
               ? 'Jeo wearing yellow Dinosaur kigurumi'
-              : isIpisSkin
-                ? 'Jeo in full red bandana Ipis skin'
-                : 'Jeo mopping the floor in a maroon bandana and white tee'
+              : isBatman
+                ? 'Jeo wearing Batman cowl, slate-gray batsuit, yellow utility belt, scalloped cape, and holding a mop'
+                : isIpisSkin
+                  ? 'Jeo in full red bandana Ipis skin'
+                  : 'Jeo mopping the floor in a maroon bandana and white tee'
       }
     >
       <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
         {isBallNight ? (
           /* Sleek low back ponytail peeking left behind neck */
           <ellipse cx="20" cy="40" rx="7" ry="6" transform="rotate(-18 20 40)" fill="#25211F" stroke="#2B1B12" strokeWidth="2.2" />
+        ) : isDino ? (
+          /* Neat short dark hair wisps peeking subtly under yellow dino hood edges */
+          <>
+            <path d="M22 30 Q15.5 38 19.5 44.5 Q24.5 44 27.5 39.5 Z" fill="#25211F" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+            <path d="M58 30 Q64.5 38 60.5 44.5 Q55.5 44 52.5 39.5 Z" fill="#25211F" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+          </>
+        ) : isBatman ? (
+          <>
+            {/* Flowing scalloped black bat cape behind torso */}
+            <path
+              d="M25.5 48.0 L13.5 76.5 Q18.8 73.2 22.8 78.2 Q28.2 74.0 33.8 78.4 Q40.0 74.0 46.2 78.4 Q51.8 74.0 57.2 78.2 Q61.2 73.2 66.5 76.5 L54.5 48.0 Z"
+              fill="#1E2026"
+              stroke="#2B1B12"
+              strokeWidth="2.35"
+              strokeLinejoin="round"
+            />
+            {/* Long dark brown/black hair peeking out beneath lower sides of cowl */}
+            <path d="M21 31 Q14.2 39 17.5 46.8 Q22.5 46.8 27 41.5 Z" fill="#332622" stroke="#2B1B12" strokeWidth="2.05" strokeLinejoin="round" />
+            <path d="M59 31 Q65.8 39 62.5 46.8 Q57.5 46.8 53 41.5 Z" fill="#332622" stroke="#2B1B12" strokeWidth="2.05" strokeLinejoin="round" />
+          </>
         ) : (
           <>
             {/* Back modern mullet hair */}
@@ -2055,8 +2819,8 @@ export function JeoFigure({
         {!hideLeftArm && (
           <g transform={hideMop ? 'translate(25, 53) rotate(14)' : 'translate(27, 53) rotate(-28)'}>
             <rect x="-4" y="0" width="8" height="13" rx="3.5" fill={sleeveFill} stroke="#2B1B12" strokeWidth="2" />
-            {!isBallNight && !isMarshmallow && !isDino && <rect x="0.5" y="4.5" width="4" height="2.4" rx="0.8" fill="#FDE68A" stroke="#2B1B12" strokeWidth="0.9" />}
-            <circle cx="0" cy="14.5" r="3.8" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="1.8" />
+            {!isBallNight && !isMarshmallow && !isDino && !isBatman && <rect x="0.5" y="4.5" width="4" height="2.4" rx="0.8" fill="#FDE68A" stroke="#2B1B12" strokeWidth="0.9" />}
+            <circle cx="0" cy="14.5" r="3.8" fill={gloveFill} stroke="#2B1B12" strokeWidth="1.8" />
           </g>
         )}
 
@@ -2082,6 +2846,22 @@ export function JeoFigure({
           <>
             <rect x="23.5" y="47" width="33" height="28" rx="8.5" fill="#FEF08A" stroke="#2B1B12" strokeWidth="2.5" />
             <ellipse cx="40" cy="62.5" rx="9.5" ry="10" fill="#FFFBEB" />
+          </>
+        ) : isBatman ? (
+          <>
+            {/* Slate-gray batsuit torso + black trunks */}
+            <rect x="25" y="48" width="30" height="26" rx="6" fill="#475569" stroke="#2B1B12" strokeWidth="2.5" />
+            <path d="M25.5 68.5 L54.5 68.5 L54.5 73.5 Q40 76.2 25.5 73.5 Z" fill="#18181B" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+            {/* Centered yellow oval chest emblem with black bat silhouette */}
+            <ellipse cx="40" cy="56.8" rx="7.2" ry="4.2" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.5" />
+            <path d="M34.2 56.8 Q36.6 54.4 38.4 56.1 L40.0 54.7 L41.6 56.1 Q43.4 54.4 45.8 56.8 Q43.1 57.9 41.8 59.3 Q40.8 57.8 40.0 59.0 Q39.2 57.8 38.2 59.3 Q36.9 57.9 34.2 56.8 Z" fill="#18181B" />
+            {/* Chunky yellow utility belt with capsule pouches */}
+            <rect x="25.0" y="64.8" width="30.0" height="5.2" rx="1.6" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.8" />
+            <rect x="27.0" y="64.2" width="3.8" height="6.2" rx="1.1" fill="#EAB308" stroke="#2B1B12" strokeWidth="1.2" />
+            <rect x="32.2" y="64.2" width="3.8" height="6.2" rx="1.1" fill="#EAB308" stroke="#2B1B12" strokeWidth="1.2" />
+            <rect x="37.4" y="64.2" width="5.2" height="6.2" rx="1.1" fill="#FDE047" stroke="#2B1B12" strokeWidth="1.2" />
+            <rect x="44.0" y="64.2" width="3.8" height="6.2" rx="1.1" fill="#EAB308" stroke="#2B1B12" strokeWidth="1.2" />
+            <rect x="49.2" y="64.2" width="3.8" height="6.2" rx="1.1" fill="#EAB308" stroke="#2B1B12" strokeWidth="1.2" />
           </>
         ) : (
           <>
@@ -2115,14 +2895,18 @@ export function JeoFigure({
         {!hideRightArm && (
           <g transform={hideMop ? 'translate(54, 53) rotate(-14)' : 'translate(52, 53) rotate(14)'}>
             <rect x="-4" y="0" width="8" height="14" rx="3.5" fill={sleeveFill} stroke="#2B1B12" strokeWidth="2" />
-            <circle cx="0" cy="15.5" r="3.8" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="1.8" />
+            <circle cx="0" cy="15.5" r="3.8" fill={gloveFill} stroke="#2B1B12" strokeWidth="1.8" />
           </g>
         )}
 
         {/* Head */}
         <g transform="translate(0, -2)">
-          <circle cx="19" cy="31" r="4.6" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.2" />
-          <circle cx="61" cy="31" r="4.6" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.2" />
+          {!isDino && !isBatman && (
+            <>
+              <circle cx="19" cy="31" r="4.6" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.2" />
+              <circle cx="61" cy="31" r="4.6" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.2" />
+            </>
+          )}
           <ellipse cx="40" cy="30" rx="20.5" ry="16.5" fill="#FAD3B6" stroke="#2B1B12" strokeWidth="2.5" />
 
           {isBallNight ? (
@@ -2139,6 +2923,71 @@ export function JeoFigure({
               />
               <path d="M35 9 Q40 6.5 45 9" fill="none" stroke="#443D3A" strokeWidth="1.4" strokeLinecap="round" />
               <path d="M46 13.5 Q53 18 49.5 27" fill="none" stroke="#25211F" strokeWidth="2.4" strokeLinecap="round" />
+            </>
+          ) : isDino ? (
+            <>
+              {/* Neat dark bangs tucked strictly inside yellow dino hood opening */}
+              <path
+                d="M21.5 29.5 C21.5 16.5, 30.0 14.0, 40.0 14.0 C50.0 14.0, 58.5 16.5, 58.5 29.5 Q53.0 22.0 47.0 24.5 L42.5 19.5 L37.5 24.5 Q28.5 22.0 21.5 29.5 Z"
+                fill="#25211F"
+                stroke="#2B1B12"
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+              />
+              {/* Top orange triangular crest spike */}
+              <polygon points="35.8,6.2 40,-2.5 44.2,6.2" fill="#F97316" stroke="#2B1B12" strokeWidth="1.55" strokeLinejoin="round" />
+              {/* Cute white felt teeth peeking below bandana rim */}
+              {[27.5, 33.8, 40.0, 46.2, 52.5].map((tx) => (
+                <path
+                  key={tx}
+                  d={`M${tx - 2.9} 17.5 Q${tx} 23.6 ${tx + 2.9} 17.5 Z`}
+                  fill="#FFFFFF"
+                  stroke="#2B1B12"
+                  strokeWidth="1.2"
+                  strokeLinejoin="round"
+                />
+              ))}
+              {/* Snug plump bright-yellow dino hood (evenodd opening) */}
+              <path
+                d="M24.5 48.2 C13.8 41.0, 12.6 21.2, 21.0 10.8 Q29.5 2.8 40.0 2.8 Q50.5 2.8 59.0 10.8 C67.4 21.2, 66.2 41.0, 55.5 48.2 Q40.0 51.8 24.5 48.2 Z M57.6 31.2 A17.6 14.8 0 1 0 22.4 31.2 A17.6 14.8 0 1 0 57.6 31.2 Z"
+                fill="#FEF08A"
+                fillRule="evenodd"
+                stroke="#2B1B12"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+              />
+              {/* White polka-dot bandana wrapped OUTSIDE the yellow dino hood */}
+              <path
+                d="M16.8 13.8 Q40.0 7.2 63.2 13.8 L62.2 21.2 Q40.0 14.6 17.8 21.2 Z"
+                fill="#FFFFFF"
+                stroke="#2B1B12"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <circle cx="23.5" cy="16.5" r="1.35" fill="#93C5FD" />
+              <circle cx="29.5" cy="14.2" r="1.35" fill="#93C5FD" />
+              <circle cx="50.5" cy="14.2" r="1.35" fill="#93C5FD" />
+              <circle cx="56.5" cy="16.5" r="1.35" fill="#93C5FD" />
+              {/* Centered blue starburst emblem */}
+              <path
+                d="M40 8.7 V11.3 M40 15.1 V17.7 M35.5 13.2 H38.1 M41.9 13.2 H44.5 M36.8 10.4 L38.6 12.0 M41.4 14.4 L43.2 16.0 M43.2 10.4 L41.4 12.0 M38.6 14.4 L36.8 16.0"
+                stroke="#2563EB"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+              />
+              <circle cx="40" cy="13.2" r="1.85" fill="#EFF6FF" stroke="#1D4ED8" strokeWidth="1.25" />
+            </>
+          ) : isBatman ? (
+            <>
+              {/* Full dark charcoal Batman cowl covering eyes, brows & nose bridge w/ classic pointed center */}
+              <path
+                d="M21.0 38.0 C17.0 26.0 18.2 11.5 25.0 7.2 L25.2 -9.2 L32.5 4.2 Q40.0 3.0 47.5 4.2 L54.8 -9.2 L55.0 7.2 C61.8 11.5 63.0 26.0 59.0 38.0 L54.2 35.8 L53.6 30.8 L44.2 30.8 L40.0 33.4 L35.8 30.8 L26.4 30.8 L25.8 35.8 Z"
+                fill="#2B303A"
+                stroke="#2B1B12"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+              />
+              <path d="M27.5 14.2 Q33 7.8 40 7.2" fill="none" stroke="#525B6B" strokeWidth="2.0" strokeLinecap="round" />
             </>
           ) : isIpisSkin || isWhiteBandana ? (
             <>
@@ -2193,22 +3042,33 @@ export function JeoFigure({
           )}
 
           {/* Eyes & Brows */}
-          <circle cx="31" cy="30" r="3.2" fill="#1E1B18" />
-          <circle cx="49" cy="30" r="3.2" fill="#1E1B18" />
-          <circle cx="32" cy="28.8" r="1.1" fill="#FFFFFF" />
-          <circle cx="50" cy="28.8" r="1.1" fill="#FFFFFF" />
-
-          {showFrown ? (
+          {isBatman ? (
             <>
-              <line x1="26" y1="22.8" x2="35" y2="25.6" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
-              <line x1="54" y1="22.8" x2="45" y2="25.6" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M34.5 37 Q40 33 45.5 37" fill="none" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
+              {/* Sharp angular white Batman eye lenses tilted slightly inward on dark cowl */}
+              <polygon points="27.4,24.2 37.2,28.0 35.6,30.4 28.2,28.4" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.1" strokeLinejoin="round" />
+              <polygon points="52.6,24.2 42.8,28.0 44.4,30.4 51.8,28.4" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.1" strokeLinejoin="round" />
+              <path d="M34.5 38.6 Q40 34.8 45.5 38.6" fill="none" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
             </>
           ) : (
             <>
-              <path d="M26 25 Q31 23.5 35 25" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M54 25 Q49 23.5 45 25" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M36 34.5 Q40 37.5 44 34.5" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="31" cy="30" r="3.2" fill="#1E1B18" />
+              <circle cx="49" cy="30" r="3.2" fill="#1E1B18" />
+              <circle cx="32" cy="28.8" r="1.1" fill="#FFFFFF" />
+              <circle cx="50" cy="28.8" r="1.1" fill="#FFFFFF" />
+
+              {showFrown || isDino ? (
+                <>
+                  <line x1="26" y1="22.8" x2="35" y2="25.6" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
+                  <line x1="54" y1="22.8" x2="45" y2="25.6" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M34.5 37.2 Q40 33.4 45.5 37.2" fill="none" stroke="#2B1B12" strokeWidth="2.4" strokeLinecap="round" />
+                </>
+              ) : (
+                <>
+                  <path d="M26 25 Q31 23.5 35 25" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M54 25 Q49 23.5 45 25" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M36 34.5 Q40 37.5 44 34.5" fill="none" stroke="#2B1B12" strokeWidth="2.2" strokeLinecap="round" />
+                </>
+              )}
             </>
           )}
         </g>
@@ -2236,6 +3096,887 @@ export function HousemateFigure({
 }: HousemateFigureProps) {
   const rawId = useId();
   const sayaClipId = `josephine-saya-${rawId.replace(/:/g, '')}`;
+  if (profile.outfitStyle === 'shea-ako-ang-bagyo') {
+    const skinTone = profile.skin || '#E2A476';
+    const isHugPose = pose === 'hug';
+    return (
+      <svg
+        viewBox="0 0 100 112"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Ako Ang Bagyo animated typhoon skin`}
+      >
+        <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
+          {/* Soft ground shadow + swirling ground cyclone ring */}
+          <ellipse cx="40" cy="96" rx="18" ry="5.2" fill="#2B1B12" opacity="0.2" />
+          <ellipse
+            cx="40"
+            cy="95.2"
+            rx="16.5"
+            ry="4.2"
+            fill="none"
+            stroke="#7DD3FC"
+            strokeWidth="1.6"
+            strokeDasharray="16 10"
+            opacity="0.72"
+          >
+            <animate attributeName="stroke-dashoffset" values="0;52" dur="1.3s" repeatCount="indefinite" />
+          </ellipse>
+
+          {/* Floating animated typhoon character group */}
+          <g>
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values="0 0;0 -4.2;0 0"
+              dur="2.4s"
+              repeatCount="indefinite"
+            />
+
+            {/* Ambient pulsing storm aura */}
+            <ellipse cx="40" cy="54" rx="30" ry="32" fill="#38BDF8" opacity="0.16">
+              <animate attributeName="opacity" values="0.1;0.24;0.1" dur="2.2s" repeatCount="indefinite" />
+            </ellipse>
+
+            {/* Left drifting storm cloud with animated falling raindrops */}
+            <g transform="translate(8, 66)">
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                values="8 66;10.5 64;8 66"
+                dur="2.8s"
+                repeatCount="indefinite"
+              />
+              <g fill="#60A5FA">
+                <ellipse cx="-3" cy="8" rx="1.1" ry="2.2">
+                  <animate attributeName="cy" values="5;16" dur="1.1s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.95;0" dur="1.1s" repeatCount="indefinite" />
+                </ellipse>
+                <ellipse cx="1.2" cy="11" rx="1.1" ry="2.2">
+                  <animate attributeName="cy" values="5;16" dur="1.1s" begin="0.38s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.95;0" dur="1.1s" begin="0.38s" repeatCount="indefinite" />
+                </ellipse>
+                <ellipse cx="5" cy="9" rx="1.1" ry="2.2">
+                  <animate attributeName="cy" values="5;16" dur="1.1s" begin="0.72s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.95;0" dur="1.1s" begin="0.72s" repeatCount="indefinite" />
+                </ellipse>
+              </g>
+              <path
+                d="M-6 3 C-9.2 3, -9.2 -2, -5.8 -2.5 C-5 -6.2, 0.5 -6.8, 2.5 -3.4 C6 -4.2, 8.8 -1, 7.2 2.2 C6.6 3.2, 3.8 3.2, -6 3 Z"
+                fill="#C6DDF2"
+                stroke="#2B1B12"
+                strokeWidth="1.6"
+              />
+              <ellipse cx="-1" cy="-2" rx="3.2" ry="1.5" fill="#EAF4FD" />
+            </g>
+
+            {/* Right drifting storm cloud with animated falling raindrops */}
+            <g transform="translate(72, 60)">
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                values="72 60;69.5 62.5;72 60"
+                dur="3.1s"
+                repeatCount="indefinite"
+              />
+              <g fill="#60A5FA">
+                <ellipse cx="-2.5" cy="8" rx="1" ry="2">
+                  <animate attributeName="cy" values="4.5;14.5" dur="1.05s" begin="0.2s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.9;0" dur="1.05s" begin="0.2s" repeatCount="indefinite" />
+                </ellipse>
+                <ellipse cx="2.5" cy="10" rx="1" ry="2">
+                  <animate attributeName="cy" values="4.5;14.5" dur="1.05s" begin="0.65s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.9;0" dur="1.05s" begin="0.65s" repeatCount="indefinite" />
+                </ellipse>
+              </g>
+              <path
+                d="M-5.2 2.6 C-8 2.6, -8 -1.8, -5 -2.2 C-4.4 -5.4, 0.5 -5.8, 2.2 -3 C5.2 -3.6, 7.6 -0.8, 6.2 2 C5.8 2.8, 3.4 2.8, -5.2 2.6 Z"
+                fill="#C6DDF2"
+                stroke="#2B1B12"
+                strokeWidth="1.55"
+              />
+              <ellipse cx="-0.8" cy="-1.7" rx="2.8" ry="1.3" fill="#EAF4FD" />
+            </g>
+
+            {/* Flashing side electric lightning bolts */}
+            <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+              <polyline points="8,19 12.5,24.5 9.5,26 13.5,32" stroke="#38BDF8" strokeWidth="3.4">
+                <animate attributeName="opacity" values="0.25;0.95;0.25" dur="1.5s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="8,19 12.5,24.5 9.5,26 13.5,32" stroke="#FFFFFF" strokeWidth="1.5">
+                <animate attributeName="opacity" values="0.4;1;0.4" dur="1.5s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="72,20 67.5,25.5 70.5,27 66.5,33" stroke="#38BDF8" strokeWidth="3.4">
+                <animate attributeName="opacity" values="0.3;0.2;0.95;0.3" dur="1.7s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="72,20 67.5,25.5 70.5,27 66.5,33" stroke="#FFFFFF" strokeWidth="1.5">
+                <animate attributeName="opacity" values="0.4;0.35;1;0.4" dur="1.7s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="67,77 63,82 66,83.5 61.5,89" stroke="#38BDF8" strokeWidth="3">
+                <animate attributeName="opacity" values="0.2;0.9;0.2" dur="1.9s" begin="0.5s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="67,77 63,82 66,83.5 61.5,89" stroke="#FFFFFF" strokeWidth="1.35">
+                <animate attributeName="opacity" values="0.35;1;0.35" dur="1.9s" begin="0.5s" repeatCount="indefinite" />
+              </polyline>
+            </g>
+
+            {/* ANIMATED SPINNING TYPHOON TORNADO FUNNEL BASE (NO LEGS!) */}
+            <g>
+              <path
+                d="M27 74.5 C28 81, 33.5 88, 39.2 94.5 Q40.5 96.2 42 94 C47.5 88, 52 81, 53 74.5 Z"
+                fill="#8EAAC5"
+                stroke="#2B1B12"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+              {/* 5 tapering animated spinning cyclone coils */}
+              <ellipse cx="40" cy="76.8" rx="13" ry="3.2" fill="#B8CFE4" stroke="#2B1B12" strokeWidth="1.6">
+                <animate attributeName="cx" values="38.4;41.6;38.4" dur="0.72s" repeatCount="indefinite" />
+              </ellipse>
+              <ellipse cx="40" cy="80.6" rx="10.4" ry="2.8" fill="#8EAAC5" stroke="#2B1B12" strokeWidth="1.6">
+                <animate attributeName="cx" values="41.5;38.5;41.5" dur="0.68s" repeatCount="indefinite" />
+              </ellipse>
+              <ellipse cx="40" cy="84.2" rx="8" ry="2.4" fill="#B8CFE4" stroke="#2B1B12" strokeWidth="1.55">
+                <animate attributeName="cx" values="38.8;41.2;38.8" dur="0.64s" repeatCount="indefinite" />
+              </ellipse>
+              <ellipse cx="40" cy="87.6" rx="5.6" ry="1.9" fill="#6B88A5" stroke="#2B1B12" strokeWidth="1.5">
+                <animate attributeName="cx" values="41;39;41" dur="0.6s" repeatCount="indefinite" />
+              </ellipse>
+              <ellipse cx="40" cy="90.6" rx="3.4" ry="1.4" fill="#8EAAC5" stroke="#2B1B12" strokeWidth="1.4">
+                <animate attributeName="cx" values="39;41;39" dur="0.55s" repeatCount="indefinite" />
+              </ellipse>
+              {/* Animated orbiting wind swirl around tornado */}
+              <path
+                d="M24 85.5 Q40 91.5 56 84.5"
+                fill="none"
+                stroke="#EAF4FD"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                opacity="0.88"
+              >
+                <animateTransform attributeName="transform" type="translate" values="-2 0;2 0;-2 0" dur="1.1s" repeatCount="indefinite" />
+              </path>
+              {/* Little base cloud puff */}
+              <path
+                d="M24.5 91.2 C22 90.8, 22.5 87.2, 25.5 87.2 C27 84.4, 31.5 84.8, 32.5 87.6 C35.2 88, 35.2 91.2, 32 91.2 Z"
+                fill="#EAF4FD"
+                stroke="#2B1B12"
+                strokeWidth="1.5"
+              >
+                <animateTransform attributeName="transform" type="translate" values="-1.5 0;1.8 -1; -1.5 0" dur="1.8s" repeatCount="indefinite" />
+              </path>
+            </g>
+
+            {/* Billowing wind-blown dark back hair */}
+            <path
+              d="M21 24 C15.5 32, 16 41.5, 10.5 49 Q15 53.5 20.5 51 Q17.5 57 24 57.5 L56 57.5 Q62.5 57 59.5 51 Q65 53.5 69.5 49 C64 41.5, 64.5 32, 59 24 Z"
+              fill="#3A2A22"
+              stroke="#2B1B12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            >
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values="-1.5 40 24;1.5 40 24;-1.5 40 24"
+                dur="2.1s"
+                repeatCount="indefinite"
+              />
+            </path>
+
+            {/* Stormy slate-blue typhoon bell-sleeve dress */}
+            <path
+              d="M31 49.5 L49 49.5 C52 58, 55.5 66, 58.5 73 Q40 77.5 21.5 73 C24.5 66, 28 58, 31 49.5 Z"
+              fill="#527FA8"
+              stroke="#2B1B12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path d="M31.5 51 L24.5 71.8 L31 72.8 L35.5 51 Z" fill="#3B6287" />
+            <ellipse cx="45" cy="61" rx="4.2" ry="7.8" fill="#73A0C7" opacity="0.65" />
+            {/* Collar cloud trim & delicate skirt wind spirals */}
+            <path d="M33.5 49.8 Q40 53.5 46.5 49.8" fill="none" stroke="#EAF4FD" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M33.5 66.5 C31 66.5, 30.2 63.8, 32.2 62.6 C34.2 61.4, 36.6 63.4, 35.6 65.4 C34.9 66.6, 33.2 66.4, 33.2 65" fill="none" stroke="#E0F2FE" strokeWidth="1.2" strokeLinecap="round" opacity="0.82" />
+            <path d="M46.5 66.5 C49 66.5, 49.8 63.8, 47.8 62.6 C45.8 61.4, 43.4 63.4, 44.4 65.4 C45.1 66.6, 46.8 66.4, 46.8 65" fill="none" stroke="#E0F2FE" strokeWidth="1.2" strokeLinecap="round" opacity="0.82" />
+
+            {/* Glowing chest lightning bolt emblem */}
+            <ellipse cx="40" cy="59" rx="5.2" ry="7.2" fill="#38BDF8" opacity="0.45">
+              <animate attributeName="opacity" values="0.28;0.78;0.28" dur="1.4s" repeatCount="indefinite" />
+            </ellipse>
+            <polygon
+              points="42,52.2 36.8,59 40.4,59 38,66 43.6,58.2 40.1,58.2"
+              fill="#FFFFFF"
+              stroke="#38BDF8"
+              strokeWidth="1.05"
+              strokeLinejoin="round"
+            />
+
+            {/* Puffy scalloped storm-cloud dress hem */}
+            <g fill="#C6DDF2" stroke="#2B1B12" strokeWidth="1.85">
+              <circle cx="23.5" cy="72.8" r="4.5" />
+              <circle cx="30" cy="74.2" r="4.3" />
+              <circle cx="36.8" cy="74.8" r="4.6" />
+              <circle cx="43.2" cy="74.8" r="4.6" />
+              <circle cx="50" cy="74.2" r="4.3" />
+              <circle cx="56.5" cy="72.8" r="4.5" />
+            </g>
+            <g fill="#EAF4FD">
+              <circle cx="23.5" cy="72" r="2.7" />
+              <circle cx="30" cy="73.4" r="2.6" />
+              <circle cx="36.8" cy="74" r="2.8" />
+              <circle cx="43.2" cy="74" r="2.8" />
+              <circle cx="50" cy="73.4" r="2.6" />
+              <circle cx="56.5" cy="72" r="2.7" />
+            </g>
+
+            {/* Left raised summoning bell-sleeve arm */}
+            {!hideLeftArm && (
+              <g transform={`translate(31, 54.5) rotate(${isHugPose ? 26 : 12})`}>
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  additive="sum"
+                  values="-5 0 0;5 0 0;-5 0 0"
+                  dur="2s"
+                  repeatCount="indefinite"
+                />
+                <path d="M0 -3.2 Q-6.5 -4.6 -12.5 -5.8 L-12.5 5.6 Q-6 4.4 0 3.1 Z" fill="#527FA8" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+                <rect x="-13.4" y="-5.8" width="3.8" height="11.4" rx="1.8" fill="#EAF4FD" stroke="#2B1B12" strokeWidth="1.8" />
+                <ellipse cx="-15.4" cy="0" rx="3.2" ry="2.5" fill={skinTone} stroke="#2B1B12" strokeWidth="1.9" />
+              </g>
+            )}
+
+            {/* Right raised summoning bell-sleeve arm */}
+            {!hideRightArm && (
+              <g transform={`translate(49, 54.5) rotate(${isHugPose ? -26 : -12})`}>
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  additive="sum"
+                  values="5 0 0;-5 0 0;5 0 0"
+                  dur="2s"
+                  repeatCount="indefinite"
+                />
+                <path d="M0 -3.2 Q6.5 -4.6 12.5 -5.8 L12.5 5.6 Q6 4.4 0 3.1 Z" fill="#527FA8" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+                <rect x="9.6" y="-5.8" width="3.8" height="11.4" rx="1.8" fill="#EAF4FD" stroke="#2B1B12" strokeWidth="1.8" />
+                <ellipse cx="15.4" cy="0" rx="3.2" ry="2.5" fill={skinTone} stroke="#2B1B12" strokeWidth="1.9" />
+              </g>
+            )}
+
+            {/* Chibi Head, Face & Wind-Blown Front Hair */}
+            <circle cx="23.2" cy="34.5" r="3.1" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <circle cx="56.8" cy="34.5" r="3.1" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <ellipse cx="40" cy="33" rx="16.4" ry="14.1" fill={skinTone} stroke="#2B1B12" strokeWidth="2.2" />
+            {/* Rosy blush cheeks */}
+            <ellipse cx="29.6" cy="37.6" rx="3.2" ry="1.95" fill="#F08C92" opacity="0.72" />
+            <ellipse cx="50.4" cy="37.6" rx="3.2" ry="1.95" fill="#F08C92" opacity="0.72" />
+            {/* Sparkling chibi eyes */}
+            <ellipse cx="33.2" cy="33.6" rx="2.75" ry="3.2" fill="#1E293B" />
+            <circle cx="32.4" cy="32.3" r="1.05" fill="#FFFFFF" />
+            <circle cx="34.1" cy="34.9" r="0.6" fill="#7DD3FC" />
+            <ellipse cx="46.8" cy="33.6" rx="2.75" ry="3.2" fill="#1E293B" />
+            <circle cx="46" cy="32.3" r="1.05" fill="#FFFFFF" />
+            <circle cx="47.7" cy="34.9" r="0.6" fill="#7DD3FC" />
+            {/* Eyebrows & sweet smile */}
+            <path d="M30.5 29 Q33.2 27.2 35.8 29 M44.2 29 Q46.8 27.2 49.5 29" fill="none" stroke="#2B1B12" strokeWidth="1.65" strokeLinecap="round" />
+            <path d="M36.8 38.2 Q40 41.2 43.2 38.2" fill="none" stroke="#2B1B12" strokeWidth="1.9" strokeLinecap="round" />
+
+            {/* Swept dark storm bangs */}
+            <path
+              d="M23.4 33.8 C22.4 21.5, 29.4 15.5, 40 15.5 C50.6 15.5, 57.6 21.5, 56.6 33.8 Q51.5 26.8 44.5 23 Q42.5 28.8 36.5 30 Q38.5 25.5 37.5 23 Q31.5 26.8 23.4 33.8 Z"
+              fill="#3A2A22"
+              stroke="#2B1B12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path d="M31.5 20.5 Q40 17.8 48.5 20.5" fill="none" stroke="#553E33" strokeWidth="1.6" strokeLinecap="round" />
+
+            {/* Crackling hair lightning arcs on crown temples */}
+            <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+              <polyline points="30.5,18.5 27.2,22.8 30,24.2 26.5,28.5" stroke="#38BDF8" strokeWidth="2.8">
+                <animate attributeName="opacity" values="0.3;1;0.35" dur="1.55s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="30.5,18.5 27.2,22.8 30,24.2 26.5,28.5" stroke="#FFFFFF" strokeWidth="1.3">
+                <animate attributeName="opacity" values="0.5;1;0.5" dur="1.55s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="49.5,18.5 52.8,22.8 50,24.2 53.5,28.5" stroke="#38BDF8" strokeWidth="2.8">
+                <animate attributeName="opacity" values="0.35;0.3;1;0.35" dur="1.75s" repeatCount="indefinite" />
+              </polyline>
+              <polyline points="49.5,18.5 52.8,22.8 50,24.2 53.5,28.5" stroke="#FFFFFF" strokeWidth="1.3">
+                <animate attributeName="opacity" values="0.5;0.45;1;0.5" dur="1.75s" repeatCount="indefinite" />
+              </polyline>
+            </g>
+
+            {/* Floating animated ring-shaped storm-cloud halo above head */}
+            <g transform="translate(40, 10.5)">
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                values="40 10.5;40 8.2;40 10.5"
+                dur="2.1s"
+                repeatCount="indefinite"
+              />
+              <path
+                d="M-12.5 0.5 C-16.5 -0.5, -16.2 -5.5, -10.5 -5.8 C-7.2 -8.8, -1 -8.5, 1.8 -5.8 C7.5 -8.4, 14.5 -5.8, 14.8 -1.2 C16.8 2.2, 12.2 5.5, 7.2 4.6 C3.5 6.4, -3.5 6.4, -7.2 4.6 C-12.5 5.4, -16 2.6, -12.5 0.5 Z M-7.6 -0.8 A7.6 2.3 0 1 0 7.6 -0.8 A7.6 2.3 0 1 0 -7.6 -0.8 Z"
+                fill="#C6DDF2"
+                fillRule="evenodd"
+                stroke="#2B1B12"
+                strokeWidth="1.85"
+                strokeLinejoin="round"
+              />
+              <ellipse cx="-6.5" cy="-4.3" rx="3.6" ry="1.5" fill="#EAF4FD" />
+              <ellipse cx="6.5" cy="-4" rx="3.6" ry="1.5" fill="#EAF4FD" />
+              <ellipse cx="0" cy="3.5" rx="4.4" ry="1.2" fill="#EAF4FD" />
+              <path d="M-16.2 -1.2 Q-18.8 -3.5 -15.8 -5.6 M16.2 -1.2 Q18.8 -3.5 15.8 -5.6" fill="none" stroke="#527FA8" strokeWidth="1.25" strokeLinecap="round" />
+            </g>
+
+            {/* Foreground animated swirling wind gust ribbons */}
+            <g fill="none" strokeLinecap="round">
+              <path d="M10 38 C9.5 46, 17 49.5, 24 51.5" stroke="#527FA8" strokeWidth="3.2" opacity="0.65">
+                <animateTransform attributeName="transform" type="translate" values="-1.2 0;1.2 -1.2;-1.2 0" dur="1.9s" repeatCount="indefinite" />
+              </path>
+              <path d="M10 38 C9.5 46, 17 49.5, 24 51.5" stroke="#F0F9FF" strokeWidth="1.9">
+                <animateTransform attributeName="transform" type="translate" values="-1.2 0;1.2 -1.2;-1.2 0" dur="1.9s" repeatCount="indefinite" />
+              </path>
+              <path d="M70 39 C70.5 47, 63 50.5, 56 52.5" stroke="#527FA8" strokeWidth="3.2" opacity="0.65">
+                <animateTransform attributeName="transform" type="translate" values="1.2 0;-1.2 -1.2;1.2 0" dur="1.9s" repeatCount="indefinite" />
+              </path>
+              <path d="M70 39 C70.5 47, 63 50.5, 56 52.5" stroke="#F0F9FF" strokeWidth="1.9">
+                <animateTransform attributeName="transform" type="translate" values="1.2 0;-1.2 -1.2;1.2 0" dur="1.9s" repeatCount="indefinite" />
+              </path>
+              {/* Waist sweeping storm wind ribbon */}
+              <path d="M19 67.5 C32 74.5, 52 75, 65 65.5" stroke="#527FA8" strokeWidth="3.4" opacity="0.68">
+                <animateTransform attributeName="transform" type="translate" values="-1.8 0;1.8 0;-1.8 0" dur="1.6s" repeatCount="indefinite" />
+              </path>
+              <path d="M19 67.5 C32 74.5, 52 75, 65 65.5" stroke="#F0F9FF" strokeWidth="2.05">
+                <animateTransform attributeName="transform" type="translate" values="-1.8 0;1.8 0;-1.8 0" dur="1.6s" repeatCount="indefinite" />
+              </path>
+            </g>
+          </g>
+        </g>
+      </svg>
+    );
+  }
+  if (profile.outfitStyle === 'mikee-mermaid') {
+    const skinTone = profile.skin || '#F9CFAF';
+    return (
+      <svg
+        viewBox="0 0 100 112"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Mermaid Legend Limited skin`}
+      >
+        <defs>
+          <linearGradient id="mikeeMermaidTailGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7CEAD8" />
+            <stop offset="55%" stopColor="#9BDDF6" />
+            <stop offset="100%" stopColor="#C8B8F8" />
+          </linearGradient>
+        </defs>
+        <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
+          <ellipse cx="40" cy="96" rx="22" ry="6" fill="#5EEAD4" opacity="0.26" />
+          <g>
+            <animateTransform attributeName="transform" type="translate" values="0 -1.5;0 2;0 -1.5" dur="2.2s" repeatCount="indefinite" />
+            {/* Mermaid tail & forked fluke */}
+            <g transform="translate(40, 61.5)">
+              <path d="M-10.2 0 C-13.8 9.8, -8.5 21.5, 2.5 22.8 C10.5 22.5, 13.8 15.8, 10.2 0 Z" fill="url(#mikeeMermaidTailGrad)" stroke="#2B1B12" strokeWidth="2.1" />
+              <path d="M-9.5 2.2 Q-16.5 0.5 -16.2 6.2 Q-12.2 8.6 -9.2 6.2 Z" fill="#DDD6FE" opacity="0.88" stroke="#52789A" strokeWidth="1.3" />
+              <path d="M9.5 2.2 Q16.5 0.5 16.2 6.2 Q12.2 8.6 9.2 6.2 Z" fill="#DDD6FE" opacity="0.88" stroke="#52789A" strokeWidth="1.3" />
+              <g transform="translate(9.6, 18.2)">
+                <animateTransform attributeName="transform" type="rotate" values="-8 0 0;8 0 0;-8 0 0" dur="1.9s" repeatCount="indefinite" additive="sum" />
+                <path d="M-3 2 C1 -6.5, 9.5 -11.5, 14.5 -8.5 Q11.2 -1.5 6.2 2.5 Q11.5 4.8 14.2 9.5 C7.5 11.8, 0.5 8.2, -3 2 Z" fill="#BAE6FD" stroke="#2B1B12" strokeWidth="1.85" />
+              </g>
+            </g>
+            {/* Torso, seashell bra & pearl necklace */}
+            <rect x="31.2" y="47" width="17.6" height="15.2" rx="5.2" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <ellipse cx="35.4" cy="53.8" rx="5.2" ry="4.2" fill="#C4B5FD" stroke="#2B1B12" strokeWidth="1.7" />
+            <ellipse cx="44.6" cy="53.8" rx="5.2" ry="4.2" fill="#99F6E4" stroke="#2B1B12" strokeWidth="1.7" />
+            <path d="M29.6 61.2 Q40 65.4 50.4 61.2 Q40 58.6 29.6 61.2 Z" fill="#E0F2FE" stroke="#2B1B12" strokeWidth="1.8" />
+            {/* Arms + pearl cuffs */}
+            <g transform="translate(30.2, 50) rotate(108)">
+              <rect x="-3.1" y="-1" width="6.2" height="13.8" rx="3" fill={skinTone} stroke="#2B1B12" strokeWidth="1.9" />
+              <circle cx="0" cy="10.2" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.8" />
+            </g>
+            <g transform="translate(49.8, 50) rotate(-108)">
+              <rect x="-3.1" y="-1" width="6.2" height="13.8" rx="3" fill={skinTone} stroke="#2B1B12" strokeWidth="1.9" />
+              <circle cx="0" cy="10.2" r="1.4" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.8" />
+            </g>
+            {/* Head, short hair & starfish clip */}
+            <circle cx="23.5" cy="33.8" r="3" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <circle cx="56.5" cy="33.8" r="3" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <ellipse cx="40" cy="32" rx="16.5" ry="14.2" fill={skinTone} stroke="#2B1B12" strokeWidth="2.1" />
+            <ellipse cx="29.8" cy="36.8" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.52" />
+            <ellipse cx="50.2" cy="36.8" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.52" />
+            <ellipse cx="33.2" cy="32.8" rx="2.9" ry="3.2" fill="#1E1B1A" />
+            <circle cx="33.2" cy="33.8" r="1.7" fill="#38BDF8" />
+            <circle cx="32.3" cy="31.6" r="1.05" fill="#FFFFFF" />
+            <ellipse cx="46.8" cy="32.8" rx="2.9" ry="3.2" fill="#1E1B1A" />
+            <circle cx="46.8" cy="33.8" r="1.7" fill="#38BDF8" />
+            <circle cx="45.9" cy="31.6" r="1.05" fill="#FFFFFF" />
+            <path d="M36.6 37.8 Q40 41.2 43.4 37.8" fill="none" stroke="#2B1B12" strokeWidth="1.9" strokeLinecap="round" />
+            <path d="M22.4 32.6 C20.8 20, 28.5 12.6, 40 12.6 C51.5 12.6, 59.2 20, 57.6 32.6 Q53.2 24.4 46.2 21.8 Q42 25.5 37.8 24.6 Q33.2 22.8 22.4 32.6 Z" fill="#4A3125" stroke="#2B1B12" strokeWidth="2.1" />
+            <polygon points="51.8,18.6 53.0,21.4 56.0,21.6 53.7,23.6 54.4,26.4 51.8,24.8 49.2,26.4 49.9,23.6 47.6,21.6 50.6,21.4" fill="#FDA4AF" stroke="#2B1B12" strokeWidth="1.15" />
+            {/* Bubbles */}
+            <circle cx="19" cy="70" r="2.6" fill="#E0F2FE" stroke="#5EEAD4" strokeWidth="1.1" opacity="0.85" />
+            <circle cx="62" cy="64" r="2.2" fill="#E0F2FE" stroke="#5EEAD4" strokeWidth="1.1" opacity="0.85" />
+          </g>
+        </g>
+      </svg>
+    );
+  }
+  if (profile.outfitStyle === 'mikee-lira') {
+    const skinTone = profile.skin || '#F9CFAF';
+    return (
+      <svg
+        viewBox="0 0 100 112"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Lira Special skin`}
+      >
+        <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
+          <ellipse cx="40" cy="88" rx="21" ry="6" fill="#2B1B12" opacity="0.2" />
+          {/* Sheer royal-blue cape */}
+          <path d="M28.5 48.5 Q20 65 17.5 78.5 Q24.5 81.5 31 77 L49 77 Q55.5 81.5 62.5 78.5 Q60 65 51.5 48.5 Z" fill="#3B62C4" opacity="0.85" stroke="#1E3A8A" strokeWidth="1.8" />
+          {/* Gown & tabard */}
+          <path d="M29.8 58 Q23.5 74.5 25 84.2 Q40 87.8 55 84.2 Q56.5 74.5 50.2 58 Z" fill="#E2EAF4" stroke="#2B1B12" strokeWidth="2.1" />
+          <path d="M36.8 60 L43.2 60 L45.2 81.2 L40 84.4 L34.8 81.2 Z" fill="#2D51A2" stroke="#FFFFFF" strokeWidth="1.1" />
+          <rect x="30.2" y="47.2" width="19.6" height="12.2" rx="4" fill="#2D51A2" stroke="#2B1B12" strokeWidth="2" />
+          <rect x="29.6" y="57.6" width="20.8" height="3.6" rx="1.3" fill="#E2EAF4" stroke="#1E3A8A" strokeWidth="1.3" />
+          {/* Arms + gold cuffs */}
+          <g transform="translate(28.8, 50.2) rotate(-16)">
+            <rect x="-2.9" y="-0.5" width="5.8" height="13.8" rx="2.8" fill={skinTone} stroke="#2B1B12" strokeWidth="1.85" />
+            <rect x="-3.2" y="7.6" width="6.4" height="4" rx="1.2" fill="#FBBF24" stroke="#92400E" strokeWidth="1.1" />
+          </g>
+          <g transform="translate(51.2, 50.2) rotate(16)">
+            <rect x="-2.9" y="-0.5" width="5.8" height="13.8" rx="2.8" fill={skinTone} stroke="#2B1B12" strokeWidth="1.85" />
+            <rect x="-3.2" y="7.6" width="6.4" height="4" rx="1.2" fill="#FBBF24" stroke="#92400E" strokeWidth="1.1" />
+          </g>
+          {/* Soft bridal fairytale low bun wave puffs + face + earrings + airy curtain crown + tendrils + floral vine */}
+          <path d="M27.0 30.2 C18.8 30.6, 17.2 37.6, 20.6 41.2 C22.2 43.6, 26.8 42.8, 27.8 39.2 Z" fill="#4A3327" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M53.0 30.2 C61.2 30.6, 62.8 37.6, 59.4 41.2 C57.8 43.6, 53.2 42.8, 52.2 39.2 Z" fill="#4A3327" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M20.8 38.2 A2.8 2.8 0 0 1 22.0 34.0 M59.2 38.2 A2.8 2.8 0 0 0 58.0 34.0" fill="none" stroke="#7A5946" strokeWidth="1.1" strokeLinecap="round" />
+          <ellipse cx="40" cy="32" rx="16.5" ry="14.2" fill={skinTone} stroke="#2B1B12" strokeWidth="2.1" />
+          <ellipse cx="21.8" cy="39.2" rx="1.6" ry="2.5" fill="#3B82F6" stroke="#1E293B" strokeWidth="1" />
+          <ellipse cx="58.2" cy="39.2" rx="1.6" ry="2.5" fill="#3B82F6" stroke="#1E293B" strokeWidth="1" />
+          <ellipse cx="29.8" cy="36.8" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.52" />
+          <ellipse cx="50.2" cy="36.8" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.52" />
+          <ellipse cx="33.2" cy="32.8" rx="2.9" ry="3.2" fill="#1E1B1A" />
+          <circle cx="33.2" cy="33.8" r="1.65" fill="#38BDF8" />
+          <circle cx="32.3" cy="31.6" r="1.05" fill="#FFFFFF" />
+          <ellipse cx="46.8" cy="32.8" rx="2.9" ry="3.2" fill="#1E1B1A" />
+          <circle cx="46.8" cy="33.8" r="1.65" fill="#38BDF8" />
+          <circle cx="45.9" cy="31.6" r="1.05" fill="#FFFFFF" />
+          <path d="M36.6 37.8 Q40 41.2 43.4 37.8" fill="none" stroke="#2B1B12" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M22.2 33.6 C20.0 21.8, 26.8 12.6, 37.6 12.2 Q40 12.8 42.4 12.2 C53.2 12.6, 60.0 21.8, 57.8 33.6 Q54.2 26.2 49.4 22.8 Q44.2 20.6 40 21.8 Q35.8 20.6 30.6 22.8 Q25.8 26.2 22.2 33.6 Z" fill="#4A3327" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M38.6 14.8 Q31.2 15.6 26.2 23.0 M41.4 14.8 Q48.8 15.6 53.8 23.0" fill="none" stroke="#7A5946" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M40.0 12.8 Q39.8 17.6 40.0 21.2" fill="none" stroke="#332118" strokeWidth="1.1" strokeLinecap="round" />
+          <path d="M25.2 27.2 C22.4 31.8, 26.2 34.4, 24.4 38.6" fill="none" stroke="#2B1B12" strokeWidth="3.0" strokeLinecap="round" />
+          <path d="M25.2 27.2 C22.4 31.8, 26.2 34.4, 24.4 38.6" fill="none" stroke="#4A3327" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M54.8 27.2 C57.6 31.8, 53.8 34.4, 55.6 38.6" fill="none" stroke="#2B1B12" strokeWidth="3.0" strokeLinecap="round" />
+          <path d="M54.8 27.2 C57.6 31.8, 53.8 34.4, 55.6 38.6" fill="none" stroke="#4A3327" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M24.2 25.0 Q40 14.2 55.8 25.0" fill="none" stroke="#D97706" strokeWidth="1.3" />
+          <path d="M28.2 22.4 Q29.8 20.0 32.2 20.2 Q30.2 22.4 28.2 22.4 Z" fill="#F59E0B" stroke="#92400E" strokeWidth="0.6" />
+          <path d="M51.8 22.4 Q50.2 20.0 47.8 20.2 Q49.8 22.4 51.8 22.4 Z" fill="#F59E0B" stroke="#92400E" strokeWidth="0.6" />
+          {[[25.4, 24.4], [32.2, 19.8], [40, 17.4], [47.8, 19.8], [54.6, 24.4]].map(([bx, by], idx) => (
+            <circle key={idx} cx={bx} cy={by} r={bx === 40 ? 2.5 : 2.1} fill="#FCD34D" stroke="#92400E" strokeWidth="0.9" />
+          ))}
+        </g>
+      </svg>
+    );
+  }
+  if (profile.outfitStyle === 'lans-divine-savior') {
+    const skinTone = profile.skin || '#F9D1B4';
+    return (
+      <svg
+        viewBox="-14 -2 128 116"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Divine Savior Legend Limited skin`}
+      >
+        <defs>
+          <radialGradient id="dsHaloRing" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FEF3C7" stopOpacity="0.85" />
+            <stop offset="52%" stopColor="#FDE047" stopOpacity="0.38" />
+            <stop offset="78%" stopColor="#7DD3FC" stopOpacity="0.30" />
+            <stop offset="100%" stopColor="#7DD3FC" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="dsCrystalGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.88" />
+            <stop offset="55%" stopColor="#38BDF8" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="dsGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FEF08A" />
+            <stop offset="50%" stopColor="#F2BC45" />
+            <stop offset="100%" stopColor="#B87B1E" />
+          </linearGradient>
+          <linearGradient id="dsHairGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#F5D89A" />
+            <stop offset="55%" stopColor="#E6B86A" />
+            <stop offset="100%" stopColor="#B8843B" />
+          </linearGradient>
+          <linearGradient id="dsDressGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFFDF8" />
+            <stop offset="70%" stopColor="#F6F1E6" />
+            <stop offset="100%" stopColor="#DDD5C5" />
+          </linearGradient>
+          <linearGradient id="dsWingWhite" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#DCE7F4" />
+            <stop offset="50%" stopColor="#F8FBFF" />
+            <stop offset="100%" stopColor="#FFFFFF" />
+          </linearGradient>
+          <linearGradient id="dsGemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#E0F2FE" />
+            <stop offset="45%" stopColor="#56C8FA" />
+            <stop offset="100%" stopColor="#0284C7" />
+          </linearGradient>
+        </defs>
+        <g transform={flipX ? 'translate(90, 8) scale(-1, 1)' : 'translate(10, 8)'}>
+          {/* Celestial golden-amber & sky-blue ground halo ring */}
+          <ellipse cx="40" cy="88.5" rx="34" ry="12.5" fill="url(#dsHaloRing)" />
+          <ellipse cx="40" cy="88.0" rx="15" ry="4.5" fill="#784818" opacity="0.16" />
+          <ellipse cx="40" cy="88.5" rx="25" ry="8.4" fill="none" stroke="#F5B942" strokeWidth="2.2" opacity="0.88" />
+          <ellipse cx="40" cy="88.3" rx="22" ry="7.0" fill="none" stroke="#FFFBEB" strokeWidth="1.0" opacity="0.92" />
+
+          {/* Symmetrical Layered Gold & White Angel Wings */}
+          {([-1, 1] as const).map((dir) => (
+            <g key={dir} transform={`translate(${40 + dir * 5.5}, 51) scale(${dir}, 1)`}>
+              {/* Outer snowy-white angel feathers */}
+              <path d="M2 7.5 Q12 8.5 20.4 11.4 Q14.5 13.4 6 11.5 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M4 5.5 Q16 4.5 26.8 5.8 Q20.5 9.2 11 9.5 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M5 3 Q19 0 32.5 -1.6 Q25.5 3.5 14 6 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M6 0 Q21 -6 36.8 -10.8 Q29.5 -3.5 16 2 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M5 -3 Q21 -12 39.2 -21 Q33.5 -11 18 -3 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M3 -6 Q18 -18 37.5 -31.5 Q34 -19 18 -8 Z" fill="url(#dsWingWhite)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+              {/* Inner curved golden feather armor */}
+              <path d="M0 7.2 Q7.5 7.4 13.4 8.6 Q9.2 11.4 2.2 10.6 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+              <path d="M0.5 4.8 Q10 3.2 18.2 3.2 Q13.5 7.4 5.5 8.6 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+              <path d="M0.5 2.2 Q11.5 -1.2 22.4 -3.8 Q17.8 2.2 8.2 5.5 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+              <path d="M0 -0.5 Q12.5 -6.5 25.2 -12 Q20.8 -4.2 9.5 1.8 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+              <path d="M-1 -3.5 Q11 -12 25.5 -21.5 Q22.5 -11.5 10 -2.5 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+            </g>
+          ))}
+
+          {/* Wavy honey-blonde back hair behind shoulders */}
+          <path d="M23.8 32 C19.6 42, 23.2 50.5, 21.4 59.8 Q25.2 65.2 30.2 63 L49.8 63 Q54.8 65.2 58.6 59.8 C56.8 50.5, 60.4 42, 56.2 32 Z" fill="url(#dsHairGrad)" stroke="#2B1B12" strokeWidth="2.05" strokeLinejoin="round" />
+
+          {/* Legs + tall golden lace-up gladiator sandals */}
+          {[35.5, 44.5].map((lx) => (
+            <g key={lx} transform={`translate(${lx}, 72.2)`}>
+              <rect x="-3.4" y="-1" width="6.8" height="15.2" rx="3.2" fill={skinTone} stroke="#2B1B12" strokeWidth="1.9" />
+              <rect x="-3.7" y="9.8" width="7.4" height="4.6" rx="2" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.6" />
+              <path d="M-2.7 2.2 L2.7 2.2 M-2.7 2.4 L2.7 6.2 M2.7 2.4 L-2.7 6.2 M-2.7 6.2 L2.7 9.4 M2.7 6.2 L-2.7 9.4" stroke="#B87B1E" strokeWidth="1.3" strokeLinecap="round" />
+            </g>
+          ))}
+
+          {/* Left arm (relaxed outward) with gold bangle & wrist cuff */}
+          <g transform="translate(28, 51.2) rotate(24)">
+            <rect x="-2.9" y="-1.2" width="5.8" height="13.8" rx="2.8" fill={skinTone} stroke="#2B1B12" strokeWidth="1.85" />
+            <rect x="-3.1" y="2.6" width="6.2" height="2.2" rx="0.9" fill="#F2BC45" stroke="#6E4511" strokeWidth="1.0" />
+            <rect x="-3.15" y="8.2" width="6.3" height="3.0" rx="1.0" fill="url(#dsGoldGrad)" stroke="#6E4511" strokeWidth="1.05" />
+          </g>
+
+          {/* Ivory-white pleated short goddess dress + gold hem */}
+          <path d="M31 57.4 C27.8 64.5, 26.6 70.8, 27.4 74.2 Q40 77.6 52.6 74.2 C53.4 70.8, 52.2 64.5, 49 57.4 Z" fill="url(#dsDressGrad)" stroke="#2B1B12" strokeWidth="2.05" strokeLinejoin="round" />
+          <path d="M33.8 61.2 Q33 67.8 32.3 73.8 M37.8 61.2 Q37.5 67.8 37.3 74.2 M42.2 61.2 Q42.5 67.8 42.7 74.2 M46.2 61.2 Q47 67.8 47.7 73.8" fill="none" stroke="#CFC6B4" strokeWidth="1.0" strokeLinecap="round" />
+          <path d="M28.2 72.8 Q40 76.0 51.8 72.8" fill="none" stroke="#F2BC45" strokeWidth="2.15" strokeLinecap="round" />
+
+          {/* Ivory bodice, gold collar straps, gold corset waist belt & glowing blue crystal brooch */}
+          <rect x="30.4" y="47.4" width="19.2" height="10.6" rx="3.8" fill="#FFFDF8" stroke="#2B1B12" strokeWidth="1.95" />
+          <path d="M35.2 47.2 Q40 51.8 44.8 47.2 Z" fill={skinTone} />
+          <path d="M33.2 47.6 Q36.5 51.8 40 52.2 Q43.5 51.8 46.8 47.6" fill="none" stroke="#F2BC45" strokeWidth="1.85" strokeLinecap="round" />
+          <path d="M30 56.4 Q40 57.6 50 56.4 L49.5 61.2 Q44.5 61.8 40 63.4 Q35.5 61.8 30.5 61.2 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
+          <path d="M35.2 57.1 L35.5 61.4 M40 57.6 L40 62.8 M44.8 57.1 L44.5 61.4" stroke="#6E4511" strokeWidth="0.85" />
+          <circle cx="40" cy="52" r="4.8" fill="url(#dsCrystalGlow)" />
+          <ellipse cx="40" cy="52" rx="2.7" ry="3.2" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.05" />
+          <polygon points="40,49.4 41.9,52 40,54.6 38.1,52" fill="url(#dsGemGrad)" />
+          <circle cx="39.4" cy="51.1" r="0.65" fill="#FFFFFF" />
+
+          {/* Winged Golden Crystal Staff held diagonally outward on viewer's right */}
+          <g transform="translate(54.5, 59.8) rotate(22)">
+            <circle cx="0" cy="-30.5" r="12" fill="url(#dsCrystalGlow)" />
+            <path d="M-1.45 -20.5 L1.45 -20.5 L1.1 22 L0 26.2 L-1.1 22 Z" fill="#E2E8F0" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M-1.5 20.5 L1.5 20.5 L0 26.6 Z" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.2" strokeLinejoin="round" />
+            <rect x="-2.6" y="-23" width="5.2" height="3.4" rx="1.2" fill="#FEF08A" stroke="#2B1B12" strokeWidth="1.25" />
+            <path d="M-1.2 -22.2 C-7.2 -23.5, -11.8 -28.8, -11.4 -38.8 C-7.2 -35.2, -5.2 -31, -4.6 -26.5 Q-2.8 -25.2 -0.8 -24.8 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M1.2 -22.2 C7.2 -23.5, 11.8 -28.8, 11.4 -38.8 C7.2 -35.2, 5.2 -31, 4.6 -26.5 Q2.8 -25.2 0.8 -24.8 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M-3 -23.4 Q-9.5 -24.2 -13.2 -28.6 Q-8.6 -28 -4.5 -25.8 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M3 -23.4 Q9.5 -24.2 13.2 -28.6 Q8.6 -28 4.5 -25.8 Z" fill="url(#dsGoldGrad)" stroke="#2B1B12" strokeWidth="1.4" strokeLinejoin="round" />
+            <polygon points="0,-37.2 4,-31.2 0,-24.8 -4,-31.2" fill="url(#dsGemGrad)" stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
+            <polygon points="0,-35.6 -2.3,-31.2 0,-29.6 1.2,-31.8" fill="#FFFFFF" opacity="0.85" />
+          </g>
+
+          {/* Right arm holding staff */}
+          <g transform="translate(51.8, 51) rotate(-25)">
+            <rect x="-2.9" y="-1.2" width="5.8" height="13.8" rx="2.8" fill={skinTone} stroke="#2B1B12" strokeWidth="1.85" />
+            <rect x="-3.1" y="2.6" width="6.2" height="2.2" rx="0.9" fill="#F2BC45" stroke="#6E4511" strokeWidth="1.0" />
+            <rect x="-3.15" y="8.2" width="6.3" height="3.0" rx="1.0" fill="url(#dsGoldGrad)" stroke="#6E4511" strokeWidth="1.05" />
+          </g>
+
+          {/* Cute smiling chibi face */}
+          <ellipse cx="40" cy="32.8" rx="15.8" ry="13.6" fill={skinTone} stroke="#2B1B12" strokeWidth="2.15" />
+          <ellipse cx="30.2" cy="37.2" rx="3.1" ry="1.85" fill="#F48490" opacity="0.55" />
+          <ellipse cx="49.8" cy="37.2" rx="3.1" ry="1.85" fill="#F48490" opacity="0.55" />
+          <ellipse cx="33.6" cy="33.2" rx="2.55" ry="2.85" fill="#1E1612" />
+          <circle cx="32.75" cy="32.0" r="1.0" fill="#FFFFFF" />
+          <circle cx="34.35" cy="34.4" r="0.48" fill="#FFFFFF" />
+          <ellipse cx="46.4" cy="33.2" rx="2.55" ry="2.85" fill="#1E1612" />
+          <circle cx="45.55" cy="32.0" r="1.0" fill="#FFFFFF" />
+          <circle cx="47.15" cy="34.4" r="0.48" fill="#FFFFFF" />
+          <path d="M31.2 28.6 Q33.6 27.6 36 28.6 M44 28.6 Q46.4 27.6 48.8 28.6" fill="none" stroke="#B8843B" strokeWidth="1.25" strokeLinecap="round" />
+          <path d="M37.2 37.8 Q40 40.4 42.8 37.8" fill="none" stroke="#2B1B12" strokeWidth="1.85" strokeLinecap="round" />
+
+          {/* Flowing wavy honey-blonde crown + braided gold circlet */}
+          <path d="M40 15.8 C28 15.6, 21.8 22.8, 22.8 34.2 C23.2 41.2, 21.2 46.8, 23.8 53.5 Q26.8 51.2 27.2 46.2 C25.2 40.2, 25 32, 28.8 27.2 Q34.5 22.8 40 24.4 Q45.5 22.8 51.2 27.2 C55 32, 54.8 40.2, 52.8 46.2 Q53.2 51.2 56.2 53.5 C58.8 46.8, 56.8 41.2, 57.2 34.2 C58.2 22.8, 52 15.6, 40 15.8 Z" fill="url(#dsHairGrad)" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M38 18.2 Q30.5 19 26.2 26.8 M42 18.2 Q49.5 19 53.8 26.8" fill="none" stroke="#F5D89A" strokeWidth="1.45" strokeLinecap="round" />
+          <path d="M24.4 26.6 Q32 22.6 40 23.8 Q48 22.6 55.6 26.6" fill="none" stroke="#2B1B12" strokeWidth="4.4" strokeLinecap="round" />
+          <path d="M24.4 26.6 Q32 22.6 40 23.8 Q48 22.6 55.6 26.6" fill="none" stroke="#F2BC45" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M27.2 25.4 L29.4 24.4 M32 23.8 L34.2 23.4 M45.8 23.4 L48 23.8 M50.6 24.4 L52.8 25.4" stroke="#FEF08A" strokeWidth="1.1" strokeLinecap="round" />
+          <polygon points="36.4,22.6 40,26.2 43.6,22.6 40,21.4" fill="#F2BC45" stroke="#2B1B12" strokeWidth="1.1" strokeLinejoin="round" />
+          <circle cx="40" cy="23.7" r="1.35" fill="#56C8FA" />
+          <circle cx="39.6" cy="23.3" r="0.45" fill="#FFFFFF" />
+
+          {/* Varied-size 4-point celestial sparkles */}
+          <path d="M16 18 Q16.5 20.5 19 21 Q16.5 21.5 16 24 Q15.5 21.5 13 21 Q15.5 20.5 16 18 Z" fill="#FEF08A" />
+          <path d="M66 18 Q66.4 20.2 68.6 20.6 Q66.4 21 66 23.2 Q65.6 21 63.4 20.6 Q65.6 20.2 66 18 Z" fill="#FFFFFF" />
+          <path d="M13 62.5 Q13.4 64.6 15.5 65 Q13.4 65.4 13 67.5 Q12.6 65.4 10.5 65 Q12.6 64.6 13 62.5 Z" fill="#BAE6FD" />
+          <path d="M68.5 59 Q69 61.5 71.5 62 Q69 62.5 68.5 65 Q68 62.5 65.5 62 Q68 61.5 68.5 59 Z" fill="#FEF08A" />
+        </g>
+      </svg>
+    );
+  }
+  if (profile.outfitStyle === 'eugene-salmon') {
+    const skinTone = profile.skin || '#F3BA8E';
+    return (
+      <svg
+        viewBox="0 0 100 112"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Salmon Legend Limited skin`}
+      >
+        <defs>
+          <linearGradient id="eugeneSalmonTailGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#F27D6B" />
+            <stop offset="65%" stopColor="#F79381" />
+            <stop offset="100%" stopColor="#FDE6D8" />
+          </linearGradient>
+        </defs>
+        <g transform={flipX ? 'translate(90, 8) scale(-1, 1)' : 'translate(10, 8)'}>
+          {/* Animated ocean-coral ripple ring */}
+          <ellipse cx="40" cy="92" rx="22" ry="6" fill="#38BDF8" opacity="0.24">
+            <animate attributeName="rx" values="19;25;19" dur="2.2s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.28;0.12;0.28" dur="2.2s" repeatCount="indefinite" />
+          </ellipse>
+          <g>
+            <animateTransform attributeName="transform" type="translate" values="0,0;0,-3.2;0,0" dur="2.0s" repeatCount="indefinite" />
+            {/* Animated forked salmon caudal tail fin ("buntot") — outer translate, inner rotate */}
+            <g transform="translate(57, 79)">
+              <g>
+                <animateTransform attributeName="transform" type="rotate" values="-118 0 0;-98 0 0;-118 0 0" dur="1.3s" repeatCount="indefinite" />
+                <path d="M-3.5 0 Q-8 7.5 -11.5 13.5 Q-2.5 8.5 0 6.2 Q2.5 8.5 11.5 13.5 Q8 7.5 3.5 0 Z" fill="url(#eugeneSalmonTailGrad)" stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M-1.8 2 Q-5.5 7.5 -8.5 11 M0 2.5 L0 5.6 M1.8 2 Q5.5 7.5 8.5 11" fill="none" stroke="#B44134" strokeWidth="1.05" strokeLinecap="round" />
+              </g>
+            </g>
+            {/* Sculpted tapering salmon fish body & tail with closed plush rounded shoulders */}
+            <path d="M27.2 49.5 Q40 45.8 52.8 49.5 L52.8 56 C53.2 61.5, 51.0 65.0, 48.0 67.5 Q54 74 58 81.2 Q56.5 83.8 52 84.5 C32 86, 22.5 73, 27 56 Z" fill="#F27D6B" stroke="#2B1B12" strokeWidth="2.3" strokeLinejoin="round" />
+            {/* Smooth cream belly panel + shimmer scale arcs */}
+            <ellipse cx="40" cy="64.5" rx="10.2" ry="11.2" fill="#FCEAD7" stroke="#E89A8B" strokeWidth="1.15" />
+            <path d="M29.5 76.2 A2.2 2.2 0 0 0 33.9 76.2 M36.3 79.5 A2.2 2.2 0 0 0 40.7 79.5 M43.8 79.2 A2.2 2.2 0 0 0 48.2 79.2 M49.3 76.5 A2.2 2.2 0 0 0 53.7 76.5" fill="none" stroke="#FFF8EE" strokeWidth="1.15" strokeLinecap="round" opacity="0.78" />
+            {/* Flapping cute pectoral fin arms — outer translate, inner rotate */}
+            <g transform="translate(28.2, 54.5)">
+              <g>
+                <animateTransform attributeName="transform" type="rotate" values="-10 0 0;-24 0 0;-10 0 0" dur="1.6s" repeatCount="indefinite" />
+                <g transform="scale(-1, 1)">
+                  <path d="M0 -2.5 Q8.5 -4.6 13.5 1.2 Q10.5 6.2 1.5 4.2 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+                  <circle cx="12.2" cy="2.2" r="2.55" fill={skinTone} stroke="#2B1B12" strokeWidth="1.55" />
+                </g>
+              </g>
+            </g>
+            <g transform="translate(51.8, 54.5)">
+              <g>
+                <animateTransform attributeName="transform" type="rotate" values="10 0 0;24 0 0;10 0 0" dur="1.6s" repeatCount="indefinite" />
+                <path d="M0 -2.5 Q8.5 -4.6 13.5 1.2 Q10.5 6.2 1.5 4.2 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+                <circle cx="12.2" cy="2.2" r="2.55" fill={skinTone} stroke="#2B1B12" strokeWidth="1.55" />
+              </g>
+            </g>
+            {/* Snug full rounded coral-salmon kigurumi hood (matches 4-way Canvas FRONT view) */}
+            <path d="M35.8 9.0 Q38.2 -3.0 40.0 -3.0 Q41.8 -3.0 44.2 9.0 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+            <path d="M38.8 -0.4 L38.8 6.8 M41.2 -0.4 L41.2 6.8" fill="none" stroke="#99362C" strokeWidth="0.95" strokeLinecap="round" />
+            <path d="M26.5 49.4 C15.2 43.5 14.0 24.5 22.0 13.5 Q29.5 5.6 40.0 5.6 Q50.5 5.6 58.0 13.5 C66.0 24.5 64.8 43.5 53.5 49.4 Q40.0 52.8 26.5 49.4 Z" fill="#F27D6B" stroke="#2B1B12" strokeWidth="2.35" strokeLinejoin="round" />
+            {/* Smooth cream/peach circular face cutout border */}
+            <ellipse cx="40.0" cy="32.2" rx="17.5" ry="15.2" fill="#FCEAD7" stroke="#2B1B12" strokeWidth="1.55" />
+            {/* Eugene cute face inside cream cutout */}
+            <ellipse cx="40.0" cy="32.4" rx="14.8" ry="12.6" fill={skinTone} stroke="#2B1B12" strokeWidth="2.05" />
+            <ellipse cx="29.8" cy="36.6" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.5" />
+            <ellipse cx="50.2" cy="36.6" rx="3.2" ry="1.9" fill="#FF7680" opacity="0.5" />
+            <ellipse cx="33.2" cy="32.5" rx="2.9" ry="3.2" fill="#1E1B1A" />
+            <circle cx="32.3" cy="31.3" r="1.05" fill="#FFFFFF" />
+            <ellipse cx="46.8" cy="32.5" rx="2.9" ry="3.2" fill="#1E1B1A" />
+            <circle cx="45.9" cy="31.3" r="1.05" fill="#FFFFFF" />
+            <path d="M36.4 37.8 Q40 41.2 43.6 37.8" fill="none" stroke="#2B1B12" strokeWidth="1.95" strokeLinecap="round" />
+            {/* Glossy upper-left arch highlight */}
+            <path d="M25.8 19.2 Q28.2 13.2 32.8 12.0" fill="none" stroke="#FDB2A4" strokeWidth="2.1" strokeLinecap="round" />
+            {/* Soft tiny fish lip curve above face opening */}
+            <path d="M36.2 13.4 Q40.0 11.4 43.8 13.4" fill="none" stroke="#99362C" strokeWidth="1.15" strokeLinecap="round" />
+            {/* Two symmetrical white-ringed salmon eyes on upper outer arch */}
+            <circle cx="29.4" cy="13.6" r="2.75" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+            <circle cx="29.6" cy="13.6" r="1.5" fill="#1E1B18" />
+            <circle cx="29.0" cy="12.9" r="0.58" fill="#FFFFFF" />
+            <circle cx="50.6" cy="13.6" r="2.75" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+            <circle cx="50.4" cy="13.6" r="1.5" fill="#1E1B18" />
+            <circle cx="49.8" cy="12.9" r="0.58" fill="#FFFFFF" />
+          </g>
+          {/* Animated rising bubbles */}
+          <circle cx="12" cy="70" r="2.8" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.1">
+            <animate attributeName="cy" values="76;46;76" dur="2.8s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.2;0.9;0.2" dur="2.8s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="69" cy="56" r="2.2" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1">
+            <animate attributeName="cy" values="66;38;66" dur="2.4s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.25;0.95;0.25" dur="2.4s" repeatCount="indefinite" />
+          </circle>
+        </g>
+      </svg>
+    );
+  }
+  if (profile.outfitStyle === 'raheel-hee-heel') {
+    const skinTone = profile.skin || '#F1BE98';
+    const isWalkPose = pose === 'walk';
+    const isHugPose = pose === 'hug';
+    return (
+      <svg
+        viewBox="0 0 100 112"
+        className={className}
+        role="img"
+        aria-label={`${profile.name} Ra Hee Heel King of Pop skin`}
+      >
+        <g transform={flipX ? 'translate(90, 6) scale(-1, 1)' : 'translate(10, 6)'}>
+          <ellipse cx="40" cy="96" rx="18" ry="5.2" fill="#2B1B12" opacity="0.2" />
+          <g className={isWalkPose ? 'animate-chibi-walk-bob' : ''}>
+            {/* Legs: cropped black pants + white crew socks + glossy black loafers */}
+            <g transform="translate(33.2, 71)">
+              <rect x="-4.8" y="0" width="9.6" height="13.5" rx="2.4" fill="#222327" stroke="#2B1B12" strokeWidth="2.1" />
+              <rect x="-3.5" y="12.6" width="7" height="4.6" rx="1.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.7" />
+              <ellipse cx="-0.6" cy="18.5" rx="5.5" ry="3.3" fill="#18191D" stroke="#2B1B12" strokeWidth="2" />
+              <ellipse cx="-1.4" cy="17.5" rx="2.2" ry="0.9" fill="#E2E8F0" opacity="0.45" />
+            </g>
+            <g transform="translate(46.8, 71)">
+              <rect x="-4.8" y="0" width="9.6" height="13.5" rx="2.4" fill="#222327" stroke="#2B1B12" strokeWidth="2.1" />
+              <rect x="-3.5" y="12.6" width="7" height="4.6" rx="1.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.7" />
+              <ellipse cx="0.6" cy="18.5" rx="5.5" ry="3.3" fill="#18191D" stroke="#2B1B12" strokeWidth="2" />
+              <ellipse cx="1.4" cy="17.5" rx="2.2" ry="0.9" fill="#E2E8F0" opacity="0.45" />
+            </g>
+
+            {/* Back curly nape hair */}
+            <path
+              d="M20.5 25 C17.5 32, 18.5 41.5, 22 46.8 Q25.5 51 31 49.5 L49 49.5 Q54.5 51 58 46.8 C61.5 41.5, 62.5 32, 59.5 25 Z"
+              fill="#282527"
+              stroke="#2B1B12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+
+            {/* Waist, belt & metallic silver buckle */}
+            <rect x="28.2" y="67" width="23.6" height="8.5" rx="2.5" fill="#222327" stroke="#2B1B12" strokeWidth="2.1" />
+            <rect x="29" y="67.8" width="22" height="2.8" fill="#111216" />
+            <rect x="37.4" y="67.4" width="5.2" height="3.5" rx="0.7" fill="#E5E7EB" stroke="#2B1B12" strokeWidth="1.25" />
+
+            {/* White V-neck tee center */}
+            <rect x="32" y="49.5" width="16" height="19.5" rx="3.4" fill="#F8FAFC" stroke="#2B1B12" strokeWidth="2" />
+            <polygon points="35.6,49.2 40,55.2 44.4,49.2" fill={skinTone} stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
+
+            {/* Open sparkling black sequin jacket panels */}
+            <path d="M27.8 49.5 L35.6 49.5 L37.8 58 L36.2 70.2 L27.4 69.8 Z" fill="#26272B" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+            <path d="M52.2 49.5 L44.4 49.5 L42.2 58 L43.8 70.2 L52.6 69.8 Z" fill="#26272B" stroke="#2B1B12" strokeWidth="2.1" strokeLinejoin="round" />
+            <path d="M34.6 50.5 L36.5 58 M45.4 50.5 L43.5 58" stroke="#94A3B8" strokeWidth="1.3" strokeLinecap="round" />
+
+            {/* Left & Right Sequin Jacket Sleeves (white/silver armband + white sparkling glove on character's right arm = viewer's left!) */}
+            {!hideLeftArm && (
+              <g transform={`translate(26.6, 53.2) rotate(${isHugPose ? 52 : 24})`}>
+                <ellipse cx="0" cy="15.4" rx="3.6" ry="3.2" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.95" />
+                <rect x="-3.4" y="12.7" width="6.8" height="2.0" rx="0.9" fill="#E2E8F0" stroke="#64748B" strokeWidth="0.9" />
+                <circle cx="-1.2" cy="15.6" r="0.8" fill="#BAE6FD" />
+                <circle cx="1.4" cy="15.2" r="0.85" fill="#E2E8F0" />
+                <rect x="-3.9" y="-1.5" width="7.8" height="15.8" rx="3.2" fill="#26272B" stroke="#2B1B12" strokeWidth="2" />
+                <rect x="-3.7" y="4.5" width="7.4" height="3.3" fill="#E5E7EB" stroke="#2B1B12" strokeWidth="1.25" />
+                <circle cx="-1.2" cy="1.8" r="0.85" fill="#FFFFFF" />
+                <circle cx="1.6" cy="10.4" r="0.85" fill="#F1F5F9" />
+              </g>
+            )}
+            {!hideRightArm && (
+              <g transform={`translate(53.4, 53.2) rotate(${isHugPose ? -52 : -24})`}>
+                <ellipse cx="0" cy="15.4" rx="3.3" ry="3" fill={skinTone} stroke="#2B1B12" strokeWidth="1.95" />
+                <rect x="-3.9" y="-1.5" width="7.8" height="15.8" rx="3.2" fill="#26272B" stroke="#2B1B12" strokeWidth="2" />
+                <circle cx="-1.3" cy="3.2" r="0.85" fill="#FFFFFF" />
+                <circle cx="1.5" cy="8.4" r="0.85" fill="#E2E8F0" />
+                <circle cx="-1.1" cy="11.6" r="0.8" fill="#FFFFFF" />
+              </g>
+            )}
+
+            {/* Animated twinkling sequin sparkles on jacket */}
+            <g fill="#F8FAFC">
+              <circle cx="30.8" cy="53.5" r="0.9">
+                <animate attributeName="opacity" values="0.3;1;0.3" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="34.2" cy="61.5" r="0.85">
+                <animate attributeName="opacity" values="1;0.25;1" dur="1.7s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="30.5" cy="66.2" r="0.85" opacity="0.85" />
+              <circle cx="49.2" cy="53.5" r="0.9">
+                <animate attributeName="opacity" values="0.4;1;0.4" dur="1.3s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="45.8" cy="61.5" r="0.85" opacity="0.85" />
+              <circle cx="49.5" cy="66.2" r="0.9">
+                <animate attributeName="opacity" values="1;0.3;1" dur="1.6s" repeatCount="indefinite" />
+              </circle>
+              {/* Crisp 4-point stage sparkle star */}
+              <path d="M48.5 55.5 L49.2 58 L51.7 58.7 L49.2 59.4 L48.5 61.9 L47.8 59.4 L45.3 58.7 L47.8 58 Z" fill="#FFFFFF">
+                <animate attributeName="opacity" values="0.15;1;0.15" dur="1.8s" repeatCount="indefinite" />
+              </path>
+            </g>
+
+            {/* Head, stage makeup face & curly pop-star hair */}
+            <circle cx="23.2" cy="34.8" r="3.1" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <circle cx="56.8" cy="34.8" r="3.1" fill={skinTone} stroke="#2B1B12" strokeWidth="2" />
+            <ellipse cx="40" cy="33" rx="16.4" ry="14" fill={skinTone} stroke="#2B1B12" strokeWidth="2.2" />
+            {/* Rosy blush cheeks */}
+            <ellipse cx="29.6" cy="37.6" rx="3.2" ry="1.9" fill="#F08C92" opacity="0.72" />
+            <ellipse cx="50.4" cy="37.6" rx="3.2" ry="1.9" fill="#F08C92" opacity="0.72" />
+            {/* Stage-makeup sparkling eyes & subtle winged liner */}
+            <ellipse cx="33.2" cy="33.8" rx="2.8" ry="3.1" fill="#1E1B1A" />
+            <circle cx="32.3" cy="32.5" r="1.05" fill="#FFFFFF" />
+            <path d="M35.8 31.4 Q33.2 30 29.8 31.5" fill="none" stroke="#2B1B12" strokeWidth="1.7" strokeLinecap="round" />
+            <ellipse cx="46.8" cy="33.8" rx="2.8" ry="3.1" fill="#1E1B1A" />
+            <circle cx="45.9" cy="32.5" r="1.05" fill="#FFFFFF" />
+            <path d="M44.2 31.4 Q46.8 30 50.2 31.5" fill="none" stroke="#2B1B12" strokeWidth="1.7" strokeLinecap="round" />
+            {/* Sculpted pop-star eyebrows & smooth smile */}
+            <path d="M29.6 28.8 Q33.2 27.2 36.2 28.7 M43.8 28.7 Q46.8 27.2 50.4 28.8" fill="none" stroke="#2B1B12" strokeWidth="1.9" strokeLinecap="round" />
+            <path d="M36.6 38.4 Q40 41.4 43.4 38.4" fill="none" stroke="#2B1B12" strokeWidth="1.9" strokeLinecap="round" />
+
+            {/* Voluminous curly black pop-star hair (NO hat) */}
+            <path
+              d="M22.2 33.2 C19.2 27.5, 20.2 20.2, 25.4 17.2 C28.5 12.2, 35.5 11, 40 12.8 C44.5 11, 51.5 12.2, 54.6 17.2 C59.8 20.2, 60.8 27.5, 57.8 33.2 Q54.4 27.8 50.4 24.2 Q45.5 21.5 40 21.8 Q34.5 21.5 29.6 24.2 Q25.6 27.8 22.2 33.2 Z"
+              fill="#282527"
+              stroke="#2B1B12"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path d="M26.8 19.8 Q31.5 16.4 36.5 19.2 M43.5 19.2 Q48.5 16.4 53.2 19.8" fill="none" stroke="#4A464B" strokeWidth="1.6" strokeLinecap="round" />
+
+            {/* Signature loose curly forehead tendrils */}
+            <g fill="none" strokeLinecap="round">
+              <path d="M36.2 20.8 C33.2 24.2, 37.5 26.6, 34.4 29.6" stroke="#2B1B12" strokeWidth="3.2" />
+              <path d="M36.2 20.8 C33.2 24.2, 37.5 26.6, 34.4 29.6" stroke="#282527" strokeWidth="1.5" />
+              <path d="M42.5 20.6 C45.2 24.2, 40.5 27, 43.2 30.2" stroke="#2B1B12" strokeWidth="3.2" />
+              <path d="M42.5 20.6 C45.2 24.2, 40.5 27, 43.2 30.2" stroke="#282527" strokeWidth="1.5" />
+              <path d="M28.2 23.2 C26.2 26.4, 29 28.8, 27.2 30.8" stroke="#2B1B12" strokeWidth="2.8" />
+              <path d="M28.2 23.2 C26.2 26.4, 29 28.8, 27.2 30.8" stroke="#282527" strokeWidth="1.3" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    );
+  }
   const showPrimoMustache =
     profile.id === 'primo' ||
     profile.hairStyle === 'primo-shaggy' ||
@@ -2263,10 +4004,8 @@ export function HousemateFigure({
         ? '#2D323B'
         : profile.outfitStyle === 'eugene-dolphin'
           ? '#589ED9'
-          : profile.outfitStyle === 'eugene-salmon'
-            ? '#F27D6B'
-            : profile.outfitStyle === 'andrei-godzilla'
-              ? '#4B5558'
+          : profile.outfitStyle === 'andrei-godzilla'
+            ? '#4B5558'
               : profile.outfitStyle === 'lorelaine-sleepy' ||
                 profile.outfitStyle === 'primo-jose-rizal' ||
                 profile.outfitStyle === 'victoria-josephine-bracken'
@@ -2298,10 +4037,8 @@ export function HousemateFigure({
       ? profile.skin
       : profile.outfitStyle === 'eugene-dolphin'
         ? '#589ED9'
-        : profile.outfitStyle === 'eugene-salmon'
-          ? '#F27D6B'
-          : profile.outfitStyle === 'andrei-godzilla'
-            ? '#4B5558'
+        : profile.outfitStyle === 'andrei-godzilla'
+          ? '#4B5558'
             : profile.outfitStyle === 'victoria-josephine-bracken'
           ? '#F5E8CE'
           : profile.outfitStyle === 'nicole-peppa'
@@ -2324,7 +4061,7 @@ export function HousemateFigure({
 
   return (
     <svg
-      viewBox="0 0 100 112"
+      viewBox={profile.outfitStyle === 'anthony-ending-fairy' ? '-4 -2 108 116' : '0 0 100 112'}
       className={className}
       role="img"
       aria-label={`${profile.name} chibi character`}
@@ -2553,9 +4290,7 @@ export function HousemateFigure({
             <path d="M19.5 34 Q16.8 42.5 19.5 52 M60.5 34 Q63.2 42.5 60.5 52" fill="none" stroke="#755440" strokeWidth="1.25" strokeLinecap="round" />
           </g>
         )}
-        {profile.outfitStyle === 'eugene-george' && (
-          <path d="M28 70 C18 70, 16 61, 22 61 C26 61, 26 67, 21.5 67.5 C19 67.8, 17 65, 19 63" fill="none" stroke="#F9A8D4" strokeWidth="2.8" strokeLinecap="round" />
-        )}
+        {profile.outfitStyle === 'eugene-george' && null}
         {profile.outfitStyle === 'eugene-dolphin' && (
           <g>
             {/* Curved forked dolphin tail fluke behind hip */}
@@ -2569,19 +4304,25 @@ export function HousemateFigure({
             <path d="M53 73.2 Q60.5 74.5 65.5 77" fill="none" stroke="#CBE5FA" strokeWidth="1.2" strokeLinecap="round" />
           </g>
         )}
-        {profile.outfitStyle === 'eugene-salmon' && (
-          <g>
-            {/* Forked coral-salmon tail fin behind hip with fin rays */}
-            <path
-              d="M49 71 C57 70, 62 67.5, 67.5 64 C66.8 68.5, 65.6 72, 64 74 C66 76.5, 67.2 79.5, 67.8 82.8 C62 80.5, 56 77.5, 49 75.5 Z"
-              fill="#F27D6B"
-              stroke="#2B1B12"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path d="M53 72.8 Q59.5 70 64.5 66.8 M53.5 74.2 Q59.5 76.2 64.8 79.8" fill="none" stroke="#C85042" strokeWidth="1.2" strokeLinecap="round" />
-          </g>
-        )}
+        {(profile.outfitStyle === 'ethan-dino' || profile.outfitStyle === 'calix-dino') && (() => {
+          const isBlue = profile.outfitStyle === 'ethan-dino';
+          const bodyCol = isBlue ? '#3B82F6' : '#4ADE80';
+          const spikeCol = isBlue ? '#BFDBFE' : '#FACC15';
+          return (
+            <g>
+              {/* Small spike on upper ridge of peeking dino tail */}
+              <polygon points="57.5,65.5 60.5,60.5 63.2,65.0" fill={spikeCol} stroke="#2B1B12" strokeWidth="1.4" strokeLinejoin="round" />
+              {/* Chunky rounded dino tail peeking viewer's right */}
+              <path
+                d="M47 65.5 C56.5 66.0, 64.5 63.0, 68.5 58.5 Q70.5 58.8 69.8 61.8 C67.2 70.5, 57.5 76.2, 46.5 75.5 Z"
+                fill={bodyCol}
+                stroke="#2B1B12"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+            </g>
+          );
+        })()}
         {profile.outfitStyle === 'andrei-godzilla' && (
           <g>
             {/* Jagged icy-blue tail spikes along upper ridge */}
@@ -2601,13 +4342,19 @@ export function HousemateFigure({
           </g>
         )}
         {profile.outfitStyle === 'nicole-peppa' && (
-          <g>
-            <path d="M28 69 C18 69, 16 60, 22 60 C26 60, 26 66, 21.5 66.5 C19 66.8, 17 64, 19 62" fill="none" stroke="#F9A8D4" strokeWidth="2.8" strokeLinecap="round" />
-            <path d="M19 23 C14 34, 14 48, 19.5 55 L60.5 55 C66 48, 66 34, 61 23 Z" fill={profile.hair} stroke="#2B1B12" strokeWidth="2" strokeLinejoin="round" />
-          </g>
+          <path
+            d="M19 23 C14.5 34, 14.5 49, 20.5 55.5 Q40 58.5 59.5 55.5 C65.5 49, 65.5 34, 61 23 Z"
+            fill={profile.hair}
+            stroke="#2B1B12"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
         )}
         {profile.outfitStyle === 'anthony-ending-fairy' && (
           <g>
+            {/* Soft pastel-pink glowing floor halo ring matching 4-way sprite sheet */}
+            <ellipse cx="40" cy="91.5" rx="22" ry="6.2" fill="#FCE7F3" opacity="0.55" />
+            <ellipse cx="40" cy="91.5" rx="22" ry="6.2" fill="none" stroke="#F9A8D4" strokeWidth="2.2" />
             {/* Large sweeping iridescent lavender-sky-pink butterfly wings w/ delicate white veins & sparkles */}
             <path d="M35 49 C12 22, -2 34, 8 49 Q13 56 35 55 Z" fill="rgba(221,214,254,0.88)" stroke="#8B5CF6" strokeWidth="1.7" strokeLinejoin="round" />
             <path d="M45 49 C68 22, 82 34, 72 49 Q67 56 45 55 Z" fill="rgba(186,230,253,0.84)" stroke="#8B5CF6" strokeWidth="1.7" strokeLinejoin="round" />
@@ -2825,15 +4572,6 @@ export function HousemateFigure({
                   <circle cx="36.5" cy="87.6" r="0.65" fill="#1E1B18" />
                 </g>
               )}
-              {profile.outfitStyle === 'eugene-salmon' && (
-                <g>
-                  <path d="M28.2 90.5 Q34.5 92.5 40.8 90.5" fill="none" stroke="#FCEAD7" strokeWidth="1.6" strokeLinecap="round" />
-                  <circle cx="32.5" cy="87.6" r="1.1" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.6" />
-                  <circle cx="32.5" cy="87.6" r="0.55" fill="#1E1B18" />
-                  <circle cx="36.5" cy="87.6" r="1.1" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.6" />
-                  <circle cx="36.5" cy="87.6" r="0.55" fill="#1E1B18" />
-                </g>
-              )}
               {profile.outfitStyle === 'andrei-godzilla' && (
                 <g>
                   {/* 3 tiny white kaiju toe claws on left slipper */}
@@ -2912,15 +4650,6 @@ export function HousemateFigure({
                   <path d="M39.2 90.5 Q45.5 92.5 51.8 90.5" fill="none" stroke="#CBE5FA" strokeWidth="1.6" strokeLinecap="round" />
                   <circle cx="43.5" cy="87.6" r="0.65" fill="#1E1B18" />
                   <circle cx="47.5" cy="87.6" r="0.65" fill="#1E1B18" />
-                </g>
-              )}
-              {profile.outfitStyle === 'eugene-salmon' && (
-                <g>
-                  <path d="M39.2 90.5 Q45.5 92.5 51.8 90.5" fill="none" stroke="#FCEAD7" strokeWidth="1.6" strokeLinecap="round" />
-                  <circle cx="43.5" cy="87.6" r="1.1" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.6" />
-                  <circle cx="43.5" cy="87.6" r="0.55" fill="#1E1B18" />
-                  <circle cx="47.5" cy="87.6" r="1.1" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="0.6" />
-                  <circle cx="47.5" cy="87.6" r="0.55" fill="#1E1B18" />
                 </g>
               )}
               {profile.outfitStyle === 'andrei-godzilla' && (
@@ -3045,13 +4774,6 @@ export function HousemateFigure({
                     <>
                       <path d="M-5.8 5.2 L-11.5 9.8 L-5.8 11.4 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
                       <rect x="-5.3" y="10.2" width="6.6" height="2.8" fill="#CBE5FA" stroke="#2B1B12" strokeWidth="1.1" />
-                    </>
-                  )}
-                  {profile.outfitStyle === 'eugene-salmon' && (
-                    <>
-                      <path d="M-5.8 4.4 L-12.4 7.6 L-5.8 10.6 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
-                      <line x1="-10.5" y1="7.6" x2="-6.5" y2="7.2" stroke="#2B1B12" strokeWidth="0.9" opacity="0.5" />
-                      <rect x="-5.3" y="10.2" width="6.6" height="2.8" fill="#D95C4C" stroke="#2B1B12" strokeWidth="1.1" />
                     </>
                   )}
                   {profile.outfitStyle === 'andrei-godzilla' && (
@@ -3211,13 +4933,6 @@ export function HousemateFigure({
                       <rect x="-1.3" y="10.2" width="6.6" height="2.8" fill="#CBE5FA" stroke="#2B1B12" strokeWidth="1.1" />
                     </>
                   )}
-                  {profile.outfitStyle === 'eugene-salmon' && (
-                    <>
-                      <path d="M5.8 4.4 L12.4 7.6 L5.8 10.6 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.65" strokeLinejoin="round" />
-                      <line x1="10.5" y1="7.6" x2="6.5" y2="7.2" stroke="#2B1B12" strokeWidth="0.9" opacity="0.5" />
-                      <rect x="-1.3" y="10.2" width="6.6" height="2.8" fill="#D95C4C" stroke="#2B1B12" strokeWidth="1.1" />
-                    </>
-                  )}
                   {profile.outfitStyle === 'andrei-godzilla' && (
                     <rect x="-1.3" y="10.2" width="6.6" height="3" rx="0.9" fill="#3A4346" stroke="#2B1B12" strokeWidth="1.1" />
                   )}
@@ -3288,43 +5003,13 @@ export function HousemateFigure({
                           <circle cx="0" cy="-9.1" r="1.15" fill="#F472B6" stroke="#2B1B12" strokeWidth="0.65" />
                           <polygon points="0,-21 1.9,-16.5 6.8,-16.2 3,-13.3 4.2,-8.5 0,-11.2 -4.2,-8.5 -3,-13.3 -6.8,-16.2 -1.9,-16.5" fill="#FDE047" stroke="#B45309" strokeWidth="1.1" strokeLinejoin="round" />
                           <circle cx="0" cy="-14.4" r="1.6" fill="#FFFBEB" />
-                        </g>
-                      )}
-                      {profile.outfitStyle === 'eugene-george' && (
-                        <g transform="translate(6.5, 13)">
-                          {/* Detailed green toy dinosaur (Mr. Dinosaur) */}
-                          <path d="M-2 0 C-6 2, -9 0, -9.5 -2.5 C-7 -1.8, -4.5 -1, -2.5 -2.5 Z" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.2" strokeLinejoin="round" />
-                          <polygon points="0,-10 1.4,-12.2 2.4,-9.6" fill="#16A34A" stroke="#2B1B12" strokeWidth="0.7" />
-                          <polygon points="-2.5,-7.2 -1.2,-9.2 0.2,-6.8" fill="#16A34A" stroke="#2B1B12" strokeWidth="0.7" />
-                          <polygon points="-4,-3.8 -3,-5.8 -1.6,-3.6" fill="#16A34A" stroke="#2B1B12" strokeWidth="0.7" />
-                          <ellipse cx="0" cy="-2" rx="4.8" ry="4.2" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.35" />
-                          <ellipse cx="0.6" cy="-1.2" rx="2.6" ry="2.4" fill="#86EFAC" />
-                          <path d="M-2.2 1.8 L-2.6 4.2 M1.8 1.8 L2.2 4.2" stroke="#22C55E" strokeWidth="2.4" strokeLinecap="round" />
-                          <path d="M2.2 -1.2 L4.4 -0.4" stroke="#16A34A" strokeWidth="1.8" strokeLinecap="round" />
-                          <ellipse cx="4.2" cy="-7.6" rx="4.6" ry="3.1" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.3" />
-                          <path d="M4.2 -6 L8.2 -6.2" stroke="#2B1B12" strokeWidth="0.9" strokeLinecap="round" />
-                          <polygon points="5.2,-6 5.9,-4.9 6.6,-6" fill="#FFFFFF" />
-                          <circle cx="5.2" cy="-8.2" r="0.85" fill="#1E1B18" />
-                        </g>
-                      )}
-                      {profile.outfitStyle === 'nicole-peppa' && (
-                        <g transform="translate(6.2, 13)">
-                          {/* Detailed yellow-amber teddy bear (Teddy) */}
-                          <circle cx="-3.8" cy="-10.8" r="1.9" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.15" />
-                          <circle cx="-3.8" cy="-10.8" r="0.9" fill="#FDE68A" />
-                          <circle cx="3.8" cy="-10.8" r="1.9" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.15" />
-                          <circle cx="3.8" cy="-10.8" r="0.9" fill="#FDE68A" />
-                          <ellipse cx="-4.6" cy="-1.6" rx="1.6" ry="2.4" transform="rotate(24 -4.6 -1.6)" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.1" />
-                          <ellipse cx="4.6" cy="-1.6" rx="1.6" ry="2.4" transform="rotate(-24 4.6 -1.6)" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.1" />
-                          <ellipse cx="-2.4" cy="3.6" rx="1.7" ry="1.9" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.1" />
-                          <ellipse cx="2.4" cy="3.6" rx="1.7" ry="1.9" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.1" />
-                          <ellipse cx="0" cy="-1" rx="4.4" ry="4.6" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.3" />
-                          <ellipse cx="0" cy="-0.6" rx="2.4" ry="2.8" fill="#FEF08A" />
-                          <circle cx="0" cy="-7.6" r="4.1" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.3" />
-                          <ellipse cx="0" cy="-6.6" rx="1.9" ry="1.35" fill="#FEF08A" stroke="#CA8A04" strokeWidth="0.6" />
-                          <circle cx="0" cy="-7" r="0.7" fill="#78350F" />
-                          <circle cx="-1.5" cy="-8.4" r="0.7" fill="#1E1B18" />
-                          <circle cx="1.5" cy="-8.4" r="0.7" fill="#1E1B18" />
+                          {profile.outfitStyle === 'anthony-ending-fairy' && (
+                            <>
+                              <path d="M-8.6 -18.5 L-7.8 -20.5 L-7.0 -18.5 L-5.0 -17.7 L-7.0 -16.9 L-7.8 -14.9 L-8.6 -16.9 L-10.6 -17.7 Z" fill="#FFFFFF" opacity="0.95" />
+                              <circle cx="8.2" cy="-20.2" r="1.25" fill="#FEF08A" />
+                              <circle cx="9.2" cy="-11.4" r="0.95" fill="#FFFFFF" />
+                            </>
+                          )}
                         </g>
                       )}
                     </>
@@ -3954,9 +5639,24 @@ export function HousemateFigure({
         {profile.outfitStyle === 'eugene-george' && (
           <>
             <rect x="23.5" y="47" width="33" height="29" rx="9" fill="#60A5FA" stroke="#2B1B12" strokeWidth="2.4" />
-            <line x1="40" y1="47.5" x2="40" y2="75.5" stroke="#2563EB" strokeWidth="1.3" opacity="0.55" />
             <path d="M26 49 Q40 53.5 54 49" fill="none" stroke="#93C5FD" strokeWidth="1.5" strokeLinecap="round" />
             <ellipse cx="40" cy="63.5" rx="9.8" ry="10.2" fill="#BFDBFE" stroke="#60A5FA" strokeWidth="1.1" />
+            {/* Foreground Mr. Dinosaur plush drawn clearly IN FRONT of blue outfit */}
+            <g transform="translate(52.2, 68.5) rotate(4) scale(1.18)">
+              <path d="M-2.5 -1.5 Q-10.5 -2.5 -9.8 -6.5 Q-6.8 -3.5 -2 -4.5 Z" fill="#16A34A" stroke="#2B1B12" strokeWidth="1.3" strokeLinejoin="round" />
+              <polygon points="-5.2,-3.2 -3.8,-6.2 -2.2,-3.2" fill="#15803D" stroke="#2B1B12" strokeWidth="0.9" strokeLinejoin="round" />
+              <polygon points="-2.5,-5.2 -1.2,-8.2 0.2,-5.2" fill="#15803D" stroke="#2B1B12" strokeWidth="0.9" strokeLinejoin="round" />
+              <polygon points="-0.2,-7.2 1.2,-10.2 2.4,-7.2" fill="#15803D" stroke="#2B1B12" strokeWidth="0.9" strokeLinejoin="round" />
+              <ellipse cx="-0.4" cy="-2.2" rx="5.3" ry="4.7" transform="rotate(-10 -0.4 -2.2)" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.35" />
+              <ellipse cx="2" cy="-1.5" rx="2.2" ry="3.1" transform="rotate(6 2 -1.5)" fill="#86EFAC" />
+              <rect x="-3.8" y="1.5" width="2.8" height="3.4" rx="1.2" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.25" />
+              <rect x="1" y="1.5" width="2.8" height="3.4" rx="1.2" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.25" />
+              <rect x="3.2" y="-3.5" width="3" height="1.6" rx="0.8" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.1" />
+              <ellipse cx="4.8" cy="-8.2" rx="5.5" ry="3.5" transform="rotate(5 4.8 -8.2)" fill="#22C55E" stroke="#2B1B12" strokeWidth="1.3" />
+              <path d="M3.2 -6.5 Q6.5 -5.6 9.2 -6.8" fill="none" stroke="#2B1B12" strokeWidth="1" strokeLinecap="round" />
+              <polygon points="5.6,-6.3 6.3,-5.2 7,-6.2" fill="#FFFFFF" />
+              <circle cx="6.6" cy="-9.2" r="0.95" fill="#1E1B18" />
+            </g>
           </>
         )}
         {profile.outfitStyle === 'eugene-dolphin' && (
@@ -3966,15 +5666,6 @@ export function HousemateFigure({
             <ellipse cx="40" cy="63.8" rx="9.6" ry="10.4" fill="#F8FAFC" stroke="#93C5FD" strokeWidth="1.2" />
             <line x1="40" y1="48" x2="40" y2="54.2" stroke="#CBD5E1" strokeWidth="1.6" />
             <rect x="38.9" y="51.5" width="2.2" height="2.8" rx="0.6" fill="#94A3B8" />
-          </>
-        )}
-        {profile.outfitStyle === 'eugene-salmon' && (
-          <>
-            <rect x="23.5" y="47" width="33" height="29.5" rx="9" fill="#F27D6B" stroke="#2B1B12" strokeWidth="2.4" />
-            <path d="M26 49 Q40 54 54 49" fill="none" stroke="#FCEAD7" strokeWidth="2.2" strokeLinecap="round" />
-            <ellipse cx="40" cy="63.8" rx="9.8" ry="10.6" fill="#FCEAD7" stroke="#E89A8B" strokeWidth="1.2" />
-            <line x1="40" y1="48" x2="40" y2="62.5" stroke="#D97F70" strokeWidth="1.5" />
-            <rect x="38.9" y="51.5" width="2.2" height="2.8" rx="0.6" fill="#E06353" />
           </>
         )}
         {profile.outfitStyle === 'andrei-godzilla' && (
@@ -4007,9 +5698,34 @@ export function HousemateFigure({
         )}
         {profile.outfitStyle === 'nicole-peppa' && (
           <>
-            <path d="M27 48 L53 48 L60.5 74.5 Q40 77.5 19.5 74.5 Z" fill="#EF4444" stroke="#2B1B12" strokeWidth="2.4" strokeLinejoin="round" />
-            <path d="M21 71.5 Q40 74.5 59 71.5 L60.5 74.5 Q40 77.5 19.5 74.5 Z" fill="#DC2626" />
-            <path d="M29 48.8 Q40 53 51 48.8" fill="none" stroke="#FCA5A5" strokeWidth="1.4" strokeLinecap="round" />
+            {/* Softened rounded classic Peppa red dress */}
+            <path
+              d="M27.5 48.0 Q40 45.8 52.5 48.0 C56.5 56.0 59.5 65.5 59.2 71.5 Q59.0 75.5 54.0 76.0 Q40.0 77.6 26.0 76.0 Q21.0 75.5 20.8 71.5 C20.5 65.5 23.5 56.0 27.5 48.0 Z"
+              fill="#EF4444"
+              stroke="#2B1B12"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            <path d="M23.5 73.0 Q40 74.8 56.5 73.0" fill="none" stroke="#DC2626" strokeWidth="1.9" strokeLinecap="round" />
+            <path d="M29.8 49.6 Q40 52.6 50.2 49.6" fill="none" stroke="#FCA5A5" strokeWidth="1.35" strokeLinecap="round" />
+            {/* Foreground yellow Teddy bear drawn completely IN FRONT of red dress */}
+            <g transform="translate(25.2, 68.2) rotate(-7) scale(1.02)">
+              <rect x="-4.6" y="2.2" width="3.2" height="3.4" rx="1.4" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.25" />
+              <rect x="1.4" y="2.2" width="3.2" height="3.4" rx="1.4" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.25" />
+              <rect x="-7" y="-3.5" width="3.4" height="2.6" rx="1.2" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.25" />
+              <rect x="3.6" y="-3.5" width="3.4" height="2.6" rx="1.2" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.25" />
+              <ellipse cx="0" cy="-1" rx="5.1" ry="5.3" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.3" />
+              <ellipse cx="0" cy="-0.5" rx="2.8" ry="3.1" fill="#FEF08A" />
+              <circle cx="-3.6" cy="-11.4" r="2.05" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.2" />
+              <circle cx="-3.6" cy="-11.4" r="1.05" fill="#FEF08A" />
+              <circle cx="3.6" cy="-11.4" r="2.05" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.2" />
+              <circle cx="3.6" cy="-11.4" r="1.05" fill="#FEF08A" />
+              <circle cx="0" cy="-8.2" r="4.7" fill="#FACC15" stroke="#2B1B12" strokeWidth="1.3" />
+              <ellipse cx="0" cy="-6.9" rx="2.1" ry="1.45" fill="#FEF08A" />
+              <circle cx="0" cy="-7.2" r="0.72" fill="#1E1B18" />
+              <circle cx="-1.8" cy="-8.8" r="0.75" fill="#1E1B18" />
+              <circle cx="1.8" cy="-8.8" r="0.75" fill="#1E1B18" />
+            </g>
           </>
         )}
         {profile.outfitStyle === 'anthony-ending-fairy' && (
@@ -4503,13 +6219,13 @@ export function HousemateFigure({
               <path d="M57.8 21.2 Q50 17.5 43.2 24 Q49.2 20.6 56 26.2 Z" fill={profile.hair} stroke="#2B1B12" strokeWidth="1.45" strokeLinejoin="round" />
               <path d="M20.2 29 Q19 37 20.8 43.5 M59.8 29 Q61 37 59.2 43.5" fill="none" stroke="#755440" strokeWidth="1.2" strokeLinecap="round" />
             </>
-          ) : profile.hairStyle === 'eugene-dolphin-hood' ||
-            profile.hairStyle === 'eugene-salmon-hood' ? (
+          ) : profile.hairStyle === 'eugene-salmon-hood' ? null : profile.hairStyle ===
+            'eugene-dolphin-hood' ? (
             <path
-              d="M20.5 23.5 L24 18.5 L29.2 23.5 L34.5 18 L40 23.8 L45.5 18 L50.8 23.5 L56 18.5 L59.5 23.5 L56 15.5 Q40 11 24 15.5 Z"
+              d="M24.8 28.5 C25.2 19.2, 32.0 17.6, 40.0 17.6 C48.0 17.6, 54.8 19.2, 55.2 28.5 L50.8 23.2 L46.2 26.0 L42.2 20.8 L38.2 25.5 L34.0 21.0 L29.2 25.8 L26.6 23.2 Z"
               fill={profile.hair}
               stroke="#2B1B12"
-              strokeWidth="2"
+              strokeWidth="1.9"
               strokeLinejoin="round"
             />
           ) : profile.hairStyle === 'andrei-godzilla-hood' ? (
@@ -4713,81 +6429,137 @@ export function HousemateFigure({
           )}
           {(profile.hairStyle === 'eugene-george-hood' || profile.hairStyle === 'nicole-peppa-hood') && (
             <g>
-              <path d="M17.5 27 A22.5 22.2 0 0 1 62.5 27 Q40 17.2 17.5 27 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="2.4" strokeLinejoin="round" />
-              <path d="M20 24.4 Q40 17 60 24.4" fill="none" stroke="#F472B6" strokeWidth="1.2" strokeDasharray="2.4 1.8" opacity="0.6" />
-              {profile.hairStyle === 'eugene-george-hood' ? (
-                <>
-                  {/* Floppy folded-down George Pig ears */}
-                  <path d="M25.5 10 C20 3.2, 15 6.8, 15.5 13.5 Q18.2 11 20.6 14 Q22.8 11.8 25.8 12.2 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.85" strokeLinejoin="round" />
-                  <path d="M54.5 10 C60 3.2, 65 6.8, 64.5 13.5 Q61.8 11 59.4 14 Q57.2 11.8 54.2 12.2 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.85" strokeLinejoin="round" />
-                </>
-              ) : (
-                <>
-                  {/* Perky upright Peppa Pig ears w/ soft pink inner ears */}
-                  <path d="M22 12.5 C19 1.5, 25 -1.6, 31 8.2 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
-                  <path d="M23.8 10.2 C21.8 4, 25.2 2.2, 29 7.8 Z" fill="#F9A8D4" />
-                  <path d="M58 12.5 C61 1.5, 55 -1.6, 49 8.2 Z" fill="#FBCFE8" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
-                  <path d="M56.2 10.2 C58.2 4, 54.8 2.2, 51 7.8 Z" fill="#F9A8D4" />
-                </>
-              )}
-              {/* Raised oval pink snout + 2 dark nostrils + hood bead eyes & blush */}
-              <ellipse cx="40" cy="12.2" rx="6" ry="3.9" fill="#F9A8D4" stroke="#2B1B12" strokeWidth="1.7" />
-              <circle cx="37.8" cy="12.2" r="1.1" fill="#9D174D" />
-              <circle cx="42.2" cy="12.2" r="1.1" fill="#9D174D" />
-              <circle cx="30.5" cy="13.5" r="1.4" fill="#1E1B18" />
-              <circle cx="49.5" cy="13.5" r="1.4" fill="#1E1B18" />
-              <circle cx="27" cy="15.8" r="2" fill="#FB7185" opacity="0.65" />
-              <circle cx="53" cy="15.8" r="2" fill="#FB7185" opacity="0.65" />
+              {/* Fuller upright rounded pink pig ears behind hood */}
+              <ellipse cx="26.0" cy="4.6" rx="5.6" ry="7.4" transform="rotate(-15 26.0 4.6)" fill="#FBBAD3" stroke="#2B1B12" strokeWidth="2.25" />
+              <ellipse cx="26.0" cy="5.0" rx="2.6" ry="4.1" transform="rotate(-15 26.0 5.0)" fill="#F9A8D4" />
+              <ellipse cx="54.0" cy="4.6" rx="5.6" ry="7.4" transform="rotate(15 54.0 4.6)" fill="#FBBAD3" stroke="#2B1B12" strokeWidth="2.25" />
+              <ellipse cx="54.0" cy="5.0" rx="2.6" ry="4.1" transform="rotate(15 54.0 5.0)" fill="#F9A8D4" />
+              {/* Snug plump rounded pink pig hood (solid dark outline, no dashed stitch line) */}
+              <path
+                fillRule="evenodd"
+                d="M24.5 48.2 C13.8 41.0 12.6 21.5 21.0 11.2 Q29.5 3.0 40.0 3.0 Q50.5 3.0 59.0 11.2 C67.4 21.5 66.2 41.0 55.5 48.2 Q40.0 52.0 24.5 48.2 Z M57.6 31.2 A17.6 15.0 0 1 0 22.4 31.2 A17.6 15.0 0 1 0 57.6 31.2 Z"
+                fill="#FBBAD3"
+              />
+              <path
+                d="M24.5 48.2 C13.8 41.0 12.6 21.5 21.0 11.2 Q29.5 3.0 40.0 3.0 Q50.5 3.0 59.0 11.2 C67.4 21.5 66.2 41.0 55.5 48.2 Q40.0 52.0 24.5 48.2 Z"
+                fill="none"
+                stroke="#2B1B12"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+              />
+              <ellipse cx="40.0" cy="31.2" rx="17.6" ry="15.0" fill="none" stroke="#2B1B12" strokeWidth="2.35" />
+              {/* Subtle glossy crown highlight on upper-left */}
+              <path d="M25.6 13.4 Q29.0 8.2 33.4 7.8" fill="none" stroke="#FCE7F3" strokeWidth="2.0" strokeLinecap="round" />
+              {/* Bright rosy pink cheek circles */}
+              <circle cx="24.2" cy="14.6" r="2.9" fill="#FF7DA8" />
+              <circle cx="55.8" cy="14.6" r="2.9" fill="#FF7DA8" />
+              {/* Centered pink oval snout with darker oval inner ring & 2 distinct vertical nostril dots */}
+              <ellipse cx="40.0" cy="10.2" rx="6.7" ry="4.7" fill="#F48FB1" stroke="#2B1B12" strokeWidth="1.8" />
+              <ellipse cx="40.0" cy="10.2" rx="5.1" ry="3.3" fill="#F472B6" />
+              <ellipse cx="37.9" cy="10.2" rx="1.0" ry="1.65" fill="#2B1B12" />
+              <ellipse cx="42.1" cy="10.2" rx="1.0" ry="1.65" fill="#2B1B12" />
+              {/* Two small cute pig eyes symmetrically flanking the snout */}
+              <circle cx="29.8" cy="10.5" r="1.6" fill="#1E1B18" />
+              <circle cx="50.2" cy="10.5" r="1.6" fill="#1E1B18" />
+              <circle cx="29.3" cy="9.9" r="0.52" fill="#FFFFFF" />
+              <circle cx="49.7" cy="9.9" r="0.52" fill="#FFFFFF" />
             </g>
           )}
-          {(profile.hairStyle === 'ethan-dino-hood' || profile.hairStyle === 'calix-dino-hood') && (
-            <g>
-              <path d="M17.5 27 A22.5 22.5 0 0 1 62.5 27 Q40 16.5 17.5 27 Z" fill={profile.hairStyle === 'ethan-dino-hood' ? '#3B82F6' : '#4ADE80'} stroke="#2B1B12" strokeWidth="2.4" />
-              <polygon points="35.5,6 40,-2 44.5,6" fill={profile.hairStyle === 'ethan-dino-hood' ? '#BFDBFE' : '#FACC15'} stroke="#2B1B12" strokeWidth="1.5" />
-              <polygon points="23,18.5 26,23 29,18.5 33,23 36,18.5 40,23 44,18.5 47,23 51,18.5 54,23 57,18.5" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.2" />
-            </g>
-          )}
+          {(profile.hairStyle === 'ethan-dino-hood' || profile.hairStyle === 'calix-dino-hood') && (() => {
+            const isBlue = profile.hairStyle === 'ethan-dino-hood';
+            const bodyCol = isBlue ? '#3B82F6' : '#4ADE80';
+            const spikeCol = isBlue ? '#BFDBFE' : '#FACC15';
+            return (
+              <g>
+                {/* Single centered top triangular crest spike */}
+                <polygon points="35.8,6.2 40,-2.5 44.2,6.2" fill={spikeCol} stroke="#2B1B12" strokeWidth="1.55" strokeLinejoin="round" />
+                {/* Cute white rounded-triangle felt teeth along top inner rim */}
+                {[27.0, 33.5, 40.0, 46.5, 53.0].map((tx) => (
+                  <path
+                    key={tx}
+                    d={`M${tx - 3.0} 15.8 Q${tx} 22.8 ${tx + 3.0} 15.8 Z`}
+                    fill="#FFFFFF"
+                    stroke="#2B1B12"
+                    strokeWidth="1.25"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {/* Snug plump rounded dino hood with evenodd face cutout */}
+                <path
+                  d="M24.5 48.2 C13.8 41.0, 12.6 21.2, 21.0 10.8 Q29.5 2.8 40.0 2.8 Q50.5 2.8 59.0 10.8 C67.4 21.2, 66.2 41.0, 55.5 48.2 Q40.0 51.8 24.5 48.2 Z M57.6 31.2 A17.6 14.8 0 1 0 22.4 31.2 A17.6 14.8 0 1 0 57.6 31.2 Z"
+                  fill={bodyCol}
+                  fillRule="evenodd"
+                  stroke="#2B1B12"
+                  strokeWidth="2.35"
+                  strokeLinejoin="round"
+                />
+                {/* Upper-left glossy highlight */}
+                <path d="M25.6 13.4 Q29.0 8.2 33.4 7.8" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="2.0" strokeLinecap="round" />
+                {/* Two spaced cute round dino eyes (no connecting line) */}
+                <circle cx="30.2" cy="10.6" r="3.05" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+                <circle cx="30.5" cy="10.8" r="1.7" fill="#1E1B18" />
+                <circle cx="29.5" cy="9.9" r="0.62" fill="#FFFFFF" />
+                <circle cx="49.8" cy="10.6" r="3.05" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+                <circle cx="49.5" cy="10.8" r="1.7" fill="#1E1B18" />
+                <circle cx="49.1" cy="9.9" r="0.62" fill="#FFFFFF" />
+              </g>
+            );
+          })()}
           {profile.hairStyle === 'eugene-dolphin-hood' && (
             <g>
-              {/* Side pectoral fins & top dorsal fin */}
-              <path d="M17.5 19.5 L10.5 25 L17 26.5 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              <path d="M62.5 19.5 L69.5 25 L63 26.5 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              <path d="M35.2 4.8 Q38.5 -5 44 -3.2 Q42.2 1.2 45 5.2 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              {/* Plush sky-blue dolphin hood dome & pale ice-blue lining */}
-              <path d="M17.2 27 A22.8 22.2 0 0 1 62.8 27 Q55.5 17.5 40 17.5 Q24.5 17.5 17.2 27 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="2.35" strokeLinejoin="round" />
-              <path d="M19.5 25.2 Q40 16.5 60.5 25.2" fill="none" stroke="#CBE5FA" strokeWidth="2.5" strokeLinecap="round" />
-              {/* Protruding dolphin rostrum/snout & bead eyes */}
-              <path d="M30 13.8 C34 8.2, 46 8.2, 50 13.8 Q40 17 30 13.8 Z" fill="#6BB0E6" stroke="#2B1B12" strokeWidth="1.75" strokeLinejoin="round" />
-              <path d="M33.8 13.8 Q40 15.8 46.2 13.8" fill="none" stroke="#2B1B12" strokeWidth="1.25" strokeLinecap="round" />
-              <circle cx="27.2" cy="13" r="1.7" fill="#1E1B18" />
-              <circle cx="52.8" cy="13" r="1.7" fill="#1E1B18" />
-              <circle cx="27.8" cy="12.4" r="0.55" fill="#FFFFFF" />
-              <circle cx="53.4" cy="12.4" r="0.55" fill="#FFFFFF" />
+              {/* Centered curved sky-blue dorsal fin on top of hood */}
+              <path d="M35.8 8.2 Q38.6 -4.0 40.0 -4.0 Q41.4 -4.0 44.2 8.2 Z" fill="#589ED9" stroke="#2B1B12" strokeWidth="1.95" strokeLinejoin="round" />
+              {/* Snug rounded sky-blue dolphin kigurumi hood wrapping full face opening */}
+              <path
+                fillRule="evenodd"
+                d="M25.8 49.2 C14.8 43.0 13.4 24.0 21.0 13.4 Q29.0 5.2 40.0 5.2 Q51.0 5.2 59.0 13.4 C66.6 24.0 65.2 43.0 54.2 49.2 Q40.0 52.8 25.8 49.2 Z M22.6 32.0 A17.4 15.0 0 1 0 57.4 32.0 A17.4 15.0 0 1 0 22.6 32.0 Z"
+                fill="#589ED9"
+                stroke="#2B1B12"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+              />
+              {/* Smooth white inner face-cutout rim matching white belly patch */}
+              <ellipse cx="40.0" cy="32.0" rx="17.4" ry="15.0" fill="none" stroke="#F8FAFC" strokeWidth="3.4" />
+              <ellipse cx="40.0" cy="32.0" rx="15.8" ry="13.4" fill="none" stroke="#2B1B12" strokeWidth="1.65" />
+              {/* Glossy upper-left arch highlight */}
+              <path d="M25.8 19.2 Q28.2 13.2 32.8 12.0" fill="none" stroke="#93C5FD" strokeWidth="2.1" strokeLinecap="round" />
+              {/* Soft rounded dolphin snout arch / gentle smile crease */}
+              <path d="M33.4 13.6 Q40.0 11.4 46.6 13.6" fill="none" stroke="#1E3A5F" strokeWidth="1.25" strokeLinecap="round" />
+              {/* Two spaced cute round dolphin eyes */}
+              <circle cx="29.4" cy="13.0" r="2.0" fill="#1E1B18" />
+              <circle cx="50.6" cy="13.0" r="2.0" fill="#1E1B18" />
+              <circle cx="28.8" cy="12.3" r="0.72" fill="#FFFFFF" />
+              <circle cx="50.0" cy="12.3" r="0.72" fill="#FFFFFF" />
             </g>
           )}
           {profile.hairStyle === 'eugene-salmon-hood' && (
             <g>
-              {/* Side cheek-fin flaps & rounded dorsal crest fin */}
-              <path d="M17.5 19 L10.2 24.4 L17 26.8 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              <path d="M62.5 19 L69.8 24.4 L63 26.8 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              <path d="M36 5.2 Q38 -3.6 40 -3.8 Q42 -3.6 44 5.2 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.8" strokeLinejoin="round" />
-              <line x1="38.7" y1="-1.8" x2="38.7" y2="3.8" stroke="#2B1B12" strokeWidth="0.9" opacity="0.55" />
-              <line x1="41.3" y1="-1.8" x2="41.3" y2="3.8" stroke="#2B1B12" strokeWidth="0.9" opacity="0.55" />
-              {/* Coral-salmon hood dome & cream lining */}
-              <path d="M17.2 27 A22.8 22.2 0 0 1 62.8 27 Q55.5 17.5 40 17.5 Q24.5 17.5 17.2 27 Z" fill="#F27D6B" stroke="#2B1B12" strokeWidth="2.35" strokeLinejoin="round" />
-              <path d="M19.5 25.2 Q40 16.5 60.5 25.2" fill="none" stroke="#FCEAD7" strokeWidth="2.6" strokeLinecap="round" />
-              {/* Gill arches on both sides */}
-              <path d="M23 18 Q21 21.8 22.4 25 M57 18 Q59 21.8 57.6 25" fill="none" stroke="#FCEAD7" strokeWidth="1.35" strokeLinecap="round" />
-              {/* Open arched salmon fish snout/mouth */}
-              <path d="M31.6 14.2 C35 8.5, 45 8.5, 48.4 14.2 Q40 12 31.6 14.2 Z" fill="#C85042" stroke="#2B1B12" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M30.8 13.8 Q40 7.6 49.2 13.8" fill="none" stroke="#F79886" strokeWidth="2.2" strokeLinecap="round" />
-              {/* Big white-ringed salmon hood eyes */}
-              <circle cx="27.2" cy="13.2" r="2.7" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.45" />
-              <circle cx="52.8" cy="13.2" r="2.7" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.45" />
-              <circle cx="27.4" cy="13.2" r="1.55" fill="#1E1B18" />
-              <circle cx="52.6" cy="13.2" r="1.55" fill="#1E1B18" />
-              <circle cx="28" cy="12.6" r="0.55" fill="#FFFFFF" />
-              <circle cx="53.2" cy="12.6" r="0.55" fill="#FFFFFF" />
+              {/* Centered dorsal crest fin */}
+              <path d="M35.8 9.0 Q38.2 -3.0 40.0 -3.0 Q41.8 -3.0 44.2 9.0 Z" fill="#E06353" stroke="#2B1B12" strokeWidth="1.9" strokeLinejoin="round" />
+              <path d="M38.8 -0.4 L38.8 6.8 M41.2 -0.4 L41.2 6.8" fill="none" stroke="#99362C" strokeWidth="0.95" strokeLinecap="round" />
+              {/* Snug rounded salmon kigurumi hood wrapping full face opening */}
+              <path
+                fillRule="evenodd"
+                d="M26.5 49.4 C15.2 43.5 14.0 24.5 22.0 13.5 Q29.5 5.6 40.0 5.6 Q50.5 5.6 58.0 13.5 C66.0 24.5 64.8 43.5 53.5 49.4 Q40.0 52.8 26.5 49.4 Z M22.5 32.2 A17.5 15.2 0 1 0 57.5 32.2 A17.5 15.2 0 1 0 22.5 32.2 Z"
+                fill="#F27D6B"
+                stroke="#2B1B12"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+              />
+              {/* Smooth cream circular face cutout border */}
+              <ellipse cx="40.0" cy="32.2" rx="17.5" ry="15.2" fill="none" stroke="#FCEAD7" strokeWidth="3.2" />
+              <ellipse cx="40.0" cy="32.2" rx="15.8" ry="13.5" fill="none" stroke="#2B1B12" strokeWidth="1.55" />
+              {/* Glossy upper-left arch highlight */}
+              <path d="M25.8 19.2 Q28.2 13.2 32.8 12.0" fill="none" stroke="#FDB2A4" strokeWidth="2.1" strokeLinecap="round" />
+              {/* Soft tiny fish lip curve */}
+              <path d="M36.2 13.4 Q40.0 11.4 43.8 13.4" fill="none" stroke="#99362C" strokeWidth="1.15" strokeLinecap="round" />
+              {/* Symmetrical white-ringed salmon eyes */}
+              <circle cx="29.4" cy="13.6" r="2.75" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+              <circle cx="50.6" cy="13.6" r="2.75" fill="#FFFFFF" stroke="#2B1B12" strokeWidth="1.4" />
+              <circle cx="29.6" cy="13.6" r="1.5" fill="#1E1B18" />
+              <circle cx="50.4" cy="13.6" r="1.5" fill="#1E1B18" />
+              <circle cx="29.0" cy="12.9" r="0.58" fill="#FFFFFF" />
+              <circle cx="49.8" cy="12.9" r="0.58" fill="#FFFFFF" />
             </g>
           )}
           {profile.hairStyle === 'andrei-godzilla-hood' && (

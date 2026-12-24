@@ -1,5 +1,14 @@
 import { Award, Check, Coins, Home, Play, RotateCcw, Star } from 'lucide-react';
-import { applyEquippedSkinToProfile, DIFFICULTIES, formatClearTime, HOUSEMATE_PROFILES } from '../game/config';
+import {
+  applyEquippedSkinToProfile,
+  DIFFICULTIES,
+  formatClearTime,
+  formatDuration,
+  getDifficultyDurationSec,
+  getDifficultyLabel,
+  HOUSEMATE_PROFILES,
+} from '../game/config';
+import { getStarsForHugRound } from '../game/rank';
 import type { GameResult } from '../game/types';
 import { HousematePortrait, JeoFigure, RonnieFigure } from './CharacterAvatar';
 
@@ -81,6 +90,11 @@ export function ResultOverlay({
   const claimedSet = new Set(claimedBadgeIds);
   const hasUnclaimed = result.newlyUnlockedBadges.some((b) => !claimedSet.has(b.id));
   const cfg = DIFFICULTIES[result.difficulty];
+  const isDefender = result.role === 'jeo';
+  const activeDiffLabel = getDifficultyLabel(result.difficulty, result.role ?? 'ronnie');
+  const activeDurationSec = getDifficultyDurationSec(result.difficulty, result.role ?? 'ronnie');
+  const gehleeHuggedInJeo = isDefender && !result.won && huggedSet.has('gehlee');
+  const rankStarDelta = getStarsForHugRound(result.won, result.stars);
   const deployedProfiles = result.deployedIds
     .map((id) => HOUSEMATE_PROFILES.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => Boolean(p))
@@ -104,7 +118,9 @@ export function ResultOverlay({
         >
           <div className="min-w-0">
             <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9A4B16]">
-              {cfg.label} Mode {result.isNewBest ? '· New Best!' : ''}
+              {isDefender
+                ? `${activeDiffLabel} (${formatDuration(activeDurationSec)}) · Jeo Mode`
+                : `${cfg.label} Mode ${result.isNewBest ? '· New Best!' : ''}`}
             </p>
             <h2
               id="result-title"
@@ -112,10 +128,12 @@ export function ResultOverlay({
                 result.won ? 'text-[#D92654]' : 'text-[#2B1B12]'
               }`}
             >
-              {result.role === 'jeo'
+              {isDefender
                 ? result.won
                   ? 'Housemates Safe!'
-                  : 'Ronnie Won!'
+                  : gehleeHuggedInJeo
+                    ? 'Gehlee Got Hugged!'
+                    : 'Ronnie Won!'
                 : result.won
                   ? 'Mission Accomplished!'
                   : "Time's Up!"}
@@ -188,15 +206,37 @@ export function ResultOverlay({
                   )}
                 </div>
               </div>
+              <div
+                className={`mt-1.5 flex-1 sm:flex-none sm:w-full rounded-xl border-2 px-2.5 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1.5 tabular-nums ${
+                  rankStarDelta > 0
+                    ? 'bg-[#FEF9C3] border-[#CA8A04] text-[#854D0E]'
+                    : 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <Star
+                    className={`w-3.5 h-3.5 ${
+                      rankStarDelta > 0 ? 'fill-[#FACC15] text-[#B45309]' : 'text-[#DC2626]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  Rank
+                </span>
+                <span className="font-display text-sm sm:text-base">
+                  {rankStarDelta > 0 ? `+${rankStarDelta} ★` : `${rankStarDelta} ★`}
+                </span>
+              </div>
             </div>
 
             {/* Right Stats + Housemate Grid */}
             <div className="min-w-0 flex flex-col justify-between gap-2.5">
               <p className="text-xs sm:text-sm font-bold text-[#4A3222] text-center sm:text-left leading-snug">
-                {result.role === 'jeo'
+                {isDefender
                   ? result.won
                     ? `Jeo protected ${result.savedCount ?? 0} of ${result.totalHousemates} housemates with ${result.jeoHits} mop bonk${result.jeoHits === 1 ? '' : 's'}!`
-                    : `Ronnie hugged all ${result.totalHousemates} housemates before time ran out.`
+                    : gehleeHuggedInJeo
+                      ? 'Ronnie hugged Gehlee! Instant defeat — protect Gehlee at all costs!'
+                      : `Ronnie hugged all ${result.totalHousemates} housemates before time ran out.`
                   : result.won
                     ? result.jeoHits === 0
                       ? 'Ronnie dodged Jeo cleanly and hugged everyone!'

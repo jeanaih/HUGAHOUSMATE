@@ -730,6 +730,104 @@
   animation: xmas-sparkle-twinkle 2.8s ease-in-out infinite;
 }
 
+@keyframes ny-firework-pop {
+  0%, 100% {
+    transform: scale(0.76) rotate(-4deg);
+    opacity: 0.72;
+  }
+  45% {
+    transform: scale(1.09) rotate(3deg);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(0.98) rotate(0deg);
+    opacity: 0.92;
+  }
+}
+
+@keyframes ny-ambient-burst {
+  0% {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+  28% {
+    transform: scale(1.06);
+    opacity: 0.9;
+  }
+  65% {
+    transform: scale(1.14);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes ny-seal-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-11deg);
+  }
+  50% {
+    transform: translateY(-2.8px) rotate(-9deg);
+  }
+}
+
+@keyframes ny-gold-sweep {
+  0% {
+    transform: translateX(-160px) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.65;
+  }
+  46% {
+    transform: translateX(240px) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(240px) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ny-bokeh-float {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(4px, -22px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.ny-firework-pop {
+  animation: ny-firework-pop 3.2s ease-in-out infinite;
+}
+
+.ny-ambient-burst {
+  animation: ny-ambient-burst 3.8s ease-out infinite;
+}
+
+.ny-seal-float {
+  animation: ny-seal-float 3.4s ease-in-out infinite;
+}
+
+.ny-gold-sweep {
+  animation: ny-gold-sweep 4.4s ease-in-out infinite;
+}
+
+.ny-bokeh-float {
+  animation: ny-bokeh-float 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gentle-bob,
   .animate-pop-in,
@@ -757,7 +855,12 @@
   .loading-bar-shimmer,
   .xmas-snow-dot,
   .xmas-snow-dot-alt,
-  .xmas-sparkle {
+  .xmas-sparkle,
+  .ny-firework-pop,
+  .ny-ambient-burst,
+  .ny-seal-float,
+  .ny-gold-sweep,
+  .ny-bokeh-float {
     animation: none;
   }
 
